@@ -171,7 +171,7 @@ export default function App() {
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupDept, setSignupDept] = useState('');
-  const [signupRbac, setSignupRbac] = useState<RbacRole>('VIEWER');
+
   const [signingUp, setSigningUp] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -264,7 +264,7 @@ export default function App() {
         email: signupEmail,
         password: signupPassword,
         dept: signupDept,
-        rbacRole: signupRbac,
+        rbacRole: 'VIEWER',
       });
       setCurrentMember(session.member);
       setWorkspace(await fetchWorkspace());
@@ -276,7 +276,7 @@ export default function App() {
     } finally {
       setSigningUp(false);
     }
-  }, [signupName, signupEmail, signupPassword, signupDept, signupRbac]);
+  }, [signupName, signupEmail, signupPassword, signupDept]);
 
   // 본인 비밀번호 변경: 현재 비밀번호 확인 후 새 비밀번호(12자 이상)로 교체
   const handlePasswordChange = useCallback(
@@ -872,19 +872,9 @@ export default function App() {
               </label>
             )}
             {isSignup && (
-              <label className="block text-xs font-semibold text-slate-700">
-                권한 등급
-                <select
-                  value={signupRbac}
-                  onChange={(e) => setSignupRbac(e.target.value as RbacRole)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                >
-                  <option value="VIEWER">열람자</option>
-                  <option value="ASSET_OWNER">자산책임자</option>
-                  <option value="SECURITY_ADMIN">보안관리자</option>
-                  <option value="AUDITOR">감사자 (읽기 전용)</option>
-                </select>
-              </label>
+              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                신규 가입 계정은 기본 열람자 권한으로 생성됩니다. 추가 권한은 워크스페이스 Owner가 승인 후 부여합니다.
+              </p>
             )}
           </div>
           {loadError && (
