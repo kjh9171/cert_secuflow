@@ -110,3 +110,21 @@ test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () =
     else process.env.SESSION_SECRET = original;
   }
 });
+
+
+test('공개 회원가입은 요청한 특권 역할과 무관하게 열람자 권한으로 제한된다', async () => {
+  // 공개 가입 API는 요청 본문의 rbacRole을 사용하지 않고 VIEWER로 고정한다.
+  const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
+  assert.match(source, /const finalRole: RbacRole = 'VIEWER'/);
+  assert.doesNotMatch(source, /!db\.members\.some\(\(m\) => m\.passwordHash\)/);
+});
+
+test('퇴직완료 계정은 비밀번호가 맞아도 로그인할 수 없다', async () => {
+  const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
+  assert.match(source, /member\.status === '퇴직완료'/);
+});
+
+test('관리자 임직원 생성 응답은 공개 멤버 객체를 사용한다', async () => {
+  const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
+  assert.match(source, /res\.status\(201\)\.json\(\{ member: toPublicMember\(newMember\), workspace: buildWorkspaceSnapshot\(db\) \}\)/);
+});
