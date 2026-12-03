@@ -1,4 +1,13 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  clearLoginFailures,
+  hashPassword,
+  isLoginLocked,
+  recordLoginFailure,
+  toPublicMember,
+  verifyPassword,
+} from './server/auth.ts';
+import { loadSessionSecret } from './server/session-secret.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
@@ -9,6 +18,7 @@ import {
   calibrateBusinessPlanFromPartners,
   canPerform,
   createDocumentSnapshot,
+  flushDatabaseSync,
   initializePersistence,
   loadDatabase,
   recalculateBusinessFinancials,
@@ -58,13 +68,7 @@ import type {
 } from './src/shared/types.ts';
 
 const PORT = Number(process.env.PORT || 3000);
-// Vercel 서버리스는 인스턴스마다 프로세스가 달라 랜덤 키를 쓰면 세션이 깨진다.
-// 운영에서는 Vercel 대시보드에 SESSION_SECRET을 반드시 설정할 것(미설정 시 데모용 고정 키).
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  (process.env.VERCEL
-    ? 'secuflow-vercel-demo-secret-set-SESSION_SECRET-in-production'
-    : randomBytes(32).toString('hex'));
+const SESSION_SECRET = loadSessionSecret();
 
 interface SessionPayload {
   memberId: string;
@@ -165,21 +169,109 @@ export async function createApiApp() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
-  app.post('/api/auth/session', (req: Request, res: Response) => {
-    const requestedId =
-      typeof req.body?.memberId === 'string' && req.body.memberId.trim()
-        ? req.body.memberId.trim()
-        : 'MEM-01';
-    const member = db.members.find((m) => m.id === requestedId);
-    if (!member) {
-      res.status(404).json({
-        code: 'MEMBER_NOT_FOUND',
-        message: '요청한 임직원 계정을 찾을 수 없습니다.',
-      });
+  // 응답을 보내기 전에 상태 커밋을 끝내고, 실패하면 성공으로 응답하지 않는다
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      flushDatabaseSync()
+        .then(() => originalJson(body))
+        .catch(async (err: unknown) => {
+          // DATABASE_URL이 없는 로컬에서는 state-sync 모듈 자체가 없으므로 충돌 여부만 동적 확인
+          let conflict = false;
+          try {
+            const { StateConflictError } = await import('./server/state-sync.ts');
+            conflict = err instanceof StateConflictError;
+          } catch {
+            conflict = false;
+          }
+          res.status(conflict ? 409 : 500);
+          originalJson({
+            code: conflict ? 'STATE_CONFLICT' : 'STATE_WRITE_FAILED',
+            message: err instanceof Error ? err.message : '상태 저장에 실패했습니다.',
+          });
+        });
+      return res;
+    }) as typeof res.json;
+    next();
+  });
+
+  // AI 엔드포인트 호출 남용 방지(인스턴스 단위 고정 창 레이트리밋)
+  const aiHits = new Map<string, { count: number; start: number }>();
+  app.use('/api/ai', (req: Request, res: Response, next: NextFunction) => {
+    // 토큰의 memberId를 key로 사용(검증은 라우트의 requireAuth가 수행)
+    const auth = req.headers.authorization ?? '';
+    const encoded = auth.startsWith('Bearer ') ? auth.slice(7).split('.')[0] : '';
+    let tokenMember = 'anonymous';
+    try {
+      if (encoded) tokenMember = (JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { memberId?: string }).memberId ?? tokenMember;
+    } catch {
+      tokenMember = 'anonymous';
+    }
+    const key = tokenMember;
+    const now = Date.now();
+    const rec = aiHits.get(key);
+    if (!rec || now - rec.start > 60_000) aiHits.set(key, { count: 1, start: now });
+    else if (++rec.count > 20) {
+      res.status(429).json({ code: 'RATE_LIMITED', message: 'AI 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.' });
       return;
     }
-    const token = signSessionToken(member.id);
-    res.json({ token, member });
+    next();
+  });
+
+  // 비밀번호 로그인: 이메일+비밀번호를 검증한 뒤에만 토큰을 발급한다
+  app.post('/api/auth/session', async (req: Request, res: Response) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!email || !password) {
+      res.status(400).json({ code: 'INVALID_CREDENTIALS', message: '이메일과 비밀번호를 입력해 주세요.' });
+      return;
+    }
+    if (await isLoginLocked(email)) {
+      res.status(429).json({ code: 'LOGIN_LOCKED', message: '로그인 실패가 누적되어 15분간 잠겼습니다.' });
+      return;
+    }
+    const member = db.members.find((m) => m.email.toLowerCase() === email);
+    if (!member || !verifyPassword(password, member.passwordHash)) {
+      await recordLoginFailure(email);
+      // 계정 존재 여부를 숨기기 위해 항상 같은 메시지를 반환
+      res.status(401).json({ code: 'INVALID_CREDENTIALS', message: '이메일 또는 비밀번호가 올바르지 않습니다.' });
+      return;
+    }
+    await clearLoginFailures(email);
+    res.json({ token: signSessionToken(member.id), member: toPublicMember(member) });
+  });
+
+  // 개발 환경 전용 운영자 전환(프로덕션/Vercel에서는 비활성)
+  app.post('/api/auth/impersonate', (req: Request, res: Response) => {
+    if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+      res.status(404).json({ code: 'NOT_FOUND', message: '개발 환경에서만 사용할 수 있습니다.' });
+      return;
+    }
+    const member = db.members.find((m) => m.id === req.body?.memberId);
+    if (!member) {
+      res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '멤버를 찾을 수 없습니다.' });
+      return;
+    }
+    res.json({ token: signSessionToken(member.id), member: toPublicMember(member) });
+  });
+
+  // 본인 비밀번호 변경(데모 비밀번호를 운영에서 반드시 교체하도록)
+  app.post('/api/auth/password', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const oldPassword = typeof req.body?.oldPassword === 'string' ? req.body.oldPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    if (newPassword.length < 12) {
+      res.status(400).json({ code: 'WEAK_PASSWORD', message: '새 비밀번호는 12자 이상이어야 합니다.' });
+      return;
+    }
+    if (!verifyPassword(oldPassword, actor.passwordHash)) {
+      res.status(401).json({ code: 'INVALID_PASSWORD', message: '현재 비밀번호가 일치하지 않습니다.' });
+      return;
+    }
+    actor.passwordHash = hashPassword(newPassword);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '비밀번호변경', '본인 계정 비밀번호 변경');
+    res.json({ ok: true });
   });
 
   app.get('/api/workspace', requireAuth, (_req: AuthenticatedRequest, res: Response) => {

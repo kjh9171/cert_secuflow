@@ -1,0 +1,116 @@
+// 인증 모듈: 비밀번호 해시/검증과 로그인 시도 제한을 한 곳에서 처리
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { neon } from '@neondatabase/serverless';
+import type { Member } from '../src/shared/types.ts';
+
+// 데모/초기 계정 공통 비밀번호. 운영에서는 최초 로그인 후 반드시 변경할 것
+export const DEMO_PASSWORD = 'SecuFlow!2026';
+
+const DATABASE_URL = process.env.DATABASE_URL ?? '';
+let sql: ReturnType<typeof neon> | null = null;
+const memoryAttempts = new Map<string, { failures: number; windowStart: number }>();
+const MAX_FAILURES = 5;
+const WINDOW_MS = 15 * 60 * 1000;
+
+function getSql() {
+  if (!sql) sql = neon(DATABASE_URL);
+  return sql;
+}
+
+// 무작위 salt와 scrypt로 비밀번호 해시를 만들어 저장 문자열을 반환
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const derived = scryptSync(password, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+// 저장된 해시가 없으면(마이그레이션 전 계정) 데모 비밀번호로 비교해 호환성 유지
+export function verifyPassword(password: string, stored: string | undefined): boolean {
+  if (!stored) return password === DEMO_PASSWORD;
+  const [scheme, salt, hash] = stored.split('$');
+  if (scheme !== 'scrypt' || !salt || !hash) return false;
+  try {
+    const expected = Buffer.from(hash, 'hex');
+    const actual = scryptSync(password, salt, expected.length);
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
+  } catch {
+    return false;
+  }
+}
+
+// 응답에 비밀번호 해시가 포함되지 않도록 멤버 공개용 객체를 명시적으로 생성
+export function toPublicMember(member: Member): Member {
+  const { passwordHash: _passwordHash, ...safe } = member;
+  return safe as Member;
+}
+
+async function ensureAttemptsTable(): Promise<void> {
+  await getSql()`CREATE TABLE IF NOT EXISTS auth_attempts (
+    email TEXT PRIMARY KEY,
+    failures INT NOT NULL DEFAULT 0,
+    window_start BIGINT NOT NULL
+  )`;
+}
+
+// 로그인 잠금 여부 확인: DB가 없으면 인스턴스 메모리 폴백(로컬 개발용)
+export async function isLoginLocked(email: string): Promise<boolean> {
+  const key = email.toLowerCase();
+  if (!DATABASE_URL) {
+    const rec = memoryAttempts.get(key);
+    if (!rec) return false;
+    if (Date.now() - rec.windowStart > WINDOW_MS) {
+      memoryAttempts.delete(key);
+      return false;
+    }
+    return rec.failures >= MAX_FAILURES;
+  }
+  try {
+    await ensureAttemptsTable();
+    const rows = (await getSql()`SELECT failures, window_start FROM auth_attempts WHERE email = ${key}`) as Array<{ failures: string | number; window_start: string | number }>;
+    if (rows.length === 0) return false;
+    if (Date.now() - Number(rows[0].window_start) > WINDOW_MS) return false;
+    return Number(rows[0].failures) >= MAX_FAILURES;
+  } catch (err) {
+    console.warn('[SecuFlow] login rate-limit read failed:', err);
+    return false;
+  }
+}
+
+// 실패 횟수 증가: 15분 창이 지나면 1부터 다시 시작
+export async function recordLoginFailure(email: string): Promise<void> {
+  const key = email.toLowerCase();
+  if (!DATABASE_URL) {
+    const rec = memoryAttempts.get(key);
+    const now = Date.now();
+    if (!rec || now - rec.windowStart > WINDOW_MS) {
+      memoryAttempts.set(key, { failures: 1, windowStart: now });
+    } else {
+      rec.failures += 1;
+    }
+    return;
+  }
+  try {
+    await ensureAttemptsTable();
+    await getSql()`INSERT INTO auth_attempts (email, failures, window_start)
+      VALUES (${key}, 1, ${Date.now()})
+      ON CONFLICT (email) DO UPDATE SET
+        failures = CASE WHEN ${Date.now()} - auth_attempts.window_start > ${WINDOW_MS}
+                        THEN 1 ELSE auth_attempts.failures + 1 END,
+        window_start = CASE WHEN ${Date.now()} - auth_attempts.window_start > ${WINDOW_MS}
+                        THEN ${Date.now()} ELSE auth_attempts.window_start END`;
+  } catch (err) {
+    console.warn('[SecuFlow] login rate-limit write failed:', err);
+  }
+}
+
+// 로그인 성공 시 실패 이력 초기화
+export async function clearLoginFailures(email: string): Promise<void> {
+  const key = email.toLowerCase();
+  memoryAttempts.delete(key);
+  if (!DATABASE_URL) return;
+  try {
+    await getSql()`DELETE FROM auth_attempts WHERE email = ${key}`;
+  } catch (err) {
+    console.warn('[SecuFlow] login rate-limit reset failed:', err);
+  }
+}

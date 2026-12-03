@@ -100,13 +100,32 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export async function createSession(memberId = 'MEM-01') {
+// 이메일+비밀번호 로그인: 토큰은 JS 메모리에만 보관
+export async function loginWithPassword(email: string, password: string) {
   const res = await request<{ token: string; member: Member }>('/api/auth/session', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  setAuthToken(res.token);
+  return res;
+}
+
+// 개발 환경 전용 운영자 전환(프로덕션에서는 서버가 404 반환)
+export async function impersonate(memberId: string) {
+  const res = await request<{ token: string; member: Member }>('/api/auth/impersonate', {
     method: 'POST',
     body: JSON.stringify({ memberId }),
   });
   setAuthToken(res.token);
   return res;
+}
+
+// 본인 비밀번호 변경
+export function changePassword(oldPassword: string, newPassword: string) {
+  return request<{ ok: boolean }>('/api/auth/password', {
+    method: 'POST',
+    body: JSON.stringify({ oldPassword, newPassword }),
+  });
 }
 
 export function fetchWorkspace() {

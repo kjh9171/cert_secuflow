@@ -10,6 +10,8 @@ export interface Member {
   roleTitle: string;
   rbacRole: RbacRole;
   status: MemberStatus;
+  // 서버 내부에만 저장되는 scrypt 해시. API 응답에서는 제거됨
+  passwordHash?: string;
 }
 
 export type AssetCategory =

@@ -74,7 +74,8 @@ import {
   createOpsReport,
   createScanRule,
   createSelfCheckQuestion,
-  createSession,
+  impersonate,
+  loginWithPassword,
   createShadowIt,
   createSoaControl,
   createVulnerability,
@@ -152,8 +153,11 @@ const TAB_LABELS: Record<NavTab, string> = {
 export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
   const [currentMember, setCurrentMember] = useState<Member | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [adminCatalogTab, setAdminCatalogTab] = useState<AdminCatalogTab>('RULES');
@@ -196,26 +200,23 @@ export default function App() {
     []
   );
 
-  const bootstrap = useCallback(async (memberId = 'MEM-01') => {
-    setLoading(true);
+  // 자동 로그인 없이 이메일+비밀번호로만 세션을 시작한다
+  const handleLogin = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoggingIn(true);
     setLoadError(null);
     try {
-      const session = await createSession(memberId);
+      const session = await loginWithPassword(loginEmail, loginPassword);
       setCurrentMember(session.member);
-      const data = await fetchWorkspace();
-      setWorkspace(data);
+      setWorkspace(await fetchWorkspace());
+      setLoginPassword('');
     } catch (err) {
-      setLoadError(
-        err instanceof Error ? err.message : '서버 데이터를 불러오지 못했습니다.'
-      );
+      setLoadError(err instanceof Error ? err.message : '로그인에 실패했습니다.');
+      setCurrentMember(null);
     } finally {
-      setLoading(false);
+      setLoggingIn(false);
     }
-  }, []);
-
-  useEffect(() => {
-    void bootstrap('MEM-01');
-  }, [bootstrap]);
+  }, [loginEmail, loginPassword]);
 
   const handleActionError = useCallback(
     (err: unknown) => {
@@ -308,8 +309,9 @@ export default function App() {
   }, [workspace]);
 
   const handleSwitchOperator = async (memberId: string) => {
+    if (!import.meta.env.DEV) return;
     try {
-      const session = await createSession(memberId);
+      const session = await impersonate(memberId);
       setCurrentMember(session.member);
       const data = await fetchWorkspace();
       setWorkspace(data);
@@ -383,6 +385,69 @@ export default function App() {
     addToast('무결성 검증 정보가 포함된 감사 로그 JSON이 다운로드되었습니다.', 'success');
   };
 
+  // 인증되지 않은 사용자에게는 로그인 화면만 보여 준다(자동 Owner 로그인 제거)
+  if (!currentMember) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+        <form
+          onSubmit={handleLogin}
+          className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-7 space-y-5"
+        >
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-6 h-6 text-indigo-600" />
+            <div>
+              <h1 className="text-lg font-bold text-slate-900">SecuFlow 로그인</h1>
+              <p className="text-xs text-slate-500">통합 보안 거버넌스 워크스페이스</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            <label className="block text-xs font-semibold text-slate-700">
+              이메일
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="name@company.com"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              비밀번호
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="비밀번호 입력"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
+          </div>
+          {loadError && (
+            <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              {loadError}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={loggingIn}
+            className="w-full rounded-lg bg-indigo-600 text-white text-sm font-semibold py-2.5 disabled:opacity-60"
+          >
+            {loggingIn ? '로그인 중...' : '로그인'}
+          </button>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            데모 초기 비밀번호: <code className="font-mono">SecuFlow!2026</code>
+            <br />
+            계정 목록은 저장소 README를 참고하세요. 최초 로그인 후 비밀번호를 변경하세요.
+          </p>
+        </form>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
@@ -405,7 +470,7 @@ export default function App() {
           <p className="text-xs text-slate-600">{loadError ?? '세션을 시작할 수 없습니다.'}</p>
           <button
             type="button"
-            onClick={() => void bootstrap('MEM-01')}
+            onClick={() => { setLoadError(null); setCurrentMember(null); setWorkspace(null); }}
             className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
           >
             다시 시도
@@ -711,8 +776,8 @@ export default function App() {
             </div>
           </button>
 
-          {/* Operator Switcher */}
-          <div className="relative">
+          {/* Operator Switcher: 개발 빌드에서만 노출 */}
+          {import.meta.env.DEV && <div className="relative">
             <button
               type="button"
               onClick={() => setOperatorMenuOpen((p) => !p)}
@@ -739,7 +804,7 @@ export default function App() {
                 <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400">
                   활성 세션 전환 (RBAC 테스트)
                 </div>
-                {recheckableOperators.map((m) => (
+                {import.meta.env.DEV && recheckableOperators.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -758,7 +823,7 @@ export default function App() {
                 ))}
               </div>
             )}
-          </div>
+          </div>}
         </div>
       </aside>
 

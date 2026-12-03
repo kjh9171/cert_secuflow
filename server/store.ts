@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { neon } from '@neondatabase/serverless';
+import { DEMO_PASSWORD, hashPassword, toPublicMember } from './auth.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { calculateAssetRisk, calculateSelfCheckStats } from '../src/shared/risk.ts';
@@ -214,7 +214,19 @@ export function computeAuditHash(entry: Omit<AuditLogEntry, 'hash'>): string {
 export function verifyAuditChain(rows: ReadonlyArray<AuditLogEntry>): AuditVerificationResult {
   const sorted = [...rows].sort((a, b) => a.seq - a.seq);
   let prev = '0'.repeat(64);
+  let expectedSeq = 1;
   for (const row of sorted) {
+    // seq 공백·중복은 삭제·삽입 변조이므로 해시와 무관하게 즉시 실패 처리
+    if (row.seq !== expectedSeq) {
+      return {
+        ok: false,
+        totalRows: sorted.length,
+        brokenAt: row.seq,
+        latestHash: prev,
+        verifiedAt: new Date().toISOString(),
+      };
+    }
+    expectedSeq += 1;
     if (row.prevHash !== prev) {
       return {
         ok: false,
@@ -1621,6 +1633,8 @@ function createInitialSeedDatabase(): PersistedDatabase {
     '2026-12-02T09:45:12.000Z'
   );
 
+  // 모든 시드 멤버에게 데모 비밀번호 해시를 부여해 비밀번호 로그인을 가능하게 함
+  db.members = db.members.map((m) => ({ ...m, passwordHash: m.passwordHash ?? hashPassword(DEMO_PASSWORD) }));
   return db;
 }
 
@@ -1726,58 +1740,69 @@ export function loadDatabase(): PersistedDatabase {
   }
 }
 
-// Neon Postgres 영속화 어댑터: DATABASE_URL 설정 시 전체 상태를 단일 JSONB 행으로 저장한다
+// 영속화 계층: 운영은 Neon(버전 잠금), 로컬 개발은 JSON 파일
 const DATABASE_URL = process.env.DATABASE_URL ?? '';
-let sql: ReturnType<typeof neon> | null = null;
-let syncReady = false;
-let pendingSync: Promise<void> = Promise.resolve();
+let currentVersion = 0;
+let dirty = false;
+let activeDb: PersistedDatabase | null = null;
 
 export function isDatabaseEnabled(): boolean {
   return Boolean(DATABASE_URL);
 }
 
-function getSql() {
-  if (!sql) sql = neon(DATABASE_URL);
-  return sql;
+// 서버리스 핸들러가 요청마다 최신 상태를 반영할 때 쓰는 활성 db 참조
+export function getActiveDatabase(): PersistedDatabase | null {
+  return activeDb;
 }
 
-async function ensureTable(): Promise<void> {
-  await getSql()`CREATE TABLE IF NOT EXISTS secuflow_state (
-    id TEXT PRIMARY KEY,
-    data JSONB NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-  )`;
-}
-
-async function pushDatabaseToPg(db: PersistedDatabase): Promise<void> {
-  await getSql()`INSERT INTO secuflow_state (id, data, updated_at)
-    VALUES ('default', ${JSON.stringify(db)}::jsonb, now())
-    ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`;
-}
-
-// 서버리스 콜드스타트 시 원격 상태를 로컬 db 객체에 덮어써 라우트가 같은 참조를 쓰게 한다
-export async function initializePersistence(db: PersistedDatabase): Promise<void> {
-  if (isDatabaseEnabled()) {
-    try {
-      await ensureTable();
-      const rows = (await getSql()`SELECT data FROM secuflow_state WHERE id = 'default'`) as Array<{ data: unknown }>;
-      if (rows.length > 0 && rows[0]?.data) {
-        const raw = rows[0].data;
-        Object.assign(db, (typeof raw === 'string' ? JSON.parse(raw) : raw) as PersistedDatabase);
-      } else {
-        // 최초 실행: 현재 시드 상태를 원격 DB에 저장
-        await pushDatabaseToPg(db);
-      }
-    } catch (err) {
-      console.warn('[SecuFlow] Postgres hydrate failed, using local state:', err);
+// 기존 상태에 비밀번호 해시가 없으면 데모 해시로 보강(마이그레이션)
+function ensurePasswordHashes(db: PersistedDatabase): void {
+  let missing = false;
+  for (const m of db.members) {
+    if (!m.passwordHash) {
+      m.passwordHash = hashPassword(DEMO_PASSWORD);
+      missing = true;
     }
   }
-  syncReady = true;
+  if (missing) dirty = true;
 }
 
-// 응답 완료 직전에 호출해 큐에 쌓인 원격 쓰기를 모두 반영한다
+// 서버 기동 시 원격 상태를 읽어 메모리 db에 반영하고 버전을 기억한다
+export async function initializePersistence(db: PersistedDatabase): Promise<void> {
+  activeDb = db;
+  if (isDatabaseEnabled()) {
+    // DATABASE_URL이 없을 때 모듈 로드에서 예외가 나지 않도록 동적 import 사용
+    const { initializeState } = await import('./state-sync.ts');
+    const state = await initializeState(db);
+    Object.assign(db, state.db);
+    currentVersion = state.version;
+  }
+  ensurePasswordHashes(db);
+}
+
+// 요청마다 최신 상태를 다시 읽어 낡은 메모리 상태로 쓰는 문제를 막는다
+export async function reloadState(db: PersistedDatabase): Promise<void> {
+  if (!isDatabaseEnabled()) return;
+  const { loadLatest } = await import('./state-sync.ts');
+  const latest = await loadLatest();
+  if (!latest) return;
+  Object.assign(db, latest.db);
+  currentVersion = latest.version;
+  ensurePasswordHashes(db);
+  dirty = false;
+}
+
+// 응답 직전에 호출: 버전이 같을 때만 커밋하고, 실패하면 예외를 던져 성공으로 위장하지 않는다
 export async function flushDatabaseSync(): Promise<void> {
-  await pendingSync;
+  if (!dirty || !isDatabaseEnabled() || !activeDb) {
+    dirty = false;
+    return;
+  }
+  const { saveIfUnchanged, StateConflictError } = await import('./state-sync.ts');
+  const ok = await saveIfUnchanged(activeDb, currentVersion);
+  if (!ok) throw new StateConflictError();
+  currentVersion += 1;
+  dirty = false;
 }
 
 export function saveDatabase(db: PersistedDatabase): void {
@@ -1788,12 +1813,10 @@ export function saveDatabase(db: PersistedDatabase): void {
   fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
   fs.renameSync(tmpFile, DB_FILE);
 
-  // 동기 saveDatabase 호출을 유지하기 위해 원격 쓰기는 큐잉 후 서버리스 핸들러에서 flush
-  if (syncReady && isDatabaseEnabled()) {
-    pendingSync = pendingSync
-      .catch(() => undefined)
-      .then(() => pushDatabaseToPg(db))
-      .catch((err) => console.warn('[SecuFlow] Postgres sync failed:', err));
+  // 원격 쓰기는 표시만 해 두고 응답 직전 flush에서 커밋(동기 호출부 수정 불필요)
+  if (isDatabaseEnabled()) {
+    activeDb = db;
+    dirty = true;
   }
 }
 
@@ -1802,7 +1825,8 @@ export function buildWorkspaceSnapshot(db: PersistedDatabase): WorkspaceSnapshot
   const auditVerification = verifyAuditChain(db.auditLogs);
   return {
     tenant: db.tenant,
-    members: db.members,
+    // 비밀번호 해시는 어떤 응답에도 포함하지 않음(T-09)
+    members: db.members.map(toPublicMember),
     assets: db.assets,
     shadowIts: db.shadowIts,
     scanRules: db.scanRules,

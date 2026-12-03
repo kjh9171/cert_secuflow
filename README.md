@@ -48,8 +48,11 @@ cert_secuflow/
 ├── vercel.json               # 빌드/아웃풋, /api rewrite
 ├── server.ts                 # Express 앱·전 API 라우트·로컬 개발 서버
 ├── server/
-│   ├── store.ts              # 시드·RBAC·해시체인·Neon 영속화
-│   └── ai.ts                 # Gemini 4.5 Hydrogen 어댑터
+│   ├── store.ts              # 시드·RBAC·해시체인·영속화 위임
+│   ├── ai.ts                 # Gemini 4.5 Hydrogen 어댑터
+│   ├── auth.ts               # scrypt 비밀번호·로그인 시도 제한
+│   ├── session-secret.ts     # 서명 키 fail-closed 검증
+│   └── state-sync.ts         # Neon 버전 기반 낙관적 잠금
 ├── src/
 │   ├── App.tsx               # 로그인 → 뷰 라우팅, RBAC 렌더
 │   ├── main.tsx / index.css  # 엔트리, Tailwind 토큰
@@ -58,6 +61,8 @@ cert_secuflow/
 │   └── components/           # Dashboard, Assets, Offboarding, Vuln, Soa,
 │                             # SelfCheck, ShadowIt, Audit, Compliance,
 │                             # OpsCenter, PartnerGtm, PeriodStats, ... 
+├── tests/core.test.ts        # 보안 통제 회귀 테스트 12건
+├── .github/workflows/ci.yml  # lint → test → build CI
 ├── data/secuflow-db.json     # 로컬 폴백 DB (자동 생성, git 무시)
 ├── .env.example              # 환경변수 템플릿
 ├── step_1_media_1.md         # 원본 명세서
@@ -86,6 +91,7 @@ cert_secuflow/
 | `npm run dev` | `tsx server.ts` — Express + Vite 개발 서버 통합 구동 |
 | `npm run build` | `vite build` → `dist/` (Vercel 빌드 명령과 동일) |
 | `npm run lint` | `tsc --noEmit` — 타입 검사 (배포 전 필수) |
+| `npm test` | `tsx --test tests/*.test.ts` — 핵심 보안 통제 12건 회귀 테스트 |
 | `npm run preview` | `vite preview` — 빌드 결과 미리보기 |
 | `npm run clean` | 빌드 산출물 정리 |
 
@@ -96,8 +102,8 @@ cert_secuflow/
 ### 3.1 환경변수 목록
 | 변수 | 필수 | 설명 | 기본값 |
 |---|:-:|---|---|
-| `DATABASE_URL` | 운영 필수 | Neon Postgres 연결 문자열. 설정 시 상태를 `secuflow_state`에 저장 | 미설정 시 `data/secuflow-db.json`(로컬) 또는 `/tmp`(서버리스, 휘발) |
-| `SESSION_SECRET` | 운영 필수 | 세션 HMAC 서명 키. 인스턴스 간 동일 키 필요 | 미설정 시 로컬 랜덤 / Vercel 고정 데모 키 |
+| `DATABASE_URL` | 필수 | Neon Postgres 연결 문자열. 없으면 서버 기동/요청이 실패(휘발성 저장 금지) | — |
+| `SESSION_SECRET` | 필수 | 세션 HMAC 서명 키(32자 이상). 없거나 공개 데모 값이면 기동 거부(fail-closed) | — |
 | `GEMINI_API_KEY` | AI 기능만 | Gemini API 키 | 미설정 시 AI 엔드포인트 503 |
 | `PORT` | 선택 | 로컬 서버 포트 | `3000` |
 | `DISABLE_HMR` | 선택 | `true`면 Vite HMR/감시 비활성 | `false` |
@@ -112,7 +118,8 @@ cp .env.example .env      # 필요한 값만 채움 (DATABASE_URL 등)
 npm run lint              # 타입 검사
 PORT=3001 npm run dev     # http://localhost:3001
 ```
-- 로그인 화면에서 멤버(역할)를 선택하면 세션이 시작됩니다.
+- 로그인은 **이메일 + 비밀번호**로만 가능합니다(자동 Owner 로그인 제거). 초기 비밀번호 `SecuFlow!2026`, 계정 이메일은 아래 표 참고. 로그인 후 `/api/auth/password`로 변경하세요.
+- "운영자 전환"은 개발 빌드에서만 노출되며 Vercel 프로덕션에서는 비활성입니다.
 - `DATABASE_URL`을 설정하면 로컬도 Neon 상태를 그대로 사용하므로 **운영 데이터와 공유**됩니다. 실험 시에는 미설정 상태에서 로컬 DB를 쓰세요.
 - `PORT` 기본값 3000이 다른 앱(Docker 등)과 충돌하면 `PORT=3001`로 지정합니다.
 
@@ -138,15 +145,17 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 
 ## 4. 데모 계정 및 권한
 
-| ID | 이름 | 부서/직무 | RBAC |
-|----|------|-----------|------|
-| MEM-01 | 김종환 | 경영지원부 / 대표이사 | OWNER |
-| MEM-02 | 이서연 | IT운영부 / 인프라 매니저 | ASSET_OWNER |
-| MEM-03 | 최민식 | IT운영부 / 개발 리드 | ASSET_OWNER |
-| MEM-04 | 정하은 | 경영지원부 / 총무 담당 | VIEWER |
-| MEM-05 | 강태오 | IT운영부 / 시큐리티 엔지니어 | SECURITY_ADMIN |
-| MEM-06 | 한지원 | IT운영부 / QA 엔지니어 | ASSET_OWNER |
-| MEM-07 | 박준호 | 경영지원부 / 감사 담당 | AUDITOR |
+| ID | 이름 | 로그인 이메일 | RBAC |
+|----|------|---------------|------|
+| MEM-01 | 김종환 | `gimjonghwan319@gmail.com` | OWNER |
+| MEM-02 | 박지훈 | `jh.park@secuflow.io` | ASSET_OWNER |
+| MEM-03 | 이수진 | `sj.lee@secuflow.io` | ASSET_OWNER |
+| MEM-04 | 최민수 | `ms.choi@secuflow.io` | VIEWER |
+| MEM-05 | 정우성 | `ws.jung@secuflow.io` | SECURITY_ADMIN |
+| MEM-06 | 강하늘 | `hn.kang@secuflow.io` | ASSET_OWNER |
+| MEM-07 | 박감사 | `audit.park@secuflow.io` | AUDITOR |
+
+모든 초기 계정의 비밀번호는 `SecuFlow!2026`입니다(로그인 후 변경 권장).
 
 `server/store.ts`의 `canPerform(role, action)`이 서버에서 최종 판정합니다(화면 숨김은 보조 수단).
 
@@ -218,7 +227,10 @@ psql "$DATABASE_URL" -c "UPDATE secuflow_state SET data='$(cat secuflow-backup.j
 ---
 
 ## 6. 보안 설계 (OWASP 대응)
-- **인증**: HMAC-SHA256 서명 토큰(12h), `timingSafeEqual`, 브루트포스 방지 세션 만료.
+- **인증**: 이메일+scrypt 비밀번호 검증 후 HMAC-SHA256 서명 토큰(12h) 발급, `timingSafeEqual`, 15분 내 5회 실패 시 로그인 잠금(Neon 공유). 비밀번호 해시는 API 응답에 포함되지 않음.
+- **서명 키**: `SESSION_SECRET`이 없거나 공개된 예시 값이면 서버가 기동되지 않음(fail-closed).
+- **상태 정합성**: 요청마다 최신 상태 재로드 + 버전 기반 낙관적 잠금, 저장 실패 시 성공 응답하지 않음(409/500).
+- **웹 방어**: HSTS, `nosniff`, `X-Frame-Options`, CSP 등 Vercel 보안 헤더, AI API 호출 레이트리밋(20회/분).
 - **인가**: 전 API에 `requireAuth` + RBAC 가드, 퇴직 최종 승인은 서버가 재검증(미완료 422, 직무분리 403).
 - **입력**: 바디 필드 타입/공백 검증, JSON 1MB 제한.
 - **감사 무결성**: SHA-256 해시체인(`prevHash` 포함), 인증 사용자용 재계산 API(`GET /api/audit/verify`).
@@ -247,7 +259,13 @@ psql "$DATABASE_URL" -c "UPDATE secuflow_state SET data='$(cat secuflow-backup.j
 
 ---
 
-## 8. 참고
+## 8. 알려진 제한 (다음 스프린트)
+- **멀티테넌트 분리**: 현재 단일 워크스페이스이며 시드(데모) 데이터가 함께 보입니다. 실고객 데이터 투입 전 `tenant_id` 기반 분리와 운영사 콘솔 분리가 필요합니다.
+- **진단의 실효성**: 스캔은 활성 규칙 카탈로그에서 미등록 항목을 생성하는 수준입니다. "실제 점검"을 주장하려면 설정 파일 업로드 분석 또는 클라우드 읽기 전용 커넥터가 필요합니다.
+- **웹폰트 CDN**: 폐쇄망에서는 `index.html`의 외부 폰트 링크를 제거하거나 로컬 번들로 대체해야 합니다.
+- **상태 저장 구조**: 전체 상태를 JSONB 1행으로 저장하므로 데이터가 커지면读写 비용과 충돌 가능성이 증가합니다. 도메인별 테이블 분리가 필요합니다.
+
+## 9. 참고
 - 원본 명세: `step_1_media_1.md`
-- 구현 기준: `secuflow—-통합-정보자산-및-퇴직자-보안-통제-플랫폼.zip`
+- 구현 기준: `internal-docs/` (로컬에만 보관, 공개 저장소/배포에서 제외)
 - 주요 API 목록은 코드 `server.ts`의 라우트 등록부를 기준으로 합니다.

@@ -1,0 +1,111 @@
+// 핵심 보안 통제 회귀 테스트: 출시 게이트의 최소 자동 검증
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateAssetRisk, calculateSelfCheckStats } from '../src/shared/risk.ts';
+import { appendAuditRow, canPerform, computeAuditHash, verifyAuditChain } from '../server/store.ts';
+import { hashPassword, verifyPassword } from '../server/auth.ts';
+import { loadSessionSecret } from '../server/session-secret.ts';
+import type { PersistedDatabase } from '../server/store.ts';
+import type { AuditLogEntry, SelfCheckQuestion } from '../src/shared/types.ts';
+
+const cfg = { doaThreshold: 9, defaultThreat: 2 as const, highVulnCount: 2 };
+
+// T-05 성격: 위험 산식이 명세 BR-04~BR-07을 지키는지 검증
+test('위험도 = CIA × 위협 × 취약성, DoA 초과 판정', () => {
+  const r = calculateAssetRisk(
+    { id: 'A', cia: '상', threat: 2, status: '운용중' },
+    [{ assetId: 'A', severity: '상', status: '미조치' }],
+    cfg
+  );
+  assert.equal(r.riskScore, 18);
+  assert.equal(r.isUnacceptable, true);
+});
+
+test('반납대기 자산은 취약점이 없어도 취약성 2점', () => {
+  const r = calculateAssetRisk({ id: 'A', cia: '상', threat: 2, status: '반납대기' }, [], cfg);
+  assert.equal(r.vulnScore, 2);
+  assert.equal(r.riskScore, 12);
+});
+
+test('조치완료 취약점은 위험 산출에서 제외', () => {
+  const r = calculateAssetRisk(
+    { id: 'A', cia: '상', threat: 2, status: '운용중' },
+    [{ assetId: 'A', severity: '상', status: '조치완료' }],
+    cfg
+  );
+  assert.equal(r.riskScore, 6);
+});
+
+test('자가진단 점수 YES=2 PARTIAL=1 NO=0', () => {
+  const qs = [
+    { answer: 'YES' }, { answer: 'PARTIAL' }, { answer: 'NO' },
+  ] as SelfCheckQuestion[];
+  assert.equal(calculateSelfCheckStats(qs).pct, 50);
+});
+
+// T-08: 해시 체인 무결성과 변조 탐지
+function makeChain(): AuditLogEntry[] {
+  const db = { auditLogs: [] } as unknown as PersistedDatabase;
+  for (let i = 0; i < 3; i += 1) {
+    appendAuditRow(db, 'MEM-01', '테스트', '이벤트', `내용 ${i}`);
+  }
+  return db.auditLogs;
+}
+
+test('감사 해시 체인이 정상적으로 검증된다', () => {
+  assert.equal(verifyAuditChain(makeChain()).ok, true);
+});
+
+test('감사 로그 내용 변조 시 불일치 지점을 반환한다', () => {
+  const rows = makeChain().map((r) => ({ ...r }));
+  rows[1].detail = '변조됨';
+  const res = verifyAuditChain(rows);
+  assert.equal(res.ok, false);
+  assert.equal(res.brokenAt, 2);
+});
+
+test('seq 공백·중복도 변조로 탐지한다', () => {
+  const rows = makeChain().map((r) => ({ ...r }));
+  rows[2].seq = 5;
+  assert.equal(verifyAuditChain(rows).ok, false);
+});
+
+test('동일 입력의 SHA-256 해시는 항상 같다', () => {
+  const unsigned = { seq: 1, ts: '2026-01-01T00:00:00.000Z', actorId: 'MEM-01', actorName: '테스트', type: 'T', detail: 'D', prevHash: '0'.repeat(64) };
+  assert.equal(computeAuditHash(unsigned), computeAuditHash(unsigned));
+});
+
+// T-06: RBAC가 서버에서 강제되는지 검증
+test('VIEWER는 자산 쓰기 권한이 없다', () => {
+  assert.equal(canPerform('VIEWER', 'ASSET_WRITE_ANY'), false);
+  assert.equal(canPerform('OWNER', 'ASSET_WRITE_ANY'), true);
+});
+
+test('AUDITOR는 읽기와 AI 사용만 허용되고 자산 쓰기는 차단된다', () => {
+  assert.equal(canPerform('AUDITOR', 'AI_USE'), true);
+  assert.equal(canPerform('AUDITOR', 'ASSET_WRITE_ANY'), false);
+});
+
+// 비밀번호 해시가 평문이 아니고 검증이 동작하는지
+test('scrypt 비밀번호 해시 검증', () => {
+  const hash = hashPassword('SecuFlow!2026');
+  assert.ok(hash.startsWith('scrypt$'));
+  assert.ok(!hash.includes('SecuFlow'));
+  assert.equal(verifyPassword('SecuFlow!2026', hash), true);
+  assert.equal(verifyPassword('wrong', hash), false);
+});
+
+test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () => {
+  const original = process.env.SESSION_SECRET;
+  try {
+    process.env.SESSION_SECRET = 'short';
+    assert.throws(() => loadSessionSecret(), /32자/);
+    process.env.SESSION_SECRET = 'change-me-to-a-long-random-string';
+    assert.throws(() => loadSessionSecret(), /데모/);
+    process.env.SESSION_SECRET = 'a'.repeat(48);
+    assert.equal(loadSessionSecret().length, 48);
+  } finally {
+    if (original === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = original;
+  }
+});
