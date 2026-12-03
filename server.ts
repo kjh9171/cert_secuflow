@@ -237,9 +237,9 @@ export async function createApiApp() {
       return;
     }
     const member = db.members.find((m) => m.email.toLowerCase() === email);
-    if (!member || !verifyPassword(password, member.passwordHash)) {
+    if (!member || member.status === '퇴직완료' || !verifyPassword(password, member.passwordHash)) {
       await recordLoginFailure(email);
-      // 계정 존재 여부를 숨기기 위해 항상 같은 메시지를 반환
+      // 계정 존재 여부와 비활성 상태를 숨기기 위해 항상 같은 메시지를 반환
       res.status(401).json({ code: 'INVALID_CREDENTIALS', message: '이메일 또는 비밀번호가 올바르지 않습니다.' });
       return;
     }
@@ -381,10 +381,9 @@ export async function createApiApp() {
       res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
       return;
     }
-    const validRoles: RbacRole[] = ['OWNER', 'SECURITY_ADMIN', 'ASSET_OWNER', 'VIEWER', 'AUDITOR'];
-    const assignedRole: RbacRole = validRoles.includes(rbacRole) ? rbacRole : 'VIEWER';
-    // 실제 로그인 가능한 계정(비밀번호 해시 보유)이 없을 때는 최초 가입자를 OWNER로 승격한다(부트스트랩)
-    const finalRole: RbacRole = !db.members.some((m) => m.passwordHash) ? 'OWNER' : assignedRole;
+    // 공개 회원가입은 요청 본문의 권한 값을 신뢰하지 않는다.
+    // 특권 역할은 인증된 Owner의 /api/members 관리 작업으로만 부여한다.
+    const finalRole: RbacRole = 'VIEWER';
 
     if (db.members.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
       res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });
@@ -486,7 +485,7 @@ export async function createApiApp() {
       `신규 임직원 ${newMember.name}(${newMember.dept}) 등록 — 권한 등급 [${newMember.rbacRole}]`
     );
     saveDatabase(db);
-    res.status(201).json({ member: newMember, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ member: toPublicMember(newMember), workspace: buildWorkspaceSnapshot(db) });
   });
 
   // 멤버 정보 수정(관리자: MEMBER_WRITE) — 권한 등급·연락처·초기 비밀번호 변경 가능
