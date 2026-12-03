@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { neon } from '@neondatabase/serverless';
 import fs from 'node:fs';
 import path from 'node:path';
 import { calculateAssetRisk, calculateSelfCheckStats } from '../src/shared/risk.ts';
@@ -1725,41 +1726,50 @@ export function loadDatabase(): PersistedDatabase {
   }
 }
 
-// Vercel KV(Upstash REST) 영속화 어댑터: env 설정 시 원격 KV에 전체 상태를 저장한다
-const KV_URL = process.env.KV_REST_API_URL?.replace(/\/$/, '') ?? '';
-const KV_TOKEN = process.env.KV_REST_API_TOKEN ?? '';
-const KV_KEY = 'secuflow:db:v1';
+// Neon Postgres 영속화 어댑터: DATABASE_URL 설정 시 전체 상태를 단일 JSONB 행으로 저장한다
+const DATABASE_URL = process.env.DATABASE_URL ?? '';
+let sql: ReturnType<typeof neon> | null = null;
 let syncReady = false;
 let pendingSync: Promise<void> = Promise.resolve();
 
-export function isKvEnabled(): boolean {
-  return Boolean(KV_URL && KV_TOKEN);
+export function isDatabaseEnabled(): boolean {
+  return Boolean(DATABASE_URL);
 }
 
-async function pushDatabaseToKV(db: PersistedDatabase): Promise<void> {
-  const res = await fetch(`${KV_URL}/set/${encodeURIComponent(KV_KEY)}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(db),
-  });
-  if (!res.ok) throw new Error(`KV SET ${res.status}`);
+function getSql() {
+  if (!sql) sql = neon(DATABASE_URL);
+  return sql;
+}
+
+async function ensureTable(): Promise<void> {
+  await getSql()`CREATE TABLE IF NOT EXISTS secuflow_state (
+    id TEXT PRIMARY KEY,
+    data JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`;
+}
+
+async function pushDatabaseToPg(db: PersistedDatabase): Promise<void> {
+  await getSql()`INSERT INTO secuflow_state (id, data, updated_at)
+    VALUES ('default', ${JSON.stringify(db)}::jsonb, now())
+    ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`;
 }
 
 // 서버리스 콜드스타트 시 원격 상태를 로컬 db 객체에 덮어써 라우트가 같은 참조를 쓰게 한다
 export async function initializePersistence(db: PersistedDatabase): Promise<void> {
-  if (isKvEnabled()) {
+  if (isDatabaseEnabled()) {
     try {
-      const res = await fetch(`${KV_URL}/get/${encodeURIComponent(KV_KEY)}`, {
-        headers: { Authorization: `Bearer ${KV_TOKEN}` },
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error(`KV GET ${res.status}`);
-      const payload = (await res.json()) as { result?: string | null };
-      if (payload.result) {
-        Object.assign(db, JSON.parse(payload.result) as PersistedDatabase);
+      await ensureTable();
+      const rows = (await getSql()`SELECT data FROM secuflow_state WHERE id = 'default'`) as Array<{ data: unknown }>;
+      if (rows.length > 0 && rows[0]?.data) {
+        const raw = rows[0].data;
+        Object.assign(db, (typeof raw === 'string' ? JSON.parse(raw) : raw) as PersistedDatabase);
+      } else {
+        // 최초 실행: 현재 시드 상태를 원격 DB에 저장
+        await pushDatabaseToPg(db);
       }
     } catch (err) {
-      console.warn('[SecuFlow] KV hydrate failed, using local state:', err);
+      console.warn('[SecuFlow] Postgres hydrate failed, using local state:', err);
     }
   }
   syncReady = true;
@@ -1779,11 +1789,11 @@ export function saveDatabase(db: PersistedDatabase): void {
   fs.renameSync(tmpFile, DB_FILE);
 
   // 동기 saveDatabase 호출을 유지하기 위해 원격 쓰기는 큐잉 후 서버리스 핸들러에서 flush
-  if (syncReady && isKvEnabled()) {
+  if (syncReady && isDatabaseEnabled()) {
     pendingSync = pendingSync
       .catch(() => undefined)
-      .then(() => pushDatabaseToKV(db))
-      .catch((err) => console.warn('[SecuFlow] KV sync failed:', err));
+      .then(() => pushDatabaseToPg(db))
+      .catch((err) => console.warn('[SecuFlow] Postgres sync failed:', err));
   }
 }
 
