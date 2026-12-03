@@ -113,7 +113,7 @@ test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () =
 
 
 test('공개 회원가입은 요청한 특권 역할과 무관하게 열람자 권한으로 제한된다', async () => {
-  // 공개 가입 API는 요청 본문의 rbacRole을 사용하지 않고 VIEWER로 고정한다.
+  // 공개 가입은 기본 VIEWER이며, 멤버가 0명이고 일회성 부트스트랩 코드가 맞을 때만 OWNER를 허용한다.
   const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
   assert.match(source, /const finalRole: RbacRole = validBootstrap \? 'OWNER' : 'VIEWER'/);
   assert.match(source, /db\.members\.length === 0/);
