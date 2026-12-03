@@ -433,6 +433,62 @@ const RULES: DiagnosticRule[] = [
       };
     },
   },
+  // 네트워크: CORS 와일드카드 허용 여부
+  {
+    id: 'NET-001',
+    title: 'CORS 와일드카드 허용',
+    severity: '상',
+    domains: ['웹/DB', '네트워크/방화벽'],
+    signature: (ctx) => /access-control-allow-origin|Access-Control-Allow-Origin|\*origin|cors/i.test(ctx.text),
+    check: (ctx) => {
+      const wildcard = /access-control-allow-origin\s*:\s*\*|allowed-origins\s*=.*\*|origin\s*=\s*['"]\*['"]/i;
+      const allowedOrigins = /allowed-origins|allowedOrigins/i;
+      const hasList = allowedOrigins.test(ctx.text);
+      const vulnerable = wildcard.test(ctx.text);
+      return {
+        passed: !vulnerable,
+        evidence: vulnerable ? firstMatchLine(ctx, /access-control-allow-origin[^\n]*/i) : 'CORS 와일드카드 미탐지',
+        remediation: 'allowed-origins에 특정 도메인만 지정하고 와일드카드(*) 허용을 제거',
+      };
+    },
+  },
+  // 네트워크: Rate limit 미설정 여부
+  {
+    id: 'NET-002',
+    title: 'Rate Limit 미설정',
+    severity: '중',
+    domains: ['웹/DB', '네트워크/방화벽'],
+    signature: (ctx) => /rate.?limit|throttle|rateLimit|quota/i.test(ctx.text),
+    check: (ctx) => {
+      const missing = !/rate.?limit|throttle|rateLimit|quota/i.test(ctx.text);
+      return {
+        passed: !missing,
+        evidence: missing ? 'Rate limit 관련 설정 미탐지' : 'Rate limit 설정 확인',
+        remediation: 'API 요청 Rate limit(예: 100 req/min)과 IP 기반 throttle를 설정',
+      };
+    },
+  },
+  // 네트워크: 방화벽 무방비 포트
+  {
+    id: 'NET-003',
+    title: 'Firewall 무방비 포트',
+    severity: '상',
+    domains: ['네트워크/방화벽'],
+    signature: (ctx) => /allow port|firewall|iptables|security.?group|port.*open/i.test(ctx.text),
+    check: (ctx) => {
+      const openPorts = ctx.text.match(/(allow|permit|open)[^\n]*:\s*(\d{1,5})/gi);
+      const riskyPorts = ['22', '3389', '3306', '5432', '6379', '27017'];
+      const vulnerablePorts = openPorts
+        ? [...openPorts].map((line) => line).filter((line) => riskyPorts.some((p) => line.includes(p)))
+        : [];
+      const vulnerable = vulnerablePorts.length > 0;
+      return {
+        passed: !vulnerable,
+        evidence: vulnerable ? vulnerablePorts.join(' | ').slice(0, MAX_EVIDENCE_LENGTH) : '위험 포트(22/DB 등) 허용 없음',
+        remediation: '불필요한 포트 노출 차단, 필요한 경우 VPN/SSH 터널링 사용',
+      };
+    },
+  },
 ];
 
 // 업로드된 설정을 분석해 규칙별 판정 배열을 반환(어떤 입력에서도 예외를 던지지 않는다)
