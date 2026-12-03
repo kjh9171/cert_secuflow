@@ -150,10 +150,10 @@ function requireAuth(
     return;
   }
   const member = db.members.find((m) => m.id === payload.memberId);
-  if (!member) {
+  if (!member || member.status === '퇴직완료') {
     res.status(401).json({
-      code: 'MEMBER_NOT_FOUND',
-      message: '세션 사용자 정보를 찾을 수 없습니다.',
+      code: 'SESSION_REVOKED',
+      message: '사용할 수 없는 계정입니다. 관리자에게 문의해 주세요.',
     });
     return;
   }
@@ -367,8 +367,6 @@ export async function createApiApp() {
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const dept = typeof req.body?.dept === 'string' ? req.body.dept.trim() : '';
-    const rbacRole = req.body?.rbacRole as RbacRole;
-
     if (!email || !password || !name) {
       res.status(400).json({ code: 'MISSING_FIELDS', message: '이메일, 비밀번호, 이름을 모두 입력해 주세요.' });
       return;
