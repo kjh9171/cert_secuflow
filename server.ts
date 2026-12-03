@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
-import { createServer as createViteServer } from 'vite';
 import {
   appendAuditRow,
   buildWorkspaceSnapshot,
@@ -153,7 +152,8 @@ function sendForbidden(res: Response, requiredDescription: string): void {
   });
 }
 
-async function startServer() {
+// Express 앱 생성만 담당: Vercel 서버리스 함수와 로컬 서버가 동일한 라우트를 공유한다
+export async function createApiApp() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
@@ -3227,6 +3227,12 @@ async function startServer() {
     res.json({ tenant: db.tenant, workspace: buildWorkspaceSnapshot(db) });
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApiApp();
+
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
@@ -3234,6 +3240,8 @@ async function startServer() {
       res.sendFile(path.resolve(distDir, 'index.html'));
     });
   } else {
+    // Vite는 개발 모드에서만 필요하므로 동적 import로 서버리스 번들에서 제외
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -3263,4 +3271,7 @@ async function startServer() {
   });
 }
 
-startServer();
+// Vercel 서버리스 환경에서는 import 시점에 포트를 열지 않는다
+if (!process.env.VERCEL) {
+  startServer();
+}

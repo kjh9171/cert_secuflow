@@ -29,7 +29,10 @@ import type {
   WorkspaceSnapshot,
 } from '../src/shared/types.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+// Vercel 서버리스는 파일시스템이 읽기 전용이므로 /tmp만 쓸 수 있다
+const DATA_DIR = process.env.VERCEL
+  ? path.resolve('/tmp', 'secuflow-data')
+  : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.resolve(DATA_DIR, 'secuflow-db.json');
 
 export function createInitialScanRules(): ScanRule[] {
