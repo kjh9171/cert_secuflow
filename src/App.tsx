@@ -171,6 +171,7 @@ export default function App() {
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupDept, setSignupDept] = useState('');
+  const [signupBootstrapToken, setSignupBootstrapToken] = useState('');
 
   const [signingUp, setSigningUp] = useState(false);
 
@@ -265,6 +266,7 @@ export default function App() {
         password: signupPassword,
         dept: signupDept,
         rbacRole: 'VIEWER',
+        bootstrapToken: signupBootstrapToken || undefined,
       });
       setCurrentMember(session.member);
       setWorkspace(await fetchWorkspace());
@@ -276,7 +278,7 @@ export default function App() {
     } finally {
       setSigningUp(false);
     }
-  }, [signupName, signupEmail, signupPassword, signupDept]);
+  }, [signupName, signupEmail, signupPassword, signupDept, signupBootstrapToken]);
 
   // 본인 비밀번호 변경: 현재 비밀번호 확인 후 새 비밀번호(12자 이상)로 교체
   const handlePasswordChange = useCallback(
@@ -872,9 +874,22 @@ export default function App() {
               </label>
             )}
             {isSignup && (
-              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
-                신규 가입 계정은 기본 열람자 권한으로 생성됩니다. 추가 권한은 워크스페이스 Owner가 승인 후 부여합니다.
-              </p>
+              <>
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                  신규 가입 계정은 기본 열람자 권한으로 생성됩니다. 최초 관리자 등록은 서버에 설정된 일회성 초기 관리자 등록 코드가 필요합니다.
+                </p>
+                <label className="block text-xs font-semibold text-slate-700">
+                  초기 관리자 등록 코드 (최초 관리자만 입력)
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={signupBootstrapToken}
+                    onChange={(e) => setSignupBootstrapToken(e.target.value)}
+                    placeholder="설정된 경우에만 입력"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+              </>
             )}
           </div>
           {loadError && (
