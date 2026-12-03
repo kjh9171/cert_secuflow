@@ -34,6 +34,7 @@ import {
   runAiTriageOps,
 } from './server/ai.ts';
 import type { PersistedDatabase } from './server/store.ts';
+import { analyzeConfig, DiagnosticDomain } from './server/diagnostics.ts';
 import { calculateAssetRisk, calculateSelfCheckStats } from './src/shared/risk.ts';
 import type {
   AssetCategory,
@@ -3285,6 +3286,23 @@ export async function createApiApp() {
   app.get('/api/audit/verify', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
     const verification = verifyAuditChain(db.auditLogs);
     res.json(verification);
+  });
+
+  // ── 실제 진단: 업로드된 설정 텍스트/JSON을 정적 분석한다 ─────────────
+  app.post('/api/diagnostics', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'AI_USE')) {
+      sendForbidden(res, '인증된 사용자');
+      return;
+    }
+    const domain = req.body?.domain as DiagnosticDomain;
+    const content = typeof req.body?.content === 'string' ? req.body.content : '';
+    if (!content) {
+      res.status(400).json({ code: 'MISSING_CONTENT', message: '분석할 설정 내용이 필요합니다.' });
+      return;
+    }
+    const findings = analyzeConfig(domain, content);
+    res.json({ findings, count: findings.length });
   });
 
   app.put('/api/tenant', requireAuth, (req: AuthenticatedRequest, res: Response) => {
