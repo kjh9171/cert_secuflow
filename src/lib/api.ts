@@ -129,8 +129,9 @@ export function changePassword(oldPassword: string, newPassword: string) {
 }
 
 // 비밀번호 재설정 요청 (이메일로 토큰 발송)
+// 개발 환경: 토큰을 응답에 포함하여 UI에서 3단계(이메일→토큰→새비밀번호)로 완료. 프로덕션: 토큰 불포함
 export function requestPasswordReset(email: string) {
-  return request<{ ok: boolean; message: string }>('/api/auth/forgot-password', {
+  return request<{ ok: boolean; message: string; token?: string }>('/api/auth/forgot-password', {
     method: 'POST',
     body: JSON.stringify({ email }),
   });

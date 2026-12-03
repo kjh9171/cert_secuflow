@@ -289,14 +289,24 @@ export async function createApiApp() {
     }
     const member = db.members.find((m) => m.email.toLowerCase() === email);
     // 계정 존재 여부를 숨기기 위해 항상 성공 응답
+    let devToken: string | undefined;
     if (member) {
       const { generateResetToken, storeResetToken } = await import('./server/auth.ts');
       const token = generateResetToken();
       await storeResetToken(token, email);
       // 실제 운영에서는 이메일로 토큰 링크 발송
       console.log(`[Password Reset] ${email} -> token: ${token}`);
+      // 개발 전용: 프로덕션/Vercel에서는 토큰을 응답에 포함하지 않음(이메일 발송 시뮬레이션)
+      if (!process.env.VERCEL && process.env.NODE_ENV !== 'production') {
+        devToken = token;
+      }
     }
-    res.json({ ok: true, message: '해당 이메일로 비밀번호 재설정 안내가 발송되었습니다(가입된 계정인 경우).' });
+    const body: { ok: boolean; message: string; token?: string } = {
+      ok: true,
+      message: '해당 이메일로 비밀번호 재설정 안내가 발송되었습니다(가입된 계정인 경우).',
+    };
+    if (devToken) body.token = devToken;
+    res.json(body);
   });
 
   // 비밀번호 재설정 확인 (토큰으로 새 비밀번호 설정)

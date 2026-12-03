@@ -191,6 +191,10 @@ export default function App() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [sendingReset, setSendingReset] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [resetPw, setResetPw] = useState('');
+  const [resetPwConfirm, setResetPwConfirm] = useState('');
+  const [resetDone, setResetDone] = useState(false);
 
   const [showFindAccount, setShowFindAccount] = useState(false);
   const [findEmail, setFindEmail] = useState('');
@@ -296,7 +300,7 @@ export default function App() {
     [pwOld, pwNew, addToast]
   );
 
-  // 비밀번호 재설정 요청: 이메일로 토큰 발송
+  // 비밀번호 재설정 요청: 이메일 입력 -> 토큰 발급(개발 환경은 응답에 토큰 포함, 운영은 이메일 발송 시뮬레이션)
   const handleRequestPasswordReset = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
@@ -304,9 +308,18 @@ export default function App() {
       setForgotError(null);
       try {
         const res = await requestPasswordReset(forgotEmail);
-        addToast(res.message, 'success');
-        setShowForgotPassword(false);
-        setForgotEmail('');
+        if (res.token) {
+          // 개발 환경: 토큰이 반환되면 재설정 단계로 전환
+          setResetToken(res.token);
+          setResetDone(false);
+          setResetPw('');
+          setResetPwConfirm('');
+          setForgotError(null);
+        } else {
+          addToast(res.message, 'success');
+          setShowForgotPassword(false);
+          setForgotEmail('');
+        }
       } catch (err) {
         setForgotError(err instanceof Error ? err.message : '비밀번호 재설정 요청에 실패했습니다.');
       } finally {
@@ -315,6 +328,45 @@ export default function App() {
     },
     [forgotEmail, addToast]
   );
+
+  // 비밀번호 재설정 확인: 토큰 + 새 비밀번호
+  const handleConfirmReset = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!resetToken) return;
+      if (resetPw.length < 12) {
+        setForgotError('새 비밀번호는 12자 이상이어야 합니다.');
+        return;
+      }
+      if (resetPw !== resetPwConfirm) {
+        setForgotError('새 비밀번호와 확인이 일치하지 않습니다.');
+        return;
+      }
+      setSendingReset(true);
+      setForgotError(null);
+      try {
+        await confirmPasswordReset(resetToken, resetPw);
+        setResetDone(true);
+        addToast('비밀번호가 재설정되었습니다.', 'success');
+      } catch (err) {
+        setForgotError(err instanceof Error ? err.message : '비밀번호 재설정 실패');
+      } finally {
+        setSendingReset(false);
+      }
+    },
+    [resetToken, resetPw, resetPwConfirm, addToast]
+  );
+
+  // 비밀번호 찾기 모달 전체 초기화
+  const closeForgotModal = useCallback(() => {
+    setShowForgotPassword(false);
+    setForgotEmail('');
+    setForgotError(null);
+    setResetToken(null);
+    setResetPw('');
+    setResetPwConfirm('');
+    setResetDone(false);
+  }, []);
 
   // 계정 찾기: 이메일로 가입된 계정 정보 조회
   const handleFindAccount = useCallback(
@@ -522,6 +574,206 @@ export default function App() {
     addToast('무결성 검증 정보가 포함된 감사 로그 JSON이 다운로드되었습니다.', 'success');
   };
 
+  // 인증 보조 모달(비밀번호 찾기/계정 찾기): 모든 렌더 분기(로그인/로딩/오류/대시보드)에서 표시
+  const authAuxModals = (
+    <>
+      {/* 비밀번호 찾기 모달 */}
+      {showForgotPassword && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1px]">
+          <div className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-5 h-5 text-indigo-600" />
+              <h2 className="text-base font-bold text-strong">비밀번호 찾기</h2>
+            </div>
+
+            {resetDone ? (
+              <div className="space-y-3">
+                <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                  비밀번호가 재설정되었습니다. 새 비밀번호로 로그인하세요.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeForgotModal();
+                    setAuthMode('login');
+                    setLoadError(null);
+                  }}
+                  className="w-full py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold"
+                >
+                  새 비밀번호로 로그인
+                </button>
+              </div>
+            ) : resetToken ? (
+              <>
+                <p className="text-xs text-slate-500">
+                  발급된 토큰으로 새 비밀번호를 설정하세요. (개발 환경: 토큰은 이메일 대신 여기에 표시됩니다)
+                </p>
+                <form onSubmit={(e) => void handleConfirmReset(e)} className="space-y-3">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    재설정 토큰
+                    <input
+                      type="text"
+                      required
+                      readOnly
+                      value={resetToken}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-mono text-slate-600"
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    새 비밀번호 (12자 이상)
+                    <input
+                      type="password"
+                      required
+                      minLength={12}
+                      autoComplete="new-password"
+                      value={resetPw}
+                      onChange={(e) => setResetPw(e.target.value)}
+                      placeholder="12자 이상 입력"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    새 비밀번호 확인
+                    <input
+                      type="password"
+                      required
+                      minLength={12}
+                      autoComplete="new-password"
+                      value={resetPwConfirm}
+                      onChange={(e) => setResetPwConfirm(e.target.value)}
+                      placeholder="새 비밀번호 재입력"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  {forgotError && (
+                    <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                      {forgotError}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={sendingReset}
+                      className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
+                    >
+                      {sendingReset ? '설정 중...' : '비밀번호 설정'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeForgotModal}
+                      className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                    >
+                      취소
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-slate-500">
+                  가입된 이메일을 입력하시면 비밀번호 재설정 안내를 발송해 드립니다.
+                </p>
+                <form onSubmit={(e) => void handleRequestPasswordReset(e)} className="space-y-3">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    이메일
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  {forgotError && (
+                    <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                      {forgotError}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={sendingReset}
+                      className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
+                    >
+                      {sendingReset ? '발송 중...' : '재설정 안내 발송'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeForgotModal}
+                      className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                    >
+                      취소
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 계정 찾기 모달 */}
+      {showFindAccount && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1px]">
+          <div className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <Search className="w-5 h-5 text-indigo-600" />
+              <h2 className="text-base font-bold text-strong">계정 찾기</h2>
+            </div>
+            <p className="text-xs text-slate-500">가입된 이메일을 입력하시면 계정 정보를 확인할 수 있습니다.</p>
+            <form onSubmit={(e) => void handleFindAccount(e)} className="space-y-3">
+              <label className="block text-xs font-semibold text-slate-700">
+                이메일
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={findEmail}
+                  onChange={(e) => setFindEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+              {findError && (
+                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                  {findError}
+                </p>
+              )}
+              {foundAccount && (
+                <div className="bg-slate-50 rounded-lg p-3 space-y-1.5">
+                  <p className="text-xs font-semibold text-strong">계정 정보</p>
+                  <p className="text-xs text-slate-600"><strong>이름:</strong> {foundAccount.name}</p>
+                  <p className="text-xs text-slate-600"><strong>이메일:</strong> {foundAccount.email}</p>
+                  <p className="text-xs text-slate-600"><strong>부서:</strong> {foundAccount.dept}</p>
+                  <p className="text-xs text-slate-600"><strong>권한:</strong> {foundAccount.rbacRole}</p>
+                  <p className="text-xs text-slate-600"><strong>상태:</strong> {foundAccount.status}</p>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={findingAccount}
+                  className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
+                >
+                  {findingAccount ? '조회 중...' : '계정 찾기'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowFindAccount(false); setFoundAccount(null); setFindEmail(''); setFindError(null); }}
+                  className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                >
+                  닫기
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   // 인증되지 않은 사용자에게는 로그인/회원가입 화면만 보여 준다(자동 Owner 로그인 제거)
   if (!currentMember) {
     const isSignup = authMode === 'signup';
@@ -672,14 +924,14 @@ export default function App() {
                 <button
                   type="button"
                   className="text-indigo-600 hover:underline"
-                  onClick={() => setShowForgotPassword(true)}
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowForgotPassword(true); }}
                 >
                   비밀번호 찾기
                 </button>
                 <button
                   type="button"
                   className="text-indigo-600 hover:underline"
-                  onClick={() => setShowFindAccount(true)}
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowFindAccount(true); }}
                 >
                   계정 찾기
                 </button>
@@ -703,6 +955,7 @@ export default function App() {
           )}
         </form>
         </div>
+        {authAuxModals}
       </div>
     );
   }
@@ -1153,112 +1406,6 @@ export default function App() {
                   className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
                 >
                   취소
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 비밀번호 찾기 모달 */}
-      {showForgotPassword && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1px]">
-          <div className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base font-bold text-strong">비밀번호 찾기</h2>
-            </div>
-            <p className="text-xs text-slate-500">가입된 이메일을 입력하시면 비밀번호 재설정 안내를 발송해 드립니다.</p>
-            <form onSubmit={(e) => void handleRequestPasswordReset(e)} className="space-y-3">
-              <label className="block text-xs font-semibold text-slate-700">
-                이메일
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </label>
-              {forgotError && (
-                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                  {forgotError}
-                </p>
-              )}
-              <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={sendingReset}
-                  className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
-                >
-                  {sendingReset ? '발송 중...' : '재설정 안내 발송'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowForgotPassword(false)}
-                  className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
-                >
-                  취소
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 계정 찾기 모달 */}
-      {showFindAccount && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1px]">
-          <div className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <Search className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base font-bold text-strong">계정 찾기</h2>
-            </div>
-            <p className="text-xs text-slate-500">가입된 이메일을 입력하시면 계정 정보를 확인할 수 있습니다.</p>
-            <form onSubmit={(e) => void handleFindAccount(e)} className="space-y-3">
-              <label className="block text-xs font-semibold text-slate-700">
-                이메일
-                <input
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={findEmail}
-                  onChange={(e) => setFindEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </label>
-              {findError && (
-                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-                  {findError}
-                </p>
-              )}
-              {foundAccount && (
-                <div className="bg-slate-50 rounded-lg p-3 space-y-1.5">
-                  <p className="text-xs font-semibold text-strong">계정 정보</p>
-                  <p className="text-xs text-slate-600"><strong>이름:</strong> {foundAccount.name}</p>
-                  <p className="text-xs text-slate-600"><strong>이메일:</strong> {foundAccount.email}</p>
-                  <p className="text-xs text-slate-600"><strong>부서:</strong> {foundAccount.dept}</p>
-                  <p className="text-xs text-slate-600"><strong>권한:</strong> {foundAccount.rbacRole}</p>
-                  <p className="text-xs text-slate-600"><strong>상태:</strong> {foundAccount.status}</p>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={findingAccount}
-                  className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
-                >
-                  {findingAccount ? '조회 중...' : '계정 찾기'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowFindAccount(false); setFoundAccount(null); setFindEmail(''); setFindError(null); }}
-                  className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
-                >
-                  닫기
                 </button>
               </div>
             </form>
