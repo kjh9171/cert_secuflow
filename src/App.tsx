@@ -65,6 +65,7 @@ import {
   approveOffboarding,
   askAiCopilot,
   calibrateBusinessFromPartners,
+  changePassword,
   createAsset,
   createComplianceItem,
   createDesignPartner,
@@ -91,6 +92,7 @@ import {
   issueDocument,
   resetSelfCheckAnswers,
   runAssetScan,
+  signup,
   toggleOffboardingTask,
   updateAsset,
   updateBusinessFinancials,
@@ -112,6 +114,8 @@ import {
   updateVulnerabilityStatus,
   verifyAuditLogs,
   verifyCoreSprintChecks,
+  updateMember,
+  deleteMember,
 } from './lib/api';
 import { PERIOD_LABELS, calculateAssetRisk, formatKoreaTime } from './shared/risk';
 import type {
@@ -158,6 +162,13 @@ export default function App() {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [signupName, setSignupName] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupDept, setSignupDept] = useState('');
+  const [signupRbac, setSignupRbac] = useState<RbacRole>('VIEWER');
+  const [signingUp, setSigningUp] = useState(false);
 
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [adminCatalogTab, setAdminCatalogTab] = useState<AdminCatalogTab>('RULES');
@@ -166,6 +177,11 @@ export default function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [operatorMenuOpen, setOperatorMenuOpen] = useState(false);
   const [periodFilter, setPeriodFilter] = useState<PeriodPreset>('ALL');
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [pwOld, setPwOld] = useState('');
+  const [pwNew, setPwNew] = useState('');
+  const [changingPw, setChangingPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   const [drawerOffboardingId, setDrawerOffboardingId] = useState<string | null>(null);
   const [offboardingModalOpen, setOffboardingModalOpen] = useState(false);
@@ -217,6 +233,53 @@ export default function App() {
       setLoggingIn(false);
     }
   }, [loginEmail, loginPassword]);
+
+  // 실제 회원가입: 이메일+비밀번호(+이름/부서)로 계정을 만들고 즉시 로그인한다
+  const handleSignup = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSigningUp(true);
+    setLoadError(null);
+    try {
+      const session = await signup({
+        name: signupName,
+        email: signupEmail,
+        password: signupPassword,
+        dept: signupDept,
+        rbacRole: signupRbac,
+      });
+      setCurrentMember(session.member);
+      setWorkspace(await fetchWorkspace());
+      setAuthMode('login');
+      setSignupPassword('');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : '회원가입에 실패했습니다.');
+      setCurrentMember(null);
+    } finally {
+      setSigningUp(false);
+    }
+  }, [signupName, signupEmail, signupPassword, signupDept, signupRbac]);
+
+  // 본인 비밀번호 변경: 현재 비밀번호 확인 후 새 비밀번호(12자 이상)로 교체
+  const handlePasswordChange = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      setChangingPw(true);
+      setPwError(null);
+      try {
+        const res = await changePassword(pwOld, pwNew);
+        if (!res.ok) throw new Error('비밀번호 변경에 실패했습니다.');
+        addToast('비밀번호가 변경되었습니다. 다음 로그인부터 새 비밀번호를 사용하세요.', 'success');
+        setPasswordModalOpen(false);
+        setPwOld('');
+        setPwNew('');
+      } catch (err) {
+        setPwError(err instanceof Error ? err.message : '비밀번호 변경에 실패했습니다.');
+      } finally {
+        setChangingPw(false);
+      }
+    },
+    [pwOld, pwNew, addToast]
+  );
 
   const handleActionError = useCallback(
     (err: unknown) => {
@@ -325,6 +388,27 @@ export default function App() {
     }
   };
 
+  const handleUpdateMember = async (
+    memberId: string,
+    payload: {
+      name: string;
+      email: string;
+      dept: string;
+      roleTitle: string;
+      rbacRole: RbacRole;
+      status?: string;
+      password?: string;
+    }
+  ) => {
+    const res = await updateMember(memberId, payload);
+    setWorkspace(res.workspace);
+  };
+
+  const handleDeleteMember = async (memberId: string) => {
+    const res = await deleteMember(memberId);
+    setWorkspace(res.workspace);
+  };
+
   const handleExportAssetsCsv = () => {
     if (!workspace) return;
     const headers = [
@@ -385,46 +469,96 @@ export default function App() {
     addToast('무결성 검증 정보가 포함된 감사 로그 JSON이 다운로드되었습니다.', 'success');
   };
 
-  // 인증되지 않은 사용자에게는 로그인 화면만 보여 준다(자동 Owner 로그인 제거)
+  // 인증되지 않은 사용자에게는 로그인/회원가입 화면만 보여 준다(자동 Owner 로그인 제거)
   if (!currentMember) {
+    const isSignup = authMode === 'signup';
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
         <form
-          onSubmit={handleLogin}
-          className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-7 space-y-5"
+          onSubmit={isSignup ? handleSignup : handleLogin}
+          className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-sm p-7 space-y-5"
         >
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-6 h-6 text-indigo-600" />
             <div>
-              <h1 className="text-lg font-bold text-slate-900">SecuFlow 로그인</h1>
+              <h1 className="text-lg font-bold text-strong">
+                {isSignup ? 'SecuFlow 회원가입' : 'SecuFlow 로그인'}
+              </h1>
               <p className="text-xs text-slate-500">통합 보안 거버넌스 워크스페이스</p>
             </div>
           </div>
           <div className="space-y-3">
+            {isSignup && (
+              <label className="block text-xs font-semibold text-slate-700">
+                이름
+                <input
+                  type="text"
+                  required
+                  value={signupName}
+                  onChange={(e) => setSignupName(e.target.value)}
+                  placeholder="홍길동"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+            )}
             <label className="block text-xs font-semibold text-slate-700">
               이메일
               <input
                 type="email"
                 required
                 autoComplete="username"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
+                value={isSignup ? signupEmail : loginEmail}
+                onChange={(e) =>
+                  isSignup ? setSignupEmail(e.target.value) : setLoginEmail(e.target.value)
+                }
                 placeholder="name@company.com"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
-            <label className="block text-xs font-semibold text-slate-700">
-              비밀번호
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="비밀번호 입력"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </label>
+            {isSignup && (
+              <label className="block text-xs font-semibold text-slate-700">
+                비밀번호
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  autoComplete="new-password"
+                  value={isSignup ? signupPassword : loginPassword}
+                  onChange={(e) =>
+                    isSignup ? setSignupPassword(e.target.value) : setLoginPassword(e.target.value)
+                  }
+                  placeholder="12자 이상 입력"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+            )}
+            {isSignup && (
+              <label className="block text-xs font-semibold text-slate-700">
+                부서
+                <input
+                  type="text"
+                  value={signupDept}
+                  onChange={(e) => setSignupDept(e.target.value)}
+                  placeholder="보안팀"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+            )}
+            {isSignup && (
+              <label className="block text-xs font-semibold text-slate-700">
+                권한 등급
+                <select
+                  value={signupRbac}
+                  onChange={(e) => setSignupRbac(e.target.value as RbacRole)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                >
+                  <option value="VIEWER">열람자</option>
+                  <option value="ASSET_OWNER">자산책임자</option>
+                  <option value="SECURITY_ADMIN">보안관리자</option>
+                  <option value="AUDITOR">감사자 (읽기 전용)</option>
+                </select>
+              </label>
+            )}
           </div>
           {loadError && (
             <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
@@ -433,15 +567,47 @@ export default function App() {
           )}
           <button
             type="submit"
-            disabled={loggingIn}
-            className="w-full rounded-lg bg-indigo-600 text-white text-sm font-semibold py-2.5 disabled:opacity-60"
+            disabled={loggingIn || signingUp}
+            className="w-full rounded-lg bg-brand text-white text-sm font-semibold py-2.5 disabled:opacity-60"
           >
-            {loggingIn ? '로그인 중...' : '로그인'}
+            {isSignup
+              ? signingUp
+                ? '가입 중...'
+                : '회원가입'
+              : loggingIn
+                ? '로그인 중...'
+                : '로그인'}
           </button>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            데모 초기 비밀번호: <code className="font-mono">SecuFlow!2026</code>
-            <br />
-            계정 목록은 저장소 README를 참고하세요. 최초 로그인 후 비밀번호를 변경하세요.
+          <p className="text-[11px] text-slate-500 leading-relaxed text-center">
+            {isSignup ? (
+              <>
+                이미 계정이 있나요?{' '}
+                <button
+                  type="button"
+                  className="text-indigo-600 font-semibold"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setLoadError(null);
+                  }}
+                >
+                  로그인
+                </button>
+              </>
+            ) : (
+              <>
+                계정이 없나요?{' '}
+                <button
+                  type="button"
+                  className="text-indigo-600 font-semibold"
+                  onClick={() => {
+                    setAuthMode('signup');
+                    setLoadError(null);
+                  }}
+                >
+                  회원가입
+                </button>
+              </>
+            )}
           </p>
         </form>
       </div>
@@ -751,6 +917,20 @@ export default function App() {
         <div className="p-3 space-y-2.5 border-t border-slate-800">
           <button
             type="button"
+            onClick={() => setPasswordModalOpen(true)}
+            className="w-full text-left p-3 rounded-lg border border-slate-700 bg-slate-900/60 hover:bg-slate-800 transition-colors"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+              <span className="text-slate-200">비밀번호 변경</span>
+            </div>
+            <div className="text-[11px] text-slate-400 mt-1">
+              현재 비밀번호 확인 후 새 비밀번호로 변경 (12자 이상)
+            </div>
+          </button>
+
+          <button
+            type="button"
             onClick={() => navigate('audit')}
             className={`w-full text-left p-3 rounded-lg border transition-colors ${
               workspace.auditVerification.ok
@@ -826,6 +1006,66 @@ export default function App() {
           </div>}
         </div>
       </aside>
+
+      {/* 비밀번호 변경 모달 */}
+      {passwordModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[1px]">
+          <div className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-xl p-6 space-y-4">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-indigo-600" />
+              <h2 className="text-base font-bold text-strong">비밀번호 변경</h2>
+            </div>
+            <form onSubmit={(e) => void handlePasswordChange(e)} className="space-y-3">
+              <label className="block text-xs font-semibold text-slate-700">
+                현재 비밀번호
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={pwOld}
+                  onChange={(e) => setPwOld(e.target.value)}
+                  placeholder="현재 비밀번호 입력"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                새 비밀번호
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  autoComplete="new-password"
+                  value={pwNew}
+                  onChange={(e) => setPwNew(e.target.value)}
+                  placeholder="12자 이상 입력"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+              {pwError && (
+                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                  {pwError}
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={changingPw}
+                  className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
+                >
+                  {changingPw ? '변경 중...' : '변경'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPasswordModalOpen(false)}
+                  className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                >
+                  취소
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -1617,6 +1857,8 @@ export default function App() {
                     handleActionError(err);
                   }
                 }}
+                onUpdateMember={handleUpdateMember}
+                onDeleteMember={handleDeleteMember}
                 onSwitchOperator={handleSwitchOperator}
                 onStartOffboarding={(memberId) => {
                   setDefaultOffboardingMemberId(memberId);

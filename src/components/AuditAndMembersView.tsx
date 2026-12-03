@@ -155,6 +155,19 @@ interface MembersViewProps {
     roleTitle: string;
     rbacRole: RbacRole;
   }) => Promise<void>;
+  onUpdateMember: (
+    memberId: string,
+    payload: {
+      name: string;
+      email: string;
+      dept: string;
+      roleTitle: string;
+      rbacRole: RbacRole;
+      status?: string;
+      password?: string;
+    }
+  ) => Promise<void>;
+  onDeleteMember: (memberId: string) => Promise<void>;
   onSwitchOperator: (memberId: string) => Promise<void>;
   onStartOffboarding?: (memberId: string) => void;
 }
@@ -171,10 +184,20 @@ export function MembersView({
   workspace,
   currentMemberId,
   onAddMember,
+  onUpdateMember,
+  onDeleteMember,
   onSwitchOperator,
   onStartOffboarding,
 }: MembersViewProps) {
   const [showAdd, setShowAdd] = useState(false);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editDept, setEditDept] = useState('');
+  const [editRoleTitle, setEditRoleTitle] = useState('');
+  const [editRbac, setEditRbac] = useState<RbacRole>('ASSET_OWNER');
+  const [editStatus, setEditStatus] = useState('재직중');
+  const [editPassword, setEditPassword] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [dept, setDept] = useState('');
@@ -189,6 +212,28 @@ export function MembersView({
     setDept('');
     setRoleTitle('');
     setShowAdd(false);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMemberId) return;
+    await onUpdateMember(editingMemberId, {
+      name: editName,
+      email: editEmail,
+      dept: editDept,
+      roleTitle: editRoleTitle,
+      rbacRole: editRbac,
+      status: editStatus,
+      password: editPassword || undefined,
+    });
+    setEditingMemberId(null);
+    setEditName('');
+    setEditEmail('');
+    setEditDept('');
+    setEditRoleTitle('');
+    setEditRbac('ASSET_OWNER');
+    setEditStatus('재직중');
+    setEditPassword('');
   };
 
   return (
@@ -303,6 +348,112 @@ export function MembersView({
         </form>
       )}
 
+      {editingMemberId && (
+        <form
+          onSubmit={(e) => void handleEditSubmit(e)}
+          className="bg-white rounded-xl p-5 border border-indigo-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+        >
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">이름 *</label>
+            <input
+              type="text"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="홍길동"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">이메일 *</label>
+            <input
+              type="email"
+              required
+              value={editEmail}
+              onChange={(e) => setEditEmail(e.target.value)}
+              placeholder="gildong@secuflow.io"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">부서 *</label>
+            <input
+              type="text"
+              required
+              value={editDept}
+              onChange={(e) => setEditDept(e.target.value)}
+              placeholder="보안팀"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">직무 *</label>
+            <input
+              type="text"
+              required
+              value={editRoleTitle}
+              onChange={(e) => setEditRoleTitle(e.target.value)}
+              placeholder="클라우드 엔지니어"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">권한 등급 *</label>
+            <select
+              value={editRbac}
+              onChange={(e) => setEditRbac(e.target.value as RbacRole)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+            >
+              <option value="ASSET_OWNER">자산책임자</option>
+              <option value="SECURITY_ADMIN">보안관리자</option>
+              <option value="AUDITOR">감사자 (읽기 전용)</option>
+              <option value="VIEWER">열람자</option>
+              <option value="OWNER">Owner</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">재직 상태</label>
+            <select
+              value={editStatus}
+              onChange={(e) => setEditStatus(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+            >
+              <option value="재직중">재직중</option>
+              <option value="퇴직진행">퇴직진행</option>
+              <option value="퇴직완료">퇴직완료</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              초기 비밀번호 (변경 시, 12자 이상)
+            </label>
+            <input
+              type="password"
+              minLength={12}
+              value={editPassword}
+              onChange={(e) => setEditPassword(e.target.value)}
+              placeholder="비밀번호 입력"
+              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              className="flex-1 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+            >
+              저장
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingMemberId(null)}
+              className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+            >
+              취소
+            </button>
+          </div>
+        </form>
+      )}
+
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -387,6 +538,33 @@ export function MembersView({
                             퇴직 처리
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingMemberId(m.id);
+                            setEditName(m.name);
+                            setEditEmail(m.email);
+                            setEditDept(m.dept);
+                            setEditRoleTitle(m.roleTitle);
+                            setEditRbac(m.rbacRole);
+                            setEditStatus(m.status);
+                            setEditPassword('');
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-indigo-400 text-indigo-600 text-[11px] font-semibold"
+                        >
+                          수정
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`임직원 ${m.name}(${m.dept})을(를) 삭제하시겠습니까?`)) {
+                              void onDeleteMember(m.id);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 text-[11px] font-semibold"
+                        >
+                          삭제
+                        </button>
                       </div>
                     </td>
                   </tr>

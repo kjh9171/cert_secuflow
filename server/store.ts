@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { DEMO_PASSWORD, hashPassword, toPublicMember } from './auth.ts';
+import { toPublicMember } from './auth.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { calculateAssetRisk, calculateSelfCheckStats } from '../src/shared/risk.ts';
@@ -983,399 +983,13 @@ function createInitialSeedDatabase(): PersistedDatabase {
       highVulnCount: 2,
       allowOwnerSelfApprove: true,
     },
-    members: [
-      {
-        id: 'MEM-01',
-        name: '김종환',
-        email: 'gimjonghwan319@gmail.com',
-        dept: '보안팀',
-        roleTitle: 'CISO · 최고 보안관리자',
-        rbacRole: 'OWNER',
-        status: '재직중',
-      },
-      {
-        id: 'MEM-02',
-        name: '박지훈',
-        email: 'jh.park@secuflow.io',
-        dept: '개발팀',
-        roleTitle: '시니어 백엔드 개발자',
-        rbacRole: 'ASSET_OWNER',
-        status: '퇴직진행',
-      },
-      {
-        id: 'MEM-03',
-        name: '이수진',
-        email: 'sj.lee@secuflow.io',
-        dept: '마케팅팀',
-        roleTitle: '그로스 마케터',
-        rbacRole: 'ASSET_OWNER',
-        status: '퇴직진행',
-      },
-      {
-        id: 'MEM-04',
-        name: '최민수',
-        email: 'ms.choi@secuflow.io',
-        dept: '재무팀',
-        roleTitle: '회계 매니저',
-        rbacRole: 'VIEWER',
-        status: '퇴직완료',
-      },
-      {
-        id: 'MEM-05',
-        name: '정우성',
-        email: 'ws.jung@secuflow.io',
-        dept: 'IT팀',
-        roleTitle: '인프라 보안담당자',
-        rbacRole: 'SECURITY_ADMIN',
-        status: '재직중',
-      },
-      {
-        id: 'MEM-06',
-        name: '강하늘',
-        email: 'hn.kang@secuflow.io',
-        dept: '법무팀',
-        roleTitle: '개인정보보호 담당자',
-        rbacRole: 'ASSET_OWNER',
-        status: '재직중',
-      },
-      {
-        id: 'MEM-07',
-        name: '박감사',
-        email: 'audit.park@secuflow.io',
-        dept: '외부감사',
-        roleTitle: 'ISMS-P 선임심사원',
-        rbacRole: 'AUDITOR',
-        status: '재직중',
-      },
-    ],
-    assets: [
-      {
-        id: 'SEC-0008',
-        category: '하드웨어',
-        name: '업무용 노트북 (MacBook Pro 14)',
-        serial: 'HW-2026-008',
-        location: '본사 2층 / 마케팅팀',
-        ownerId: 'MEM-03',
-        cia: '중',
-        status: '반납대기',
-        acquiredAt: '2026-08-15',
-        threat: 2,
-        treatment: '위험감소',
-        mappedControl: '2.5.4 퇴직자 권한 회수',
-      },
-      {
-        id: 'SEC-0007',
-        category: '문서/데이터',
-        name: '개인정보 처리방침 문서 (정책)',
-        serial: 'DOC-2026-001',
-        location: '전자결재 / 법무팀',
-        ownerId: 'MEM-06',
-        cia: '상',
-        status: '운용중',
-        acquiredAt: '2026-09-10',
-        threat: 2,
-        treatment: '위험수용',
-        mappedControl: '3.2.5 개인정보 처리방침 공개',
-      },
-      {
-        id: 'SEC-0006',
-        category: '클라우드/SaaS',
-        name: '계정 관리 시스템 (AWS IAM / Okta)',
-        serial: 'CL-2026-001',
-        location: '클라우드 / IT팀',
-        ownerId: 'MEM-02',
-        cia: '상',
-        status: '반납대기',
-        acquiredAt: '2026-07-20',
-        threat: 3,
-        treatment: '위험감소',
-        mappedControl: '2.5.1 사용자 계정 관리',
-      },
-      {
-        id: 'SEC-0005',
-        category: '소프트웨어',
-        name: '문서관리 시스템 (DMS)',
-        serial: 'SW-2026-001',
-        location: '사내망 / 총무팀',
-        ownerId: null,
-        cia: '상',
-        status: '운용중',
-        acquiredAt: '2026-04-01',
-        threat: 2,
-        treatment: '위험감소',
-        mappedControl: '2.5.6 접근권한 검토',
-      },
-      {
-        id: 'SEC-0004',
-        category: '네트워크/보안',
-        name: '침해사고 대응 시스템 (EDR)',
-        serial: 'NW-2026-002',
-        location: '보안실 / 보안팀',
-        ownerId: 'MEM-01',
-        cia: '상',
-        status: '운용중',
-        acquiredAt: '2026-03-12',
-        threat: 2,
-        treatment: '위험수용',
-        mappedControl: '2.11.1 사고 예방 및 대응체계',
-      },
-      {
-        id: 'SEC-0003',
-        category: '네트워크/보안',
-        name: '방화벽 장비 (FG-100F)',
-        serial: 'NW-2026-001',
-        location: '서버실 / 보안팀',
-        ownerId: null,
-        cia: '상',
-        status: '운용중',
-        acquiredAt: '2026-02-10',
-        threat: 3,
-        treatment: '위험감소',
-        mappedControl: '2.6.1 네트워크 접근',
-      },
-      {
-        id: 'SEC-0002',
-        category: '하드웨어',
-        name: '서버 본체 (PowerEdge R650)',
-        serial: 'SV-2026-001',
-        location: '서버실 / IT팀',
-        ownerId: 'MEM-05',
-        cia: '상',
-        status: '운용중',
-        acquiredAt: '2026-01-18',
-        threat: 3,
-        treatment: '위험감소',
-        mappedControl: '2.10.1 보안시스템 운영',
-      },
-      {
-        id: 'SEC-0001',
-        category: '하드웨어',
-        name: '업무용 노트북 (Latitude 5440)',
-        serial: 'HW-2026-001',
-        location: '본사 3층 / 개발팀',
-        ownerId: 'MEM-02',
-        cia: '중',
-        status: '반납대기',
-        acquiredAt: '2026-10-03',
-        threat: 2,
-        treatment: '위험감소',
-        mappedControl: '2.5.4 퇴직자 권한 회수',
-      },
-    ],
-    shadowIts: createInitialShadowIts(),
+    members: [],
+    assets: [],
+    shadowIts: [],
     scanRules: createInitialScanRules(),
-    vulnerabilities: [
-      {
-        id: 'SRV-01',
-        domain: '서버/OS',
-        assetId: 'SEC-0002',
-        title: 'Linux SSH root 원격 직접 접속 허용 (PermitRootLogin yes)',
-        guide: '주요정보통신기반시설 U-01 · /etc/ssh/sshd_config 설정 변경 권고',
-        severity: '상',
-        status: '미조치',
-        detectedAt: '2026-11-12',
-      },
-      {
-        id: 'SRV-04',
-        domain: '서버/OS',
-        assetId: 'SEC-0002',
-        title: '패스워드 복잡성 및 최소 길이(9자리) 정책 미적용',
-        guide: '주요정보통신기반시설 U-02 · PAM 모듈 패스워드 정책 강제',
-        severity: '중',
-        status: '조치중',
-        detectedAt: '2026-11-12',
-      },
-      {
-        id: 'CLD-02',
-        domain: '클라우드/SaaS',
-        assetId: 'SEC-0006',
-        title: 'AWS IAM 관리자 계정 다중인증(MFA) 미활성화 감지',
-        guide: 'KISA 클라우드 보안가이드 · 루트 및 IAM 관리자 MFA 필수 적용',
-        severity: '상',
-        status: '미조치',
-        detectedAt: '2026-11-29',
-      },
-      {
-        id: 'CLD-07',
-        domain: '클라우드/SaaS',
-        assetId: 'SEC-0006',
-        title: '퇴직 예정자(박지훈) Access Key 미폐기 잔존',
-        guide: 'ISMS-P 2.5.4 · 비활성/퇴직 계정 API 키 즉시 비활성화',
-        severity: '상',
-        status: '미조치',
-        detectedAt: '2026-12-01',
-      },
-      {
-        id: 'NET-03',
-        domain: '네트워크/방화벽',
-        assetId: 'SEC-0003',
-        title: '방화벽 인바운드 정책 내 불필요한 ANY 출발지 포트 허용',
-        guide: '네트워크 장비 취약점 N-04 · 최소 권한 IP 대역 화이트리스트 제한',
-        severity: '중',
-        status: '미조치',
-        detectedAt: '2026-10-22',
-      },
-      {
-        id: 'WEB-05',
-        domain: '웹/DB',
-        assetId: 'SEC-0005',
-        title: '문서관리 시스템(DMS) 세션 타임아웃 30분 초과 설정',
-        guide: 'ISMS-P 2.5.6 · 유휴 세션 자동 종료(15분 이내) 적용',
-        severity: '하',
-        status: '미조치',
-        detectedAt: '2026-05-14',
-      },
-      {
-        id: 'NET-01',
-        domain: '네트워크/방화벽',
-        assetId: 'SEC-0004',
-        title: 'EDR 관제 콘솔 기본 관리자 비밀번호 변경 완료',
-        guide: '네트워크 장비 취약점 N-01 · 초기 패스워드 변경 검증됨',
-        severity: '상',
-        status: '조치완료',
-        detectedAt: '2026-04-08',
-        evidenceNote: '보안관리자 초기 비밀번호 변경 및 2FA 활성화 증적 등록 완료',
-      },
-      {
-        id: 'DOC-01',
-        domain: '웹/DB',
-        assetId: 'SEC-0007',
-        title: '개인정보 처리방침 문서 암호화 저장 및 접근통제 적용',
-        guide: 'ISMS-P 2.7.1 · 저장 데이터 암호화 검증 완료',
-        severity: '중',
-        status: '조치완료',
-        detectedAt: '2026-09-15',
-        evidenceNote: 'S3 SSE-KMS 저장 암호화 및 법무팀 ACL 적용 확인',
-      },
-    ],
+    vulnerabilities: [],
     offboardingTemplates: createInitialOffboardingTemplates(),
-    offboardings: [
-      {
-        id: 'OFF-001',
-        memberId: 'MEM-02',
-        createdBy: 'MEM-01',
-        resignationDate: '2026-12-04',
-        status: '진행중',
-        approvedBy: null,
-        blockedAttempts: 1,
-        tasks: [
-          {
-            id: 'TSK-101',
-            type: 'ACCOUNT_REVOKE',
-            title: 'AWS IAM 프로덕션 계정 및 GitHub 조직 권한 회수',
-            linkedAssetId: 'SEC-0006',
-            completed: false,
-          },
-          {
-            id: 'TSK-102',
-            type: 'ASSET_RETURN',
-            title: '지급 단말기 반납: 업무용 노트북 (SEC-0001)',
-            linkedAssetId: 'SEC-0001',
-            completed: false,
-          },
-          {
-            id: 'TSK-103',
-            type: 'ACCOUNT_REVOKE',
-            title: '섀도우 IT 계정 해지: Cursor AI Pro (SHW-001)',
-            linkedAssetId: null,
-            linkedShadowItId: 'SHW-001',
-            completed: false,
-          },
-          {
-            id: 'TSK-104',
-            type: 'HANDOVER',
-            title: '담당 마이크로서비스 소스코드 및 운영 문서 인수인계',
-            linkedAssetId: null,
-            completed: true,
-            completedAt: '2026-12-01T08:30:00.000Z',
-            completedBy: 'MEM-05',
-          },
-          {
-            id: 'TSK-105',
-            type: 'NDA_SIGN',
-            title: '퇴직자 정보보호 및 비밀유지 서약서(NDA) 전자서명',
-            linkedAssetId: null,
-            completed: true,
-            completedAt: '2026-12-01T09:15:00.000Z',
-            completedBy: 'MEM-02',
-          },
-        ],
-      },
-      {
-        id: 'OFF-002',
-        memberId: 'MEM-03',
-        createdBy: 'MEM-05',
-        resignationDate: '2026-12-01',
-        status: '지연',
-        approvedBy: null,
-        blockedAttempts: 2,
-        tasks: [
-          {
-            id: 'TSK-201',
-            type: 'ASSET_RETURN',
-            title: '지급 단말기 반납: 업무용 노트북 MacBook Pro (SEC-0008)',
-            linkedAssetId: 'SEC-0008',
-            completed: false,
-          },
-          {
-            id: 'TSK-202',
-            type: 'ACCOUNT_REVOKE',
-            title: '섀도우 IT 외부 공유 회수: Notion 무료 워크스페이스 (SHW-002)',
-            linkedAssetId: null,
-            linkedShadowItId: 'SHW-002',
-            completed: false,
-          },
-          {
-            id: 'TSK-203',
-            type: 'NDA_SIGN',
-            title: '퇴직자 보안점검표 및 비밀유지 서약 완료',
-            linkedAssetId: null,
-            completed: true,
-            completedAt: '2026-12-01T07:10:00.000Z',
-            completedBy: 'MEM-03',
-          },
-        ],
-      },
-      {
-        id: 'OFF-003',
-        memberId: 'MEM-04',
-        createdBy: 'MEM-05',
-        resignationDate: '2026-11-25',
-        status: '승인완료',
-        approvedBy: '김종환 (보안팀)',
-        approvedAt: '2026-11-25T07:50:00.000Z',
-        blockedAttempts: 1,
-        tasks: [
-          {
-            id: 'TSK-301',
-            type: 'ACCOUNT_REVOKE',
-            title: 'ERP 및 법인카드 시스템 접근 권한 회수',
-            linkedAssetId: null,
-            completed: true,
-            completedAt: '2026-11-25T05:00:00.000Z',
-            completedBy: 'MEM-05',
-          },
-          {
-            id: 'TSK-302',
-            type: 'ASSET_RETURN',
-            title: '보안 토큰(OTP) 및 사원증 반납 완료',
-            linkedAssetId: null,
-            completed: true,
-            completedAt: '2026-11-25T05:30:00.000Z',
-            completedBy: 'MEM-05',
-          },
-          {
-            id: 'TSK-303',
-            type: 'HANDOVER',
-            title: '결산 자료 및 세무 증빙 인수인계 확인',
-            linkedAssetId: null,
-            completed: true,
-            completedAt: '2026-11-25T06:10:00.000Z',
-            completedBy: 'MEM-01',
-          },
-        ],
-      },
-    ],
+    offboardings: [],
     soaControls: [
       {
         code: '1.1.1',
@@ -1576,66 +1190,15 @@ function createInitialSeedDatabase(): PersistedDatabase {
         mappedControlCodes: ['3.2.5'],
       },
     ],
-    opsReports: createInitialOpsReports(),
+    opsReports: [],
     complianceItems: createInitialComplianceItems(),
     auditLogs: [],
     issuedDocuments: [],
-    periodRecords: createInitialPeriodRecords(),
+    periodRecords: [],
     designPartners: initialPartners,
     businessPlan: createInitialBusinessPlan(initialPartners),
   };
 
-  appendAuditRow(
-    db,
-    'MEM-01',
-    '김종환 (보안팀)',
-    '퇴직승인차단',
-    '최민수(재무팀) 미완료 항목 1건 잔여로 서버 승인 차단(HTTP 422 APPROVAL_BLOCKED) 후 보안팀 보완 조치 지시',
-    '2026-11-25T06:20:00.000Z'
-  );
-  appendAuditRow(
-    db,
-    'MEM-01',
-    '김종환 (보안팀)',
-    '최종퇴직승인',
-    '최민수(재무팀) 체크리스트 100% 검증 및 퇴직 보안 승인 완료',
-    '2026-11-25T07:50:00.000Z'
-  );
-  appendAuditRow(
-    db,
-    'SYSTEM',
-    '섀도우 IT 감시엔진',
-    '섀도우IT탐지',
-    '법인카드·SSO 감사로 미승인 SaaS 2건(Cursor AI Pro, Notion 외부 공유) 탐지',
-    '2026-11-28T04:20:00.000Z'
-  );
-  appendAuditRow(
-    db,
-    'MEM-01',
-    '김종환 (보안팀)',
-    '퇴직자등록',
-    '박지훈(개발팀) 퇴직 등록 완료 — 보유 자산(SEC-0001, SEC-0006) 및 섀도우 IT(SHW-001) 자동 연동',
-    '2026-12-02T08:30:05.000Z'
-  );
-  appendAuditRow(
-    db,
-    'SYSTEM',
-    '보안진단 엔진',
-    '취약점스캔',
-    '클라우드 자산 SEC-0006 내 AWS IAM MFA 미적용 및 퇴직자 Access Key 잔존 탐지',
-    '2026-12-02T09:10:33.000Z'
-  );
-  appendAuditRow(
-    db,
-    'SYSTEM',
-    '시스템 (자동감지)',
-    '보안위험감지',
-    '퇴직자 이수진(마케팅팀)의 보유 자산 SEC-0008 반납 기한 초과 감지',
-    '2026-12-02T09:45:12.000Z'
-  );
-
-  // 모든 시드 멤버에게 데모 비밀번호 해시를 부여해 비밀번호 로그인을 가능하게 함
-  db.members = db.members.map((m) => ({ ...m, passwordHash: m.passwordHash ?? hashPassword(DEMO_PASSWORD) }));
   return db;
 }
 
@@ -1756,18 +1319,6 @@ export function getActiveDatabase(): PersistedDatabase | null {
   return activeDb;
 }
 
-// 기존 상태에 비밀번호 해시가 없으면 데모 해시로 보강(마이그레이션)
-function ensurePasswordHashes(db: PersistedDatabase): void {
-  let missing = false;
-  for (const m of db.members) {
-    if (!m.passwordHash) {
-      m.passwordHash = hashPassword(DEMO_PASSWORD);
-      missing = true;
-    }
-  }
-  if (missing) dirty = true;
-}
-
 // 서버 기동 시 원격 상태를 읽어 메모리 db에 반영하고 버전을 기억한다
 export async function initializePersistence(db: PersistedDatabase): Promise<void> {
   activeDb = db;
@@ -1778,7 +1329,6 @@ export async function initializePersistence(db: PersistedDatabase): Promise<void
     Object.assign(db, state.db);
     currentVersion = state.version;
   }
-  ensurePasswordHashes(db);
 }
 
 // 요청마다 최신 상태를 다시 읽어 낡은 메모리 상태로 쓰는 문제를 막는다
@@ -1789,7 +1339,6 @@ export async function reloadState(db: PersistedDatabase): Promise<void> {
   if (!latest) return;
   Object.assign(db, latest.db);
   currentVersion = latest.version;
-  ensurePasswordHashes(db);
   dirty = false;
 }
 

@@ -118,7 +118,7 @@ cp .env.example .env      # 필요한 값만 채움 (DATABASE_URL 등)
 npm run lint              # 타입 검사
 PORT=3001 npm run dev     # http://localhost:3001
 ```
-- 로그인은 **이메일 + 비밀번호**로만 가능합니다(자동 Owner 로그인 제거). 초기 비밀번호 `SecuFlow!2026`, 계정 이메일은 아래 표 참고. 로그인 후 `/api/auth/password`로 변경하세요.
+- 로그인은 **이메일 + 비밀번호**로만 가능합니다(자동 Owner 로그인 제거). 실제 계정은 **회원가입**(`/api/auth/signup` 또는 로그인 화면의 회원가입)으로 생성하며, 로그인 후 `/api/auth/password`로 변경하세요(새 비밀번호 12자 이상).
 - "운영자 전환"은 개발 빌드에서만 노출되며 Vercel 프로덕션에서는 비활성입니다.
 - `DATABASE_URL`을 설정하면 로컬도 Neon 상태를 그대로 사용하므로 **운영 데이터와 공유**됩니다. 실험 시에는 미설정 상태에서 로컬 DB를 쓰세요.
 - `PORT` 기본값 3000이 다른 앱(Docker 등)과 충돌하면 `PORT=3001`로 지정합니다.
@@ -143,19 +143,10 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 
 ---
 
-## 4. 데모 계정 및 권한
+## 4. 실제 계정 및 권한
 
-| ID | 이름 | 로그인 이메일 | RBAC |
-|----|------|---------------|------|
-| MEM-01 | 김종환 | `gimjonghwan319@gmail.com` | OWNER |
-| MEM-02 | 박지훈 | `jh.park@secuflow.io` | ASSET_OWNER |
-| MEM-03 | 이수진 | `sj.lee@secuflow.io` | ASSET_OWNER |
-| MEM-04 | 최민수 | `ms.choi@secuflow.io` | VIEWER |
-| MEM-05 | 정우성 | `ws.jung@secuflow.io` | SECURITY_ADMIN |
-| MEM-06 | 강하늘 | `hn.kang@secuflow.io` | ASSET_OWNER |
-| MEM-07 | 박감사 | `audit.park@secuflow.io` | AUDITOR |
-
-모든 초기 계정의 비밀번호는 `SecuFlow!2026`입니다(로그인 후 변경 권장).
+- **회원가입**: 로그인 화면 → "회원가입" 또는 `POST /api/auth/signup`. 이름/이메일/비밀번호(12자 이상)/부서/권한 등급으로 가입하며, 가입 즉시 로그인 세션이 발급됩니다. 동일 이메일 중복은 `409 DUPLICATE_EMAIL`로 차단됩니다.
+- **임직원 등록(관리자)**: Owner/SECURITY_ADMIN은 `POST /api/members`(임직원 등록, 초기 비밀번호 12자 이상 필수), `PUT /api/members/:id`(수정), `DELETE /api/members/:id`(삭제)로 멤버를 관리합니다. 관리자는 등록 시 초기 비밀번호를 지정합니다.
 
 `server/store.ts`의 `canPerform(role, action)`이 서버에서 최종 판정합니다(화면 숨김은 보조 수단).
 

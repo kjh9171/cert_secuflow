@@ -261,7 +261,7 @@ export async function createApiApp() {
     res.json({ token: signSessionToken(member.id), member: toPublicMember(member) });
   });
 
-  // 본인 비밀번호 변경(데모 비밀번호를 운영에서 반드시 교체하도록)
+  // 본인 비밀번호 변경(실제 계정 대상 — 새 비밀번호는 12자 이상)
   app.post('/api/auth/password', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const oldPassword = typeof req.body?.oldPassword === 'string' ? req.body.oldPassword : '';
@@ -302,6 +302,8 @@ export async function createApiApp() {
     }
     const validRoles: RbacRole[] = ['OWNER', 'SECURITY_ADMIN', 'ASSET_OWNER', 'VIEWER', 'AUDITOR'];
     const assignedRole: RbacRole = validRoles.includes(rbacRole) ? rbacRole : 'VIEWER';
+    // 실제 로그인 가능한 계정(비밀번호 해시 보유)이 없을 때는 최초 가입자를 OWNER로 승격한다(부트스트랩)
+    const finalRole: RbacRole = !db.members.some((m) => m.passwordHash) ? 'OWNER' : assignedRole;
 
     if (db.members.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
       res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });
@@ -315,7 +317,7 @@ export async function createApiApp() {
       email,
       dept: dept || '일반',
       roleTitle: '임직원',
-      rbacRole: assignedRole,
+      rbacRole: finalRole,
       status: '재직중',
       passwordHash: hashPassword(password),
     };
@@ -325,7 +327,7 @@ export async function createApiApp() {
       newMember.id,
       `${newMember.name} (${newMember.dept})`,
       '자기회원가입',
-      `신규 임직원 ${newMember.name}(${newMember.dept}) 가입 — 권한 등급 [${newMember.rbacRole}]`
+      `신규 임직원 ${newMember.name}(${newMember.dept}) 가입 — 권한 등급 [${finalRole}]`
     );
     saveDatabase(db);
     res.status(201).json({ token: signSessionToken(newMember.id), member: toPublicMember(newMember) });
@@ -373,6 +375,15 @@ export async function createApiApp() {
       return;
     }
 
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (password.length < 12) {
+      res.status(400).json({
+        code: 'WEAK_PASSWORD',
+        message: '초기 비밀번호는 12자 이상이어야 합니다.',
+      });
+      return;
+    }
+
     const nextNum = String(db.members.length + 1).padStart(2, '0');
     const newMember: Member = {
       id: `MEM-${nextNum}`,
@@ -382,7 +393,7 @@ export async function createApiApp() {
       roleTitle,
       rbacRole,
       status: '재직중',
-      passwordHash: typeof req.body?.password === 'string' ? hashPassword(req.body.password) : undefined,
+      passwordHash: hashPassword(password),
     };
 
     db.members.push(newMember);
@@ -395,6 +406,110 @@ export async function createApiApp() {
     );
     saveDatabase(db);
     res.status(201).json({ member: newMember, workspace: buildWorkspaceSnapshot(db) });
+  });
+
+  // 멤버 정보 수정(관리자: MEMBER_WRITE) — 권한 등급·연락처·초기 비밀번호 변경 가능
+  app.put('/api/members/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+
+    const target = db.members.find((m) => m.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '멤버를 찾을 수 없습니다.' });
+      return;
+    }
+
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const dept = typeof req.body?.dept === 'string' ? req.body.dept.trim() : '';
+    const roleTitle = typeof req.body?.roleTitle === 'string' ? req.body.roleTitle.trim() : '';
+    const rbacRole = req.body?.rbacRole as RbacRole;
+    const validRoles: RbacRole[] = [
+      'OWNER',
+      'SECURITY_ADMIN',
+      'ASSET_OWNER',
+      'VIEWER',
+      'AUDITOR',
+    ];
+    const status = typeof req.body?.status === 'string' ? req.body.status.trim() : '';
+
+    if (!name || !email || !dept || !roleTitle || !validRoles.includes(rbacRole)) {
+      res.status(400).json({
+        code: 'INVALID_INPUT',
+        message: '이름, 이메일, 부서, 직무, 권한 등급을 모두 올바르게 입력해 주세요.',
+      });
+      return;
+    }
+    if (status && !['재직중', '퇴직진행', '퇴직완료'].includes(status)) {
+      res.status(400).json({ code: 'INVALID_INPUT', message: '올바른 재직 상태가 아닙니다.' });
+      return;
+    }
+    if (db.members.some((m) => m.id !== target.id && m.email.toLowerCase() === email.toLowerCase())) {
+      res.status(409).json({
+        code: 'DUPLICATE_EMAIL',
+        message: '이미 등록된 이메일 주소입니다.',
+      });
+      return;
+    }
+
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (password) {
+      if (password.length < 12) {
+        res.status(400).json({
+          code: 'WEAK_PASSWORD',
+          message: '초기 비밀번호는 12자 이상이어야 합니다.',
+        });
+        return;
+      }
+      target.passwordHash = hashPassword(password);
+    }
+
+    target.name = name;
+    target.email = email;
+    target.dept = dept;
+    target.roleTitle = roleTitle;
+    target.rbacRole = rbacRole;
+    if (status) target.status = status as Member['status'];
+
+    saveDatabase(db);
+    appendAuditRow(
+      db,
+      actor.id,
+      `${actor.name} (${actor.dept})`,
+      '멤버수정',
+      `임직원 ${target.name}(${target.dept}) 정보 수정 — 권한 등급 [${target.rbacRole}]`
+    );
+    res.json({ member: toPublicMember(target), workspace: buildWorkspaceSnapshot(db) });
+  });
+
+  // 멤버 삭제(관리자: MEMBER_WRITE) — 조직 · 멤버 허브에서 자원 연결 해제
+  app.delete('/api/members/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+
+    const idx = db.members.findIndex((m) => m.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '멤버를 찾을 수 없습니다.' });
+      return;
+    }
+
+    const removed = db.members[idx];
+    db.members.splice(idx, 1);
+    appendAuditRow(
+      db,
+      actor.id,
+      `${actor.name} (${actor.dept})`,
+      '멤버삭제',
+      `임직원 ${removed.name}(${removed.dept}) 등록 삭제`
+    );
+    saveDatabase(db);
+    res.json({ ok: true, workspace: buildWorkspaceSnapshot(db) });
   });
 
   // Assets

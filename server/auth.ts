@@ -3,9 +3,6 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import type { Member } from '../src/shared/types.ts';
 
-// 데모/초기 계정 공통 비밀번호. 운영에서는 최초 로그인 후 반드시 변경할 것
-export const DEMO_PASSWORD = 'SecuFlow!2026';
-
 const DATABASE_URL = process.env.DATABASE_URL ?? '';
 let sql: ReturnType<typeof neon> | null = null;
 const memoryAttempts = new Map<string, { failures: number; windowStart: number }>();
@@ -24,9 +21,9 @@ export function hashPassword(password: string): string {
   return `scrypt$${salt}$${derived}`;
 }
 
-// 저장된 해시가 없으면(마이그레이션 전 계정) 데모 비밀번호로 비교해 호환성 유지
+// 저장된 해시가 없으면 검증하지 않는다(실제 가입·관리자 발급 계정만 허용)
 export function verifyPassword(password: string, stored: string | undefined): boolean {
-  if (!stored) return password === DEMO_PASSWORD;
+  if (!stored) return false;
   const [scheme, salt, hash] = stored.split('$');
   if (scheme !== 'scrypt' || !salt || !hash) return false;
   try {

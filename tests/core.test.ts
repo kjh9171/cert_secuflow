@@ -3,8 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateAssetRisk, calculateSelfCheckStats } from '../src/shared/risk.ts';
 import { appendAuditRow, canPerform, computeAuditHash, verifyAuditChain } from '../server/store.ts';
-import { hashPassword, verifyPassword } from '../server/auth.ts';
-import { loadSessionSecret } from '../server/session-secret.ts';
+import { hashPassword, verifyPassword } from '../server/auth.ts';import { loadSessionSecret } from '../server/session-secret.ts';
 import type { PersistedDatabase } from '../server/store.ts';
 import type { AuditLogEntry, SelfCheckQuestion } from '../src/shared/types.ts';
 
@@ -86,13 +85,15 @@ test('AUDITOR는 읽기와 AI 사용만 허용되고 자산 쓰기는 차단된�
   assert.equal(canPerform('AUDITOR', 'ASSET_WRITE_ANY'), false);
 });
 
-// 비밀번호 해시가 평문이 아니고 검증이 동작하는지
+// 비밀번호 해시가 평문이 아니고 검증이 동작하는지(실제 계정 비밀번호 기준)
 test('scrypt 비밀번호 해시 검증', () => {
-  const hash = hashPassword('SecuFlow!2026');
+  const testPassword = 'RealFlow!2026test';
+  const hash = hashPassword(testPassword);
   assert.ok(hash.startsWith('scrypt$'));
-  assert.ok(!hash.includes('SecuFlow'));
-  assert.equal(verifyPassword('SecuFlow!2026', hash), true);
+  assert.ok(!hash.includes(testPassword));
+  assert.equal(verifyPassword(testPassword, hash), true);
   assert.equal(verifyPassword('wrong', hash), false);
+  assert.equal(verifyPassword(testPassword, undefined), false);
 });
 
 test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () => {

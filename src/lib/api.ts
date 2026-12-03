@@ -128,6 +128,48 @@ export function changePassword(oldPassword: string, newPassword: string) {
   });
 }
 
+// 실제 자기 회원가입: 이메일+비밀번호(+이름/부서)로 임직원 계정 생성 후 자동 로그인
+export async function signup(payload: {
+  name: string;
+  email: string;
+  password: string;
+  dept: string;
+  rbacRole: RbacRole;
+}) {
+  const res = await request<{ token: string; member: Member }>('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  setAuthToken(res.token);
+  return res;
+}
+
+// 관리자: 임직원 정보 수정(권한 등급·연락처·초기 비밀번호)
+export async function updateMember(
+  memberId: string,
+  payload: {
+    name: string;
+    email: string;
+    dept: string;
+    roleTitle: string;
+    rbacRole: RbacRole;
+    status?: string;
+    password?: string;
+  }
+) {
+  return request<{ member: Member; workspace: WorkspaceSnapshot }>(`/api/members/${memberId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+// 관리자: 임직원 삭제
+export async function deleteMember(memberId: string) {
+  return request<{ ok: boolean; workspace: WorkspaceSnapshot }>(`/api/members/${memberId}`, {
+    method: 'DELETE',
+  });
+}
+
 export function fetchWorkspace() {
   return request<WorkspaceSnapshot>('/api/workspace');
 }

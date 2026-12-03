@@ -2,14 +2,26 @@
 
 @layer base {
   :root {
+    /* SecuFlow 시맨틱 디자인 토큰 (Design Definition B2) */
+    --bg-app: #f8fafc; /* 앱 배경 */
+    --bg-card: #ffffff; /* 카드·표 */
+    --border: #e2e8f0; /* 구분선 */
+    --text-strong: #0f172a; /* 제목·본문 강조 */
+    --text-body: #334155; /* 보조 본문 */
+    --text-muted: #94a3b8; /* 본문 금지 · 큰 글자·아이콘 전용 */
+    --brand: #4f46e5; /* 주요 버튼·활성 메뉴 */
+    --danger: #e11d48; /* 수용불가·지연·미조치 */
+    --warning: #d97706; /* 조치중·부분이행·경고 */
+    --success: #059669; /* 이행완료·승인완료 */
+    --info: #0284c7; /* 안내·진행중 */
     --font-sans: 'Pretendard', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: var(--bg-app);
+    color: var(--text-strong);
     font-feature-settings: "tnum" 1;
   }
 
@@ -17,6 +29,21 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* 시맨틱 디자인 토큰 기반 유틸리티 (Design Definition B2) */
+@layer components {
+  .bg-app { background-color: var(--bg-app); }
+  .bg-card { background-color: var(--bg-card); }
+  .text-strong { color: var(--text-strong); }
+  .text-body { color: var(--text-body); }
+  .text-muted { color: var(--text-muted); }
+  .border-default { border-color: var(--border); }
+  .bg-brand { background-color: var(--brand); }
+  .text-danger { color: var(--danger); }
+  .text-warning { color: var(--warning); }
+  .text-success { color: var(--success); }
+  .text-info { color: var(--info); }
 }
 
 .tabular-nums {
