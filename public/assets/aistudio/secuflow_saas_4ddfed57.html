@@ -1,0 +1,2988 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SecuFlow — 통합 정보자산 및 퇴직자 보안 통제 플랫폼</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & Inter Fonts -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            navy: {
+              900: '#0F172A',
+              800: '#1E293B',
+              700: '#334155'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Pretendard', 'Inter', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* Print Media Rules for Official Compliance Document */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-document, #printable-document * {
+        visibility: visible;
+      }
+      #printable-document {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- App Container -->
+  <div class="flex h-screen overflow-hidden bg-slate-50">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-30 bg-slate-900/60 backdrop-blur-xs hidden lg:hidden"></div>
+
+    <!-- Left Navigation Bar (Dark Navy SaaS LNB) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-[#0F172A] text-slate-300 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:static shrink-0 border-r border-slate-800">
+      <div>
+        <!-- Brand Header -->
+        <div class="h-16 flex items-center justify-between px-5 border-b border-slate-800/80">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-white font-bold text-sm tracking-tight leading-tight">SECUFLOW</div>
+              <div class="text-[11px] text-slate-400 font-medium">Asset & Offboarding</div>
+            </div>
+          </div>
+          <button onclick="toggleMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="p-3 space-y-1">
+          <div class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">통합 보안 관제</div>
+          
+          <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-blue-600 text-white shadow-sm">
+            <span class="flex items-center gap-3">
+              <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+              통합 대시보드
+            </span>
+          </button>
+
+          <button onclick="switchTab('offboarding')" data-tab="offboarding" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="user-minus" class="w-4 h-4"></i>
+              퇴직자 관리 · 체크리스트
+            </span>
+            <span id="nav-badge-offboarding" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">2</span>
+          </button>
+
+          <button onclick="switchTab('assets')" data-tab="assets" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="server" class="w-4 h-4"></i>
+              정보자산 대장
+            </span>
+            <span id="nav-badge-assets" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-800 text-slate-300">8</span>
+          </button>
+
+          <div class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">보안 진단 · 위험 관리</div>
+
+          <button onclick="switchTab('vuln')" data-tab="vuln" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="bug" class="w-4 h-4"></i>
+              취약점 진단
+            </span>
+            <span id="nav-badge-vuln" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">5</span>
+          </button>
+
+          <button onclick="switchTab('risk')" data-tab="risk" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="activity" class="w-4 h-4"></i>
+              위험분석 (Risk)
+            </span>
+            <span id="nav-badge-risk" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">3</span>
+          </button>
+
+          <div class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">컴플라이언스 · ISMS-P</div>
+
+          <button onclick="switchTab('soa')" data-tab="soa" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="layers" class="w-4 h-4"></i>
+              갭분석 & 운영명세서
+            </span>
+          </button>
+
+          <button onclick="switchTab('selfcheck')" data-tab="selfcheck" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+              자가진단 체크리스트
+            </span>
+          </button>
+
+          <button onclick="switchTab('print')" data-tab="print" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              인쇄 · 공식 결재 양식
+            </span>
+          </button>
+
+          <button onclick="switchTab('audit')" data-tab="audit" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="file-check-2" class="w-4 h-4"></i>
+              감사 로그 (무결성 체인)
+            </span>
+          </button>
+
+          <button onclick="switchTab('members')" data-tab="members" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all">
+            <span class="flex items-center gap-3">
+              <i data-lucide="users" class="w-4 h-4"></i>
+              조직 · 멤버 허브
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Integrity & User -->
+      <div class="p-3 space-y-3 border-t border-slate-800/80">
+        <!-- Security Integrity Box -->
+        <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
+          <div class="flex items-center justify-between mb-1">
+            <span class="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+              보안 상태 점검
+            </span>
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          </div>
+          <div class="text-[11px] font-medium text-emerald-300">감사 체인 무결성 정상</div>
+          <div id="sidebar-hash-time" class="text-[10px] text-slate-400 mt-0.5 font-mono">SHA-256 · 2026.12.02 18:45</div>
+        </div>
+
+        <!-- User Profile -->
+        <div class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-slate-800/60 transition cursor-pointer" onclick="showToast('현재 최고 보안관리자(Owner) 권한으로 로그인되어 있습니다.', 'info')">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-white border border-slate-600">김</div>
+            <div>
+              <div class="text-xs font-semibold text-white">김종환</div>
+              <div class="text-[11px] text-slate-400">owner · ISMS-P 총괄</div>
+            </div>
+          </div>
+          <i data-lucide="chevrons-up-down" class="w-4 h-4 text-slate-500"></i>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+      
+      <!-- Global Top Header -->
+      <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200 flex items-center gap-1.5">
+              <i data-lucide="building-2" class="w-3.5 h-3.5 text-blue-600"></i>
+              내 회사
+            </span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[11px] font-semibold border border-blue-100">
+              문서접두사 SEC
+            </span>
+            <span class="hidden md:inline-block text-xs text-slate-400">|</span>
+            <span class="hidden md:inline-block text-xs text-slate-500 font-medium">ISMS-P 2.2.1 · 2.5.4 실시간 통제 모드</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Period Filter -->
+          <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-500"></i>
+            <select id="global-period" onchange="showToast('조회 기간이 변경되었습니다: ' + this.value, 'info')" class="bg-transparent focus:outline-none cursor-pointer">
+              <option value="최근 30일">최근 30일</option>
+              <option value="2026년 4분기">2026년 4분기</option>
+              <option value="2026년 전체">2026년 전체</option>
+            </select>
+          </div>
+
+          <!-- Notification Bell -->
+          <div class="relative">
+            <button onclick="toggleNotifPopover()" class="relative p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              <span id="top-notif-count" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">3</span>
+            </button>
+            <!-- Notification Dropdown -->
+            <div id="notif-popover" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3 z-50">
+              <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                <span class="text-xs font-bold text-slate-800">보안 위험 및 감사 알림</span>
+                <span class="text-[11px] text-rose-600 font-semibold">실시간 감지</span>
+              </div>
+              <div id="notif-list" class="space-y-2 text-xs">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Primary CTA -->
+          <button onclick="openOffboardingModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+            <span>퇴직자 등록</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Main Content -->
+      <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: 통합 대시보드 (INTEGRATED DASHBOARD)                -->
+        <!-- ========================================================= -->
+        <section id="view-dashboard" class="view-section space-y-6">
+          <!-- Page Title Header -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <p class="text-xs font-medium text-blue-600 mb-0.5">퇴직 프로세스와 정보자산 생명주기를 하나로 통제합니다</p>
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">통합 보안 대시보드</h1>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openAssetModal()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5 text-blue-600"></i>
+                새 정보자산 등록
+              </button>
+              <button onclick="switchTab('print')" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-indigo-600"></i>
+                감사 증적 출력
+              </button>
+            </div>
+          </div>
+
+          <!-- Top 4 KPI Summary Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- KPI 1: 퇴직자 & 자산/계정 회수 -->
+            <div onclick="switchTab('offboarding')" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs hover:border-blue-300 transition cursor-pointer group">
+              <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition">
+                  <i data-lucide="user-minus" class="w-5 h-5"></i>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700">퇴직 · 자산연동</span>
+              </div>
+              <div class="mt-4">
+                <div class="text-xs font-medium text-slate-500">진행 중 퇴직 / 미회수 항목</div>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="kpi-active-offboarding" class="text-2xl font-bold text-slate-900">2건</span>
+                  <span id="kpi-unrevoked-accounts" class="text-xs font-bold text-rose-600">미회수 계정 3건</span>
+                </div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">미반납 자산 <strong id="kpi-pending-assets" class="text-amber-700">2건</strong></span>
+                <span id="kpi-avg-progress" class="font-bold text-blue-600">평균 68%</span>
+              </div>
+            </div>
+
+            <!-- KPI 2: 기술적 취약점 진단 -->
+            <div onclick="switchTab('vuln')" class="bg-white rounded-2xl p-5 border border-rose-200/80 shadow-xs hover:border-rose-400 transition cursor-pointer group relative overflow-hidden">
+              <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-105 transition">
+                  <i data-lucide="bug" class="w-5 h-5"></i>
+                </div>
+                <span id="kpi-unrevoked-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">즉시 조치 필요</span>
+              </div>
+              <div class="mt-4">
+                <div class="text-xs font-medium text-slate-500">미조치 기술적 취약점</div>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="kpi-open-vulns" class="text-2xl font-bold text-rose-600">5건</span>
+                  <span id="kpi-high-vulns" class="text-xs font-medium text-rose-500">심각도 '상' 3건</span>
+                </div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-rose-100/70 flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">KISA 주요기반시설 기준</span>
+                <span class="font-semibold text-rose-600 flex items-center gap-1">취약점 조치 <i data-lucide="arrow-right" class="w-3 h-3"></i></span>
+              </div>
+            </div>
+
+            <!-- KPI 3: 수용불가 위험 (Risk Assessment) -->
+            <div onclick="switchTab('risk')" class="bg-white rounded-2xl p-5 border border-amber-200/80 shadow-xs hover:border-amber-400 transition cursor-pointer group">
+              <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition">
+                  <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">DoA 기준 초과</span>
+              </div>
+              <div class="mt-4">
+                <div class="text-xs font-medium text-slate-500">수용불가 위험 자산 (Risk)</div>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="kpi-unacceptable-risks" class="text-2xl font-bold text-amber-600">3건</span>
+                  <span id="kpi-doa-label" class="text-xs font-medium text-slate-400">기준선(DoA) 9점</span>
+                </div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-amber-100/70 flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">관리 자산 <strong id="kpi-total-assets" class="text-slate-800">8건</strong> 연동</span>
+                <span class="font-semibold text-amber-700 flex items-center gap-1">위험처리계획 <i data-lucide="arrow-right" class="w-3 h-3"></i></span>
+              </div>
+            </div>
+
+            <!-- KPI 4: ISMS-P & ISO 27001 인증 준비율 -->
+            <div onclick="switchTab('soa')" class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs hover:border-indigo-300 transition cursor-pointer group">
+              <div class="flex items-start justify-between">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition">
+                  <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">SoA · 자가진단</span>
+              </div>
+              <div class="mt-4">
+                <div class="text-xs font-medium text-slate-500">ISMS-P 통합 인증 준비율</div>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span id="kpi-ismsp-readiness" class="text-2xl font-bold text-indigo-600">76%</span>
+                  <span id="kpi-soa-completed" class="text-xs font-medium text-slate-500">통제 이행 10/14건</span>
+                </div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                <span class="text-slate-500">CIA '상' 자산 <strong id="kpi-high-cia" class="text-slate-700">6건</strong></span>
+                <span id="kpi-unassigned-assets" class="font-bold text-rose-600">미지정 2건</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Middle Row: Department Status & Real-time Security Alerts -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- Left (7 cols): Department Asset & Offboarding Status + CIA Distribution -->
+            <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-5">
+                  <div class="flex items-center gap-2">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-600"></i>
+                    <h2 class="text-base font-bold text-slate-900">부서별 정보자산 및 퇴직 통제 현황</h2>
+                  </div>
+                  <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">보안 준수율 84.5%</span>
+                </div>
+
+                <!-- Department Bars -->
+                <div id="dept-progress-list" class="space-y-4">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
+
+              <!-- CIA Criticality Breakdown -->
+              <div class="mt-6 pt-5 border-t border-slate-100">
+                <div class="flex items-center justify-between text-xs mb-2">
+                  <span class="font-bold text-slate-700">정보자산 보안중요도(CIA) 등급 분포</span>
+                  <span id="cia-summary-text" class="text-slate-500 font-medium">상 6건 (75%) · 중 2건 (25%) · 하 0건</span>
+                </div>
+                <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
+                  <div id="cia-bar-high" style="width: 75%" class="bg-rose-500 h-full transition-all duration-500" title="CIA 상"></div>
+                  <div id="cia-bar-mid" style="width: 25%" class="bg-amber-400 h-full transition-all duration-500" title="CIA 중"></div>
+                  <div id="cia-bar-low" style="width: 0%" class="bg-emerald-400 h-full transition-all duration-500" title="CIA 하"></div>
+                </div>
+                <div class="flex items-center gap-4 mt-2.5 text-[11px] text-slate-500">
+                  <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500"></span>중요도 상 (핵심 인프라/개인정보)</span>
+                  <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400"></span>중요도 중 (일반 업무 단말)</span>
+                  <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-400"></span>중요도 하 (공용/비기밀)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right (5 cols): Real-Time Security Risk Alerts (Action Required) -->
+            <div class="lg:col-span-5 bg-rose-50/40 rounded-2xl p-5 sm:p-6 border border-rose-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-4">
+                  <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
+                      <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    </div>
+                    <h2 class="text-base font-bold text-rose-950">보안 위험 알림 (즉시 조치)</h2>
+                  </div>
+                  <button onclick="switchTab('offboarding')" class="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-0.5">
+                    전체보기 <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+
+                <div id="security-alerts-container" class="space-y-3">
+                  <!-- Populated dynamically with instant-action buttons -->
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-rose-200/60 flex items-center justify-between text-[11px] text-rose-800">
+                <span>※ 미회수·미반납 잔존 시 최종 퇴직 결재가 자동 차단됩니다.</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Bottom Row: Active Offboarding Table (8 cols) + Quick Actions (4 cols) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- Left (8 cols): Active Offboarding & Linked Assets Table -->
+            <div class="lg:col-span-8 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="clipboard-check" class="w-4 h-4 text-blue-600"></i>
+                  <h2 class="text-base font-bold text-slate-900">퇴직자 업무 및 연동 자산 회수 현황</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="relative">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input id="dash-offboarding-search" oninput="renderDashboard()" type="text" placeholder="퇴직자명, 부서 검색..." class="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-blue-500 w-44 sm:w-52" />
+                  </div>
+                  <select id="dash-offboarding-filter" onchange="renderDashboard()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none focus:border-blue-500">
+                    <option value="ALL">전체 상태</option>
+                    <option value="진행중">진행중</option>
+                    <option value="지연">지연 (위험)</option>
+                    <option value="승인완료">승인완료</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase bg-slate-50/70">
+                      <th class="py-3 px-3 rounded-tl-lg">퇴직자 / 부서</th>
+                      <th class="py-3 px-3">퇴직예정일</th>
+                      <th class="py-3 px-3">연동 자산·계정</th>
+                      <th class="py-3 px-3">체크리스트 진행률</th>
+                      <th class="py-3 px-3">상태</th>
+                      <th class="py-3 px-3 text-right rounded-tr-lg">통제 관리</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dash-offboarding-tbody" class="divide-y divide-slate-100 text-xs">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right (4 cols): Quick Actions Grid -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs flex flex-col justify-between">
+              <div>
+                <div class="flex items-center gap-2 mb-4">
+                  <i data-lucide="zap" class="w-4 h-4 text-blue-600"></i>
+                  <h2 class="text-base font-bold text-slate-900">빠른 보안 작업</h2>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <button onclick="openOffboardingModal()" class="p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 transition flex flex-col items-center justify-center text-center gap-2 group">
+                    <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition">
+                      <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-800">퇴직자 등록</span>
+                    <span class="text-[10px] text-slate-400">보유자산 자동연동</span>
+                  </button>
+
+                  <button onclick="switchTab('vuln')" class="p-3.5 rounded-xl border border-slate-200 hover:border-rose-300 hover:bg-rose-50/50 transition flex flex-col items-center justify-center text-center gap-2 group">
+                    <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-110 transition">
+                      <i data-lucide="bug" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-800">취약점 진단 실행</span>
+                    <span class="text-[10px] text-slate-400">자산별 기술점검</span>
+                  </button>
+
+                  <button onclick="switchTab('risk')" class="p-3.5 rounded-xl border border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 transition flex flex-col items-center justify-center text-center gap-2 group">
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-110 transition">
+                      <i data-lucide="activity" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-800">위험분석 매트릭스</span>
+                    <span class="text-[10px] text-slate-400">DoA 초과 위험처리</span>
+                  </button>
+
+                  <button onclick="switchTab('soa')" class="p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition flex flex-col items-center justify-center text-center gap-2 group">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition">
+                      <i data-lucide="layers" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-800">갭분석 · 운영명세서</span>
+                    <span class="text-[10px] text-slate-400">ISMS-P 통제항목</span>
+                  </button>
+
+                  <button onclick="switchTab('selfcheck')" class="p-3.5 rounded-xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 transition flex flex-col items-center justify-center text-center gap-2 group">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition">
+                      <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-800">사전 자가진단</span>
+                    <span class="text-[10px] text-slate-400">인증 준비율 산출</span>
+                  </button>
+
+                  <button onclick="switchTab('print')" class="p-3.5 rounded-xl border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition flex flex-col items-center justify-center text-center gap-2 group">
+                    <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center group-hover:scale-110 transition">
+                      <i data-lucide="printer" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-xs font-semibold text-slate-800">결재 문서 출력</span>
+                    <span class="text-[10px] text-slate-400">4종 공식 양식 PDF</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                <div class="text-[11px] text-slate-600">
+                  <span class="font-bold text-slate-800">CSV 일괄 내보내기</span><br/>
+                  현재 조회된 대장 기준 다운로드
+                </div>
+                <button onclick="exportAssetsCSV()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 shadow-2xs">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  CSV
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: 정보자산 대장 (ASSET MANAGEMENT LEDGER)            -->
+        <!-- ========================================================= -->
+        <section id="view-assets" class="view-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900">정보자산 대장</h1>
+              <p class="text-xs text-slate-500 mt-0.5">조직의 핵심 정보자산을 등록·식별하고 책임자 및 퇴직자 반납 상태를 실시간으로 통제합니다.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="exportAssetsCSV()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                CSV 내보내기
+              </button>
+              <button onclick="openAssetModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                새 자산 등록
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+            <div class="flex flex-col md:flex-row gap-3">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="asset-search" oninput="renderAssetsTable()" type="text" placeholder="자산명, 자산번호(SEC-0001), 책임자, 시리얼 검색..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-blue-500" />
+              </div>
+              <button onclick="resetAssetFilters()" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 shrink-0">
+                필터 초기화
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <select id="asset-cat-filter" onchange="renderAssetsTable()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white">
+                <option value="ALL">전체 분류</option>
+                <option value="하드웨어">하드웨어</option>
+                <option value="클라우드/SaaS">클라우드/SaaS</option>
+                <option value="소프트웨어">소프트웨어</option>
+                <option value="네트워크/보안">네트워크/보안</option>
+                <option value="문서/데이터">문서/데이터</option>
+              </select>
+              <select id="asset-cia-filter" onchange="renderAssetsTable()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white">
+                <option value="ALL">전체 중요도 (CIA)</option>
+                <option value="상">중요도: 상</option>
+                <option value="중">중요도: 중</option>
+                <option value="하">중요도: 하</option>
+              </select>
+              <select id="asset-status-filter" onchange="renderAssetsTable()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white">
+                <option value="ALL">전체 운영상태</option>
+                <option value="운용중">운용중</option>
+                <option value="반납대기">반납대기 (퇴직연동)</option>
+                <option value="가용(보관)">가용(보관)</option>
+              </select>
+              <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                <input id="asset-unassigned-only" onchange="renderAssetsTable()" type="checkbox" class="rounded text-blue-600 focus:ring-blue-500" />
+                <span>책임자 미지정만 보기</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Asset Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+                    <th class="py-3.5 px-4">자산번호</th>
+                    <th class="py-3.5 px-4">분류</th>
+                    <th class="py-3.5 px-4">자산명 / 모델</th>
+                    <th class="py-3.5 px-4">시리얼</th>
+                    <th class="py-3.5 px-4">장소 / 부서</th>
+                    <th class="py-3.5 px-4">책임자 (사용자)</th>
+                    <th class="py-3.5 px-4">CIA</th>
+                    <th class="py-3.5 px-4">상태</th>
+                    <th class="py-3.5 px-4 text-right">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="assets-tbody" class="divide-y divide-slate-100 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+              <span id="assets-total-count">총 8건</span>
+              <span>※ 책임자가 지정된 자산은 해당 임직원 퇴직 등록 시 자동으로 회수 체크리스트에 연동됩니다.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3: 퇴직자 관리 & 체크리스트 (OFFBOARDING MANAGEMENT)  -->
+        <!-- ========================================================= -->
+        <section id="view-offboarding" class="view-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900">퇴직자 관리 및 자산·계정 회수 통제</h1>
+              <p class="text-xs text-slate-500 mt-0.5">퇴직자 등록 시 정보자산 대장의 보유 자산과 SaaS 계정이 자동 매핑되며, 100% 회수 완료 전까지 최종 승인이 차단됩니다.</p>
+            </div>
+            <button onclick="openOffboardingModal()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm self-start sm:self-auto">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              퇴직자 등록 (자산 자동연동)
+            </button>
+          </div>
+
+          <!-- Offboarding Cards Grid -->
+          <div id="offboarding-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3-1: 기술적 취약점 진단 (VULNERABILITY ASSESSMENT)     -->
+        <!-- ========================================================= -->
+        <section id="view-vuln" class="view-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">서버 · 네트워크 · 클라우드 취약점 진단</h1>
+                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold">정보자산 대장 실시간 연동</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">KISA 주요정보통신기반시설 기술적 취약점 분석·평가 기준에 따라 대상 자산별 점검을 수행하고, 조치 완료 시 위험분석 점수가 자동 하락합니다.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="vuln-scan-target" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700">
+                <!-- Populated with assets -->
+              </select>
+              <button onclick="runVulnerabilityScan()" id="btn-run-vuln-scan" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shrink-0">
+                <i data-lucide="radar" class="w-4 h-4"></i>
+                자산 취약점 스캔 실행
+              </button>
+            </div>
+          </div>
+
+          <!-- Vulnerability Summary Strip -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-xl p-4 border border-slate-200">
+              <div class="text-[11px] font-medium text-slate-500">전체 진단 탐지 항목</div>
+              <div id="vuln-stat-total" class="text-xl font-bold text-slate-900 mt-1">8건</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 border border-rose-200 bg-rose-50/20">
+              <div class="text-[11px] font-medium text-rose-600">미조치 (위험 노출)</div>
+              <div id="vuln-stat-open" class="text-xl font-bold text-rose-600 mt-1">5건</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 border border-amber-200 bg-amber-50/20">
+              <div class="text-[11px] font-medium text-amber-700">조치중 (패치·설정 진행)</div>
+              <div id="vuln-stat-progress" class="text-xl font-bold text-amber-600 mt-1">1건</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 border border-emerald-200 bg-emerald-50/20">
+              <div class="text-[11px] font-medium text-emerald-700">조치완료 (위험도 반영됨)</div>
+              <div id="vuln-stat-closed" class="text-xl font-bold text-emerald-600 mt-1">2건</div>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="vuln-search" oninput="renderVulnView()" type="text" placeholder="점검코드(SRV-01), 취약점명, 대상 자산(SEC-0002) 검색..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-blue-500" />
+            </div>
+            <select id="vuln-domain-filter" onchange="renderVulnView()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white">
+              <option value="ALL">전체 진단 영역</option>
+              <option value="서버/OS">서버/OS (Unix·Windows)</option>
+              <option value="네트워크/방화벽">네트워크/방화벽</option>
+              <option value="클라우드/SaaS">클라우드/SaaS</option>
+              <option value="웹/DB">웹/DB 애플리케이션</option>
+            </select>
+            <select id="vuln-status-filter" onchange="renderVulnView()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white">
+              <option value="ALL">전체 조치상태</option>
+              <option value="미조치">미조치</option>
+              <option value="조치중">조치중</option>
+              <option value="조치완료">조치완료</option>
+            </select>
+          </div>
+
+          <!-- Vulnerability Findings Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+                    <th class="py-3.5 px-4">점검코드</th>
+                    <th class="py-3.5 px-4">진단 영역</th>
+                    <th class="py-3.5 px-4">연동 대상 자산</th>
+                    <th class="py-3.5 px-4">취약점 진단 항목 및 권고 조치</th>
+                    <th class="py-3.5 px-4">심각도</th>
+                    <th class="py-3.5 px-4">조치 상태 변경</th>
+                  </tr>
+                </thead>
+                <tbody id="vuln-tbody" class="divide-y divide-slate-100 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3-2: 위험분석 및 처리계획 (RISK ASSESSMENT & DoA)     -->
+        <!-- ========================================================= -->
+        <section id="view-risk" class="view-section hidden space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">정보보호 위험분석 및 처리계획 (Risk Assessment)</h1>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">자산 CIA × 위협 × 취약성 자동산출</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">정보자산의 CIA 가치와 취약점 진단 결과를 결합해 위험도(1~27점)를 자동 계산하며, 수용가능위험수준(DoA) 초과 자산에 대한 위험처리계획을 수립합니다.</p>
+            </div>
+            <button onclick="switchTab('print'); switchPrintDoc('RISK')" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 self-start lg:self-auto">
+              <i data-lucide="printer" class="w-3.5 h-3.5 text-blue-600"></i>
+              위험분석 결과서 출력
+            </button>
+          </div>
+
+          <!-- Top Grid: 3x3 Risk Matrix + DoA Threshold Controller -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- 3x3 Risk Heatmap Matrix (5 cols) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <i data-lucide="grid" class="w-4 h-4 text-blue-600"></i>
+                  위험도 매트릭스 (자산가치 × 취약성)
+                </h2>
+                <span class="text-[11px] text-slate-400">자산 수 분포</span>
+              </div>
+              <div id="risk-matrix-grid" class="space-y-1.5">
+                <!-- Populated dynamically -->
+              </div>
+              <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-100">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500"></span>고위험 (15~27점)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400"></span>중위험 (8~14점)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-400"></span>저위험 (1~7점)</span>
+              </div>
+            </div>
+
+            <!-- DoA Controller & Risk Summary (7 cols) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
+              <div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div>
+                    <h2 class="text-sm font-bold text-slate-900">수용가능위험수준 (DoA: Degree of Assurance) 기준 설정</h2>
+                    <p class="text-[11px] text-slate-500 mt-0.5">설정한 DoA 점수를 초과하는 자산은 <strong>'수용불가'</strong>로 판정되어 보호대책 적용이 의무화됩니다.</p>
+                  </div>
+                  <div class="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold shrink-0">
+                    현재 DoA 기준: <span id="doa-value-display" class="text-base text-blue-600">9</span>점 이하 수용
+                  </div>
+                </div>
+
+                <div class="mt-4 space-y-2">
+                  <div class="flex justify-between text-[11px] font-semibold text-slate-500">
+                    <span>엄격 통제 (6점)</span>
+                    <span>표준 기준 (9점)</span>
+                    <span>완화 기준 (15점)</span>
+                  </div>
+                  <input id="doa-slider" type="range" min="4" max="18" value="9" oninput="updateDoAThreshold(this.value)" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3 pt-2">
+                <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
+                  <div class="text-[11px] font-semibold text-rose-700">수용불가 (DoA 초과)</div>
+                  <div id="risk-box-unacceptable" class="text-xl font-bold text-rose-700 mt-0.5">3건</div>
+                  <div class="text-[10px] text-rose-600 mt-0.5">위험처리계획 필수</div>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                  <div class="text-[11px] font-semibold text-emerald-700">수용가능 (DoA 이하)</div>
+                  <div id="risk-box-acceptable" class="text-xl font-bold text-emerald-700 mt-0.5">5건</div>
+                  <div class="text-[10px] text-emerald-600 mt-0.5">현행 통제 유지</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[11px] font-semibold text-slate-600">평균 잔여 위험도</div>
+                  <div id="risk-box-avg" class="text-xl font-bold text-slate-900 mt-0.5">10.4점</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">27점 만점 기준</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Risk Assessment & Treatment Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">자산별 위험평가 산출 및 위험처리계획 (SoA 통제항목 자동 매핑)</h3>
+              <span class="text-[11px] text-slate-500">※ 취약점 조치 완료 시 취약성 점수가 실시간 하락합니다.</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+                    <th class="py-3.5 px-4">자산번호 / 자산명</th>
+                    <th class="py-3.5 px-3 text-center">자산가치<br/>(CIA)</th>
+                    <th class="py-3.5 px-3 text-center">위협도</th>
+                    <th class="py-3.5 px-3 text-center">취약성<br/>(미조치연동)</th>
+                    <th class="py-3.5 px-3 text-center">위험도<br/>(Score)</th>
+                    <th class="py-3.5 px-3">평가 결과</th>
+                    <th class="py-3.5 px-3">위험처리 전략</th>
+                    <th class="py-3.5 px-4">매핑 ISMS-P 통제항목</th>
+                  </tr>
+                </thead>
+                <tbody id="risk-tbody" class="divide-y divide-slate-100 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3-3: 갭분석 & 운영명세서 (GAP ANALYSIS & SoA)          -->
+        <!-- ========================================================= -->
+        <section id="view-soa" class="view-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900">ISMS-P 갭분석 및 운영명세서 (SoA)</h1>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">적용성 선언서 실시간 연동</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">ISMS-P 인증기준 통제항목별 적용 여부, 현재 이행 수준, 증적 문서 및 운영 현황을 관리하고 심사 제출용 운영명세서를 즉시 생성합니다.</p>
+            </div>
+            <button onclick="switchTab('print'); switchPrintDoc('SOA')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm self-start sm:self-auto">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              운영명세서(SoA) 공식 출력
+            </button>
+          </div>
+
+          <!-- Gap Analysis Progress Summary -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+            <div class="md:col-span-2 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-800">전체 ISMS-P 통제항목 이행률 (갭분석 결과)</span>
+                <span id="soa-rate-text" class="font-bold text-blue-600">71.4% (10 / 14 항목 완료)</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="soa-rate-bar" class="h-full bg-blue-600 rounded-full transition-all duration-500" style="width: 71.4%"></div>
+              </div>
+              <p class="text-[11px] text-slate-500">미이행·부분이행 항목은 인증 심사 전 보완 조치(Gap Closing) 및 증적 등록이 필요합니다.</p>
+            </div>
+            <div class="flex items-center justify-around md:col-span-2 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0">
+              <div class="text-center">
+                <div class="text-lg font-bold text-emerald-600" id="soa-cnt-done">10건</div>
+                <div class="text-[11px] text-slate-500">이행완료</div>
+              </div>
+              <div class="text-center">
+                <div class="text-lg font-bold text-amber-600" id="soa-cnt-partial">2건</div>
+                <div class="text-[11px] text-slate-500">부분이행 (Gap)</div>
+              </div>
+              <div class="text-center">
+                <div class="text-lg font-bold text-rose-600" id="soa-cnt-none">2건</div>
+                <div class="text-[11px] text-slate-500">미이행 (보완필요)</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Domain Filter Tabs -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setSoaDomainFilter('ALL')" data-soa-domain="ALL" class="soa-domain-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white">전체 영역</button>
+            <button onclick="setSoaDomainFilter('1. 관리체계 수립 및 운영')" data-soa-domain="1. 관리체계 수립 및 운영" class="soa-domain-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">1. 관리체계 수립·운영</button>
+            <button onclick="setSoaDomainFilter('2. 보호대책 요구사항')" data-soa-domain="2. 보호대책 요구사항" class="soa-domain-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">2. 보호대책 요구사항</button>
+            <button onclick="setSoaDomainFilter('3. 개인정보 처리단계별 요구사항')" data-soa-domain="3. 개인정보 처리단계별 요구사항" class="soa-domain-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">3. 개인정보 생명주기</button>
+          </div>
+
+          <!-- SoA Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+                    <th class="py-3.5 px-4">통제번호</th>
+                    <th class="py-3.5 px-4">영역 및 통제항목</th>
+                    <th class="py-3.5 px-3 text-center">적용여부</th>
+                    <th class="py-3.5 px-3">갭분석 이행수준</th>
+                    <th class="py-3.5 px-4">운영명세서 현황 (구현 내용)</th>
+                    <th class="py-3.5 px-4">연결 증적 / 시스템</th>
+                  </tr>
+                </thead>
+                <tbody id="soa-tbody" class="divide-y divide-slate-100 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3-4: 자가진단 보안체크리스트 (SELF-DIAGNOSIS WIZARD)   -->
+        <!-- ========================================================= -->
+        <section id="view-selfcheck" class="view-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900">ISMS-P · 개인정보보호법 사전 자가진단 체크리스트</h1>
+              <p class="text-xs text-slate-500 mt-0.5">기업의 현재 보안 운영 수준을 간편하게 점검하여 예상 인증 준비율(%)과 우선 보완이 필요한 취약 영역을 즉시 진단합니다.</p>
+            </div>
+            <button onclick="resetSelfCheck()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              진단 응답 초기화
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left: Questionnaire (8 cols) -->
+            <div id="selfcheck-questions-container" class="lg:col-span-8 space-y-4">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Right: Live Readiness Score Card (4 cols) -->
+            <div class="lg:col-span-4 space-y-4">
+              <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs sticky top-4 space-y-5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">실시간 자가진단 리포트</span>
+                  <span id="sc-grade-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">양호 (심사 준비권)</span>
+                </div>
+
+                <!-- Circular / Big Score Display -->
+                <div class="p-5 rounded-2xl bg-slate-900 text-white text-center">
+                  <div class="text-xs text-slate-400">예상 ISMS-P 인증 준비율</div>
+                  <div id="sc-total-score" class="text-4xl font-extrabold text-blue-400 mt-1">78%</div>
+                  <div id="sc-score-sub" class="text-[11px] text-slate-300 mt-1.5">총 10개 핵심 항목 중 15.5 / 20점 획득</div>
+                </div>
+
+                <!-- Domain Breakdown -->
+                <div id="sc-domain-breakdown" class="space-y-3">
+                  <!-- Populated dynamically -->
+                </div>
+
+                <!-- Weakest Area Recommendation -->
+                <div id="sc-recommendation-box" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1.5">
+                  <!-- Populated dynamically -->
+                </div>
+
+                <button onclick="applySelfCheckToSoA()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition flex items-center justify-center gap-1.5">
+                  <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                  자가진단 결과 갭분석(SoA)에 반영
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 4: 인쇄 · 공식 결재 양식 (PRINT & COMPLIANCE APPROVAL) -->
+        <!-- ========================================================= -->
+        <section id="view-print" class="view-section hidden space-y-5">
+          <!-- Control Banner (No Print) -->
+          <div class="no-print bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-lg font-bold text-slate-900">인쇄 및 결재용 공식 보안 문서 출력</h1>
+              <p class="text-xs text-slate-500 mt-0.5">결재란(작성·검토·승인)이 포함된 공식 ISMS-P 인증 심사 제출용 양식입니다. 종이 인쇄 또는 PDF로 저장할 수 있습니다.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200 gap-1">
+                <button id="doc-tab-asset" onclick="switchPrintDoc('ASSET')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-2xs transition">
+                  정보자산 관리대장
+                </button>
+                <button id="doc-tab-offboarding" onclick="switchPrintDoc('OFFBOARDING')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                  퇴직자 보안점검 확인서
+                </button>
+                <button id="doc-tab-risk" onclick="switchPrintDoc('RISK')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                  위험분석 및 처리계획서
+                </button>
+                <button id="doc-tab-soa" onclick="switchPrintDoc('SOA')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                  ISMS-P 운영명세서(SoA)
+                </button>
+              </div>
+              <button onclick="triggerPrintDocument()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                인쇄 / PDF 저장
+              </button>
+            </div>
+          </div>
+
+          <!-- Printable Paper Sheet -->
+          <div id="printable-document" class="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 shadow-sm max-w-5xl mx-auto">
+            <!-- Dynamic Document Content -->
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 5: 감사 로그 (IMMUTABLE AUDIT LOG)                   -->
+        <!-- ========================================================= -->
+        <section id="view-audit" class="view-section hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-bold text-slate-900">감사 로그 (무결성 해시 체인)</h1>
+              <p class="text-xs text-slate-500 mt-0.5">모든 정보자산 변경, 퇴직자 등록, 권한 회수, 문서 출력 이력이 SHA-256 해시 체인으로 위변조 방지 기록됩니다.</p>
+            </div>
+            <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+              <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+              <span>해시 체인 검증 완료 · 위변조 0건</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+                    <th class="py-3.5 px-4">발생 일시</th>
+                    <th class="py-3.5 px-4">수행자</th>
+                    <th class="py-3.5 px-4">이벤트 유형</th>
+                    <th class="py-3.5 px-4">상세 내역</th>
+                    <th class="py-3.5 px-4">무결성 해시 (SHA-256)</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody" class="divide-y divide-slate-100 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 6: 조직 · 멤버 허브 (ORG & MEMBERS)                  -->
+        <!-- ========================================================= -->
+        <section id="view-members" class="view-section hidden space-y-5">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900">조직 · 멤버 허브 (Single Source of Truth)</h1>
+            <p class="text-xs text-slate-500 mt-0.5">임직원 마스터 데이터를 기준으로 정보자산 책임자 지정 및 퇴직 프로세스가 자동 연결됩니다.</p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+                    <th class="py-3.5 px-4">이름</th>
+                    <th class="py-3.5 px-4">이메일</th>
+                    <th class="py-3.5 px-4">소속 부서</th>
+                    <th class="py-3.5 px-4">권한 등급</th>
+                    <th class="py-3.5 px-4">할당된 정보자산</th>
+                    <th class="py-3.5 px-4">재직 상태</th>
+                  </tr>
+                </thead>
+                <tbody id="members-tbody" class="divide-y divide-slate-100 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SLIDE-OVER DRAWER: 퇴직자 상세 & 자동연동 체크리스트 통제 패널          -->
+  <!-- ===================================================================== -->
+  <div id="offboarding-drawer-backdrop" onclick="closeOffboardingDrawer()" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden transition-opacity"></div>
+  <div id="offboarding-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-xl bg-white shadow-2xl border-l border-slate-200 flex flex-col translate-x-full transition-transform duration-300">
+    <!-- Drawer Header -->
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-700 text-[11px] font-bold">퇴직자 보안 체크리스트</span>
+          <span id="drawer-off-id" class="text-xs font-mono text-slate-400">OFF-001</span>
+        </div>
+        <h3 id="drawer-emp-title" class="text-lg font-bold text-slate-900 mt-1">박지훈 (개발팀)</h3>
+      </div>
+      <button onclick="closeOffboardingDrawer()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Drawer Body -->
+    <div id="drawer-body" class="flex-1 overflow-y-auto p-6 space-y-6">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- Drawer Footer: Approval Lock Control -->
+    <div id="drawer-footer" class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: 퇴직자 등록 모달 (보유 자산 및 계정 자동 탐지 데모)            -->
+  <!-- ===================================================================== -->
+  <div id="modal-offboarding" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">신규 퇴직자 등록 (자산·계정 자동연동)</h3>
+        </div>
+        <button onclick="closeOffboardingModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="submitNewOffboarding(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">퇴직 대상 임직원 선택 *</label>
+          <select id="new-off-member" onchange="previewLinkedAssetsForMember()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:border-blue-500">
+            <!-- Populated with ACTIVE members -->
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">퇴직 예정일 (회수 마감일) *</label>
+          <input id="new-off-date" type="date" value="2026-12-10" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <!-- Auto-Linked Assets Preview Box -->
+        <div id="auto-link-preview-box" class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeOffboardingModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm">퇴직 프로세스 시작 및 자산 잠금</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: 새 정보자산 등록 / 책임자 할당 모달                           -->
+  <!-- ===================================================================== -->
+  <div id="modal-asset" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="server" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">새 정보자산 등록</h3>
+        </div>
+        <button onclick="closeAssetModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="submitNewAsset(event)" class="p-6 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">자산 분류 *</label>
+            <select id="new-asset-cat" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+              <option value="하드웨어">하드웨어</option>
+              <option value="클라우드/SaaS">클라우드/SaaS</option>
+              <option value="소프트웨어">소프트웨어</option>
+              <option value="네트워크/보안">네트워크/보안</option>
+              <option value="문서/데이터">문서/데이터</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">보안중요도 (CIA) *</label>
+            <select id="new-asset-cia" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+              <option value="상">상 (핵심 자산)</option>
+              <option value="중" selected>중 (일반 자산)</option>
+              <option value="하">하 (공용 자산)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">자산명 / 모델명 *</label>
+          <input id="new-asset-name" type="text" placeholder="예: 개발용 MacBook Pro 16 / AWS Production IAM" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">시리얼 / 식별코드 *</label>
+            <input id="new-asset-serial" type="text" placeholder="예: HW-2026-009" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">설치 장소 / 관리 부서 *</label>
+            <input id="new-asset-loc" type="text" placeholder="예: 본사 4층 / IT팀" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">자산 책임자 (사용자 지정) *</label>
+          <select id="new-asset-owner" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+            <!-- Populated with members -->
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1">※ 책임자를 지정하면 해당 임직원 퇴직 시 회수 체크리스트와 자동 연동됩니다.</p>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeAssetModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm">자산 대장에 등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION STATE & INTERACTION LOGIC                      -->
+  <!-- ===================================================================== -->
+  <script>
+    // 1. INITIAL MOCK STATE (Single Source of Truth)
+    const state = {
+      currentTab: 'dashboard',
+      currentPrintDoc: 'ASSET',
+      activeDrawerOffboardingId: null,
+      doaThreshold: 9,
+      soaDomainFilter: 'ALL',
+      members: [
+        { id: 'MEM-01', name: '김종환', email: 'gimjonghwan319@gmail.com', dept: '보안팀', role: 'Owner · 보안관리자', status: '재직중' },
+        { id: 'MEM-02', name: '박지훈', email: 'jh.park@secuflow.io', dept: '개발팀', role: '시니어 백엔드 개발자', status: '퇴직진행' },
+        { id: 'MEM-03', name: '이수진', email: 'sj.lee@secuflow.io', dept: '마케팅팀', role: '그로스 마케터', status: '퇴직진행' },
+        { id: 'MEM-04', name: '최민수', email: 'ms.choi@secuflow.io', dept: '재무팀', role: '회계 매니저', status: '퇴직완료' },
+        { id: 'MEM-05', name: '정우성', email: 'ws.jung@secuflow.io', dept: 'IT팀', role: '인프라 엔지니어', status: '재직중' },
+        { id: 'MEM-06', name: '강하늘', email: 'hn.kang@secuflow.io', dept: '법무팀', role: '개인정보보호 담당자', status: '재직중' }
+      ],
+      assets: [
+        { id: 'SEC-0008', category: '하드웨어', name: '업무용 노트북 (MacBook Pro 14)', serial: 'HW-2026-008', location: '본사 2층 / 마케팅팀', ownerId: 'MEM-03', cia: '중', status: '반납대기', acquiredAt: '2026-03-15', threat: 2, treatment: '위험감소', mappedControl: '2.5.4 퇴직자 권한 회수' },
+        { id: 'SEC-0007', category: '문서/데이터', name: '개인정보 처리방침 문서 (정책)', serial: 'DOC-2026-001', location: '전자결재 / 법무팀', ownerId: 'MEM-06', cia: '상', status: '운용중', acquiredAt: '2026-12-02', threat: 2, treatment: '위험수용', mappedControl: '3.2.5 개인정보 처리방침 공개' },
+        { id: 'SEC-0006', category: '클라우드/SaaS', name: '계정 관리 시스템 (AWS IAM / Okta)', serial: 'CL-2026-001', location: '클라우드 / IT팀', ownerId: 'MEM-02', cia: '상', status: '반납대기', acquiredAt: '2026-12-02', threat: 3, treatment: '위험감소', mappedControl: '2.5.1 사용자 계정 관리' },
+        { id: 'SEC-0005', category: '소프트웨어', name: '문서관리 시스템 (DMS)', serial: 'SW-2026-001', location: '사내망 / 총무팀', ownerId: null, cia: '상', status: '운용중', acquiredAt: '2026-12-02', threat: 2, treatment: '위험감소', mappedControl: '2.6.1 네트워크 접근' },
+        { id: 'SEC-0004', category: '네트워크/보안', name: '침해사고 대응 시스템 (EDR)', serial: 'NW-2026-002', location: '보안실 / 보안팀', ownerId: 'MEM-01', cia: '상', status: '운용중', acquiredAt: '2026-12-02', threat: 2, treatment: '위험수용', mappedControl: '2.11.1 사고 예방 및 대응체계' },
+        { id: 'SEC-0003', category: '네트워크/보안', name: '방화벽 장비 (FG-100F)', serial: 'NW-2026-001', location: '서버실 / 보안팀', ownerId: null, cia: '상', status: '운용중', acquiredAt: '2026-12-02', threat: 3, treatment: '위험감소', mappedControl: '2.6.1 네트워크 접근' },
+        { id: 'SEC-0002', category: '하드웨어', name: '서버 본체 (PowerEdge R650)', serial: 'SV-2026-001', location: '서버실 / IT팀', ownerId: 'MEM-05', cia: '상', status: '운용중', acquiredAt: '2026-12-02', threat: 3, treatment: '위험감소', mappedControl: '2.10.1 보안시스템 운영' },
+        { id: 'SEC-0001', category: '하드웨어', name: '업무용 노트북 (Latitude 5440)', serial: 'HW-2026-001', location: '본사 3층 / 개발팀', ownerId: 'MEM-02', cia: '중', status: '반납대기', acquiredAt: '2026-12-02', threat: 2, treatment: '위험감소', mappedControl: '2.5.4 퇴직자 권한 회수' }
+      ],
+      vulnerabilities: [
+        { id: 'SRV-01', domain: '서버/OS', assetId: 'SEC-0002', title: 'Linux SSH root 원격 직접 접속 허용 (PermitRootLogin yes)', guide: '주요정보통신기반시설 U-01 · /etc/ssh/sshd_config 설정 변경 권고', severity: '상', status: '미조치' },
+        { id: 'SRV-04', domain: '서버/OS', assetId: 'SEC-0002', title: '패스워드 복잡성 및 최소 길이(9자리) 정책 미적용', guide: '주요정보통신기반시설 U-02 · PAM 모듈 패스워드 정책 강제', severity: '중', status: '조치중' },
+        { id: 'CLD-02', domain: '클라우드/SaaS', assetId: 'SEC-0006', title: 'AWS IAM 관리자 계정 다중인증(MFA) 미활성화 감지', guide: 'KISA 클라우드 보안가이드 · 루트 및 IAM 관리자 MFA 필수 적용', severity: '상', status: '미조치' },
+        { id: 'CLD-07', domain: '클라우드/SaaS', assetId: 'SEC-0006', title: '퇴직 예정자(박지훈) Access Key 미폐기 잔존', guide: 'ISMS-P 2.5.4 · 비활성/퇴직 계정 API 키 즉시 비활성화', severity: '상', status: '미조치' },
+        { id: 'NET-03', domain: '네트워크/방화벽', assetId: 'SEC-0003', title: '방화벽 인바운드 정책 내 불필요한 ANY 출발지 포트 허용', guide: '네트워크 장비 취약점 N-04 · 최소 권한 IP 대역 화이트리스트 제한', severity: '중', status: '미조치' },
+        { id: 'WEB-05', domain: '웹/DB', assetId: 'SEC-0005', title: '문서관리 시스템(DMS) 세션 타임아웃 30분 초과 설정', guide: 'ISMS-P 2.5.6 · 유휴 세션 자동 종료(15분 이내) 적용', severity: '하', status: '미조치' },
+        { id: 'NET-01', domain: '네트워크/방화벽', assetId: 'SEC-0004', title: 'EDR 관제 콘솔 기본 관리자 비밀번호 변경 완료', guide: '네트워크 장비 취약점 N-01 · 초기 패스워드 변경 검증됨', severity: '상', status: '조치완료' },
+        { id: 'DOC-01', domain: '웹/DB', assetId: 'SEC-0007', title: '개인정보 처리방침 문서 암호화 저장 및 접근통제 적용', guide: 'ISMS-P 2.7.1 · 저장 데이터 암호화 검증 완료', severity: '중', status: '조치완료' }
+      ],
+      soaControls: [
+        { code: '1.1.1', domain: '1. 관리체계 수립 및 운영', title: '경영진의 참여', applicable: '적용', status: '이행완료', statement: '정보보호 최고책임자(CISO) 지정 및 분기별 정보보호위원회 보고 체계 운영', evidence: '정보보호위원회_회의록_2026Q4.pdf' },
+        { code: '1.2.1', domain: '1. 관리체계 수립 및 운영', title: '정보자산 식별', applicable: '적용', status: '이행완료', statement: 'SecuFlow 정보자산 대장을 통해 하드웨어·SaaS·문서 자산 식별 및 CIA 중요도 산정', evidence: 'SecuFlow 정보자산관리대장 (SEC-0001~0008)' },
+        { code: '1.2.3', domain: '1. 관리체계 수립 및 운영', title: '위험 평가 및 처리계획 수립', applicable: '적용', status: '부분이행', statement: '자산가치·위협·취약성 기반 위험평가 수행 및 DoA(9점) 초과 자산 위험처리계획 수립중', evidence: '위험분석_및_처리계획서_2026.pdf' },
+        { code: '2.5.1', domain: '2. 보호대책 요구사항', title: '사용자 계정 관리', applicable: '적용', status: '부분이행', statement: '입·퇴사자 인사정보 연동 계정 발급/회수 절차 운영 (AWS IAM MFA 일괄 적용 보완중)', evidence: '계정관리대장 및 Okta SSO 로그' },
+        { code: '2.5.4', domain: '2. 보호대책 요구사항', title: '퇴직자 권한 회수', applicable: '적용', status: '이행완료', statement: '퇴직 등록 시 보유 자산·SaaS 계정 자동 매핑 및 100% 회수 전 최종 승인 차단 통제 적용', evidence: '퇴직자_보안점검_확인서 (SecuFlow)' },
+        { code: '2.5.6', domain: '2. 보호대책 요구사항', title: '접근권한 검토', applicable: '적용', status: '이행완료', statement: '반기별 주요 시스템(DB, 클라우드, DMS) 접근권한 적정성 검토 및 불필요 권한 회수', evidence: '접근권한_정기점검_결과보고서.pdf' },
+        { code: '2.6.1', domain: '2. 보호대책 요구사항', title: '네트워크 접근', applicable: '적용', status: '미이행', statement: '방화벽(FG-100F) 인바운드 ANY 허용 정책 세분화 및 망분리 통제 보완 필요', evidence: '방화벽_정책_점검표_미완료' },
+        { code: '2.7.1', domain: '2. 보호대책 요구사항', title: '암호정책 적용', applicable: '적용', status: '이행완료', statement: '개인정보 및 비밀번호 일방향/양방향 암호화 알고리즘 적용 및 키 관리 절차 수립', evidence: '암호화_적용_확인서.pdf' },
+        { code: '2.10.1', domain: '2. 보호대책 요구사항', title: '보안시스템 운영', applicable: '적용', status: '이행완료', statement: 'EDR, 방화벽, 서버 백신 실시간 모니터링 및 취약점 진단 주기적 수행', evidence: '보안관제_월간리포트.pdf' },
+        { code: '2.11.1', domain: '2. 보호대책 요구사항', title: '사고 예방 및 대응체계', applicable: '적용', status: '이행완료', statement: '침해사고 대응 매뉴얼 수립 및 연 1회 모의훈련 실시', evidence: '침해사고_모의훈련_결과보고서.pdf' },
+        { code: '3.1.2', domain: '3. 개인정보 처리단계별 요구사항', title: '개인정보 수집 제한', applicable: '적용', status: '이행완료', statement: '서비스 제공에 필요한 최소한의 개인정보만 수집하며 필수/선택 동의 구분', evidence: '회원가입_동의서_화면캡처.pdf' },
+        { code: '3.2.5', domain: '3. 개인정보 처리단계별 요구사항', title: '개인정보 처리방침 공개', applicable: '적용', status: '이행완료', statement: '법무팀 검토 완료된 개인정보 처리방침 홈페이지 첫 화면 하단 상시 공개', evidence: 'SEC-0007 개인정보 처리방침 문서' },
+        { code: '3.3.2', domain: '3. 개인정보 처리단계별 요구사항', title: '개인정보 파기', applicable: '적용', status: '미이행', statement: '보유기간 경과 휴면/탈퇴 회원 DB 파기 자동화 배치 검증 및 파기관리대장 보완 필요', evidence: '개인정보_파기관리대장_초안' },
+        { code: '3.4.1', domain: '3. 개인정보 처리단계별 요구사항', title: '정보주체 권리보장', applicable: '적용', status: '이행완료', statement: '열람·정정·삭제·처리정지 요구 접수 및 10일 이내 조치 프로세스 운영', evidence: '정보주체_권리행사_처리대장.pdf' }
+      ],
+      selfCheckQuestions: [
+        { id: 'SC-01', domain: '관리체계 기반', question: '정보보호 최고책임자(CISO) 및 개인정보 보호책임자(CPO)가 공식 지정되어 있습니까?', answer: 'YES' },
+        { id: 'SC-02', domain: '관리체계 기반', question: '조직 내 모든 정보자산(서버, 클라우드, SaaS, 문서)의 목록과 보안중요도(CIA)가 최신화되어 있습니까?', answer: 'YES' },
+        { id: 'SC-03', domain: '관리체계 기반', question: '연 1회 이상 전사 정보자산에 대한 위험평가를 수행하고 수용불가 위험에 대한 처리계획을 수립합니까?', answer: 'PARTIAL' },
+        { id: 'SC-04', domain: '접근통제 · 퇴직관리', question: '임직원 퇴직 발생 시 지급된 단말기 반납과 클라우드·SaaS 계정 권한 회수가 누락 없이 통제됩니까?', answer: 'YES' },
+        { id: 'SC-05', domain: '접근통제 · 퇴직관리', question: '관리자 페이지 및 클라우드 콘솔(AWS 등) 접속 시 다중인증(MFA)이 의무 적용되어 있습니까?', answer: 'PARTIAL' },
+        { id: 'SC-06', domain: '기술적 보호조치', question: '서버, 네트워크 장비, 웹 애플리케이션에 대한 정기 취약점 진단을 수행하고 미조치 항목을 추적합니까?', answer: 'PARTIAL' },
+        { id: 'SC-07', domain: '기술적 보호조치', question: '비밀번호, 주민등록번호, 계좌번호 등 주요 개인정보가 안전한 암호화 알고리즘으로 저장·전송됩니까?', answer: 'YES' },
+        { id: 'SC-08', domain: '개인정보 생명주기', question: '개인정보 수집 시 필수·선택 항목을 구분하고 법정 고지사항을 명확히 안내하여 동의를 받습니까?', answer: 'YES' },
+        { id: 'SC-09', domain: '개인정보 생명주기', question: '보유기간이 경과한 개인정보를 복구 불가능한 방법으로 지체 없이 파기하고 파기대장을 기록합니까?', answer: 'NO' },
+        { id: 'SC-10', domain: '개인정보 생명주기', question: '개인정보 처리방침을 최신 현행화하여 홈페이지에 공개하고 변경 이력을 관리하고 있습니까?', answer: 'YES' }
+      ],
+      offboardings: [
+        {
+          id: 'OFF-001',
+          memberId: 'MEM-02',
+          resignationDate: '2026-12-04',
+          ddayLabel: 'D-2',
+          status: '진행중',
+          approvedBy: null,
+          tasks: [
+            { id: 'TSK-101', type: 'ACCOUNT_REVOKE', title: 'AWS IAM 프로덕션 계정 및 GitHub 조직 권한 회수', linkedAssetId: 'SEC-0006', completed: false },
+            { id: 'TSK-102', type: 'ASSET_RETURN', title: '지급 단말기 반납: 업무용 노트북 (SEC-0001)', linkedAssetId: 'SEC-0001', completed: false },
+            { id: 'TSK-103', type: 'ACCOUNT_REVOKE', title: 'Google Workspace 및 Slack SSO 계정 비활성화', linkedAssetId: null, completed: false },
+            { id: 'TSK-104', type: 'HANDOVER', title: '담당 마이크로서비스 소스코드 및 운영 문서 인수인계', linkedAssetId: null, completed: true },
+            { id: 'TSK-105', type: 'NDA_SIGN', title: '퇴직자 정보보호 및 비밀유지 서약서(NDA) 전자서명', linkedAssetId: null, completed: true }
+          ]
+        },
+        {
+          id: 'OFF-002',
+          memberId: 'MEM-03',
+          resignationDate: '2026-12-01',
+          ddayLabel: 'D+1 지연',
+          status: '지연',
+          approvedBy: null,
+          tasks: [
+            { id: 'TSK-201', type: 'ASSET_RETURN', title: '지급 단말기 반납: 업무용 노트북 MacBook Pro (SEC-0008)', linkedAssetId: 'SEC-0008', completed: false },
+            { id: 'TSK-202', type: 'ACCOUNT_REVOKE', title: '광고 관리자 및 CRM 고객 DB 접근 권한 회수', linkedAssetId: null, completed: true },
+            { id: 'TSK-203', type: 'NDA_SIGN', title: '퇴직자 보안점검표 및 비밀유지 서약 완료', linkedAssetId: null, completed: true }
+          ]
+        },
+        {
+          id: 'OFF-003',
+          memberId: 'MEM-04',
+          resignationDate: '2026-11-25',
+          ddayLabel: '완료',
+          status: '승인완료',
+          approvedBy: '김종환 (보안관리자)',
+          tasks: [
+            { id: 'TSK-301', type: 'ACCOUNT_REVOKE', title: 'ERP 및 법인카드 시스템 접근 권한 회수', linkedAssetId: null, completed: true },
+            { id: 'TSK-302', type: 'ASSET_RETURN', title: '보안 토큰(OTP) 및 사원증 반납 완료', linkedAssetId: null, completed: true },
+            { id: 'TSK-303', type: 'HANDOVER', title: '결산 자료 및 세무 증빙 인수인계 확인', linkedAssetId: null, completed: true }
+          ]
+        }
+      ],
+      auditLogs: [
+        { time: '2026-12-02 18:45:12', actor: '시스템 (자동감지)', type: '보안위험감지', detail: '퇴직자 이수진(마케팅팀)의 보유 자산 SEC-0008 반납 기한 초과 감지', hash: '8f94e2c1...a904b71d' },
+        { time: '2026-12-02 18:10:33', actor: '보안진단 엔진', type: '취약점스캔', detail: '클라우드 자산 SEC-0006 내 AWS IAM MFA 미적용 및 퇴직자 Access Key 잔존 탐지', hash: '5b12d9e4...c819a20f' },
+        { time: '2026-12-02 17:30:05', actor: '김종환 (Owner)', type: '퇴직자등록', detail: '박지훈(개발팀) 퇴직 등록 완료 — 보유 자산 2건(SEC-0001, SEC-0006) 체크리스트 자동 연동', hash: '3d71b9a0...e12f44c8' },
+        { time: '2026-12-02 14:12:40', actor: '김종환 (Owner)', type: '자산등급산정', detail: 'SEC-0007 개인정보 처리방침 문서 보안중요도(CIA) [상] 등급 확정', hash: '9c02a5f1...77b3d10e' },
+        { time: '2026-11-25 16:50:00', actor: '김종환 (Owner)', type: '최종퇴직승인', detail: '최민수(재무팀) 체크리스트 100% 검증 및 퇴직 보안 승인 완료', hash: '1a55c8d9...4f20e61b' }
+      ]
+    };
+
+    // Dynamic Risk Calculation Helper (Asset CIA * Threat * Vulnerability from Open Vulns)
+    function calculateAssetRisk(asset) {
+      const assetValue = asset.cia === '상' ? 3 : (asset.cia === '중' ? 2 : 1);
+      const threat = asset.threat || 2;
+      const openVulns = state.vulnerabilities.filter(v => v.assetId === asset.id && v.status !== '조치완료');
+      let vulnScore = 1;
+      if (openVulns.some(v => v.severity === '상') || openVulns.length >= 2) {
+        vulnScore = 3;
+      } else if (openVulns.length === 1 || asset.status === '반납대기') {
+        vulnScore = 2;
+      }
+      const riskScore = assetValue * threat * vulnScore;
+      const isUnacceptable = riskScore > state.doaThreshold;
+      return {
+        assetValue,
+        threat,
+        vulnScore,
+        riskScore,
+        openVulnCount: openVulns.length,
+        isUnacceptable
+      };
+    }
+
+    function calculateSelfCheckStats() {
+      let earned = 0;
+      const max = state.selfCheckQuestions.length * 2;
+      state.selfCheckQuestions.forEach(q => {
+        if (q.answer === 'YES') earned += 2;
+        else if (q.answer === 'PARTIAL') earned += 1;
+      });
+      const pct = Math.round((earned / max) * 100);
+      return { earned: earned / 2, maxCount: state.selfCheckQuestions.length, pct };
+    }
+
+    // 2. HELPER FUNCTIONS
+    function getMemberById(id) {
+      return state.members.find(m => m.id === id) || null;
+    }
+
+    function getAssetById(id) {
+      return state.assets.find(a => a.id === id) || null;
+    }
+
+    function generatePseudoHash() {
+      const chars = '0123456789abcdef';
+      let p1 = '', p2 = '';
+      for (let i = 0; i < 8; i++) {
+        p1 += chars[Math.floor(Math.random() * 16)];
+        p2 += chars[Math.floor(Math.random() * 16)];
+      }
+      return `${p1}...${p2}`;
+    }
+
+    function getCurrentTimestamp() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `2026-12-02 ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    }
+
+    function appendAuditLog(actor, type, detail) {
+      const ts = getCurrentTimestamp();
+      const hash = generatePseudoHash();
+      state.auditLogs.unshift({ time: ts, actor, type, detail, hash });
+      const sidebarTimeEl = document.getElementById('sidebar-hash-time');
+      if (sidebarTimeEl) sidebarTimeEl.textContent = `SHA-256 · ${ts.slice(0, 16).replace('-', '.')}`;
+    }
+
+    function showToast(message, variant = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-500/50',
+        warning: 'bg-amber-950 text-amber-100 border-amber-500/50',
+        error: 'bg-rose-950 text-rose-100 border-rose-500/50',
+        info: 'bg-slate-800 text-white border-blue-500/50'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        warning: 'alert-triangle',
+        error: 'shield-alert',
+        info: 'info'
+      };
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${styles[variant] || styles.success}`;
+      toast.innerHTML = `<i data-lucide="${icons[variant]}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    // 3. NAVIGATION & VIEW SWITCHING
+    function switchTab(tabName) {
+      state.currentTab = tabName;
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-blue-600 text-white shadow-sm';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all';
+        }
+      });
+
+      // Close mobile sidebar if open
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+
+      renderAll();
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function toggleNotifPopover() {
+      document.getElementById('notif-popover').classList.toggle('hidden');
+    }
+
+    function filterAssetsByStatus(status) {
+      switchTab('assets');
+      document.getElementById('asset-status-filter').value = status;
+      renderAssetsTable();
+    }
+
+    // 4. RENDER DASHBOARD
+    function renderDashboard() {
+      // Calculate KPIs dynamically
+      const activeOffs = state.offboardings.filter(o => o.status !== '승인완료');
+      let unrevokedAccountsCount = 0;
+      let totalTasks = 0;
+      let completedTasks = 0;
+
+      state.offboardings.forEach(o => {
+        o.tasks.forEach(t => {
+          totalTasks++;
+          if (t.completed) completedTasks++;
+          if (!t.completed && t.type === 'ACCOUNT_REVOKE') unrevokedAccountsCount++;
+        });
+      });
+
+      const pendingAssets = state.assets.filter(a => a.status === '반납대기');
+      const highCiaAssets = state.assets.filter(a => a.cia === '상');
+      const midCiaAssets = state.assets.filter(a => a.cia === '중');
+      const lowCiaAssets = state.assets.filter(a => a.cia === '하');
+      const unassignedAssets = state.assets.filter(a => !a.ownerId);
+
+      // Vulnerability & Risk & SoA Stats
+      const openVulns = state.vulnerabilities.filter(v => v.status !== '조치완료');
+      const highOpenVulns = openVulns.filter(v => v.severity === '상');
+      const assetRisks = state.assets.map(a => ({ asset: a, ...calculateAssetRisk(a) }));
+      const unacceptableRisks = assetRisks.filter(r => r.isUnacceptable);
+
+      const soaDone = state.soaControls.filter(c => c.status === '이행완료').length;
+      const soaTotal = state.soaControls.length;
+      const soaPct = Math.round((soaDone / soaTotal) * 100);
+      const scStats = calculateSelfCheckStats();
+      const combinedReadiness = Math.round((soaPct + scStats.pct) / 2);
+
+      const avgProgress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 100;
+
+      document.getElementById('kpi-active-offboarding').textContent = `${activeOffs.length}건`;
+      document.getElementById('kpi-avg-progress').textContent = `평균 ${avgProgress}%`;
+      document.getElementById('kpi-unrevoked-accounts').textContent = `미회수 계정 ${unrevokedAccountsCount}건`;
+      document.getElementById('kpi-pending-assets').textContent = `${pendingAssets.length}건`;
+
+      document.getElementById('kpi-open-vulns').textContent = `${openVulns.length}건`;
+      document.getElementById('kpi-high-vulns').textContent = `심각도 '상' ${highOpenVulns.length}건`;
+      document.getElementById('kpi-unrevoked-badge').textContent = openVulns.length > 0 ? '즉시 조치 필요' : '진단 양호';
+
+      document.getElementById('kpi-unacceptable-risks').textContent = `${unacceptableRisks.length}건`;
+      document.getElementById('kpi-doa-label').textContent = `기준선(DoA) ${state.doaThreshold}점`;
+      document.getElementById('kpi-total-assets').textContent = `${state.assets.length}건`;
+
+      document.getElementById('kpi-ismsp-readiness').textContent = `${combinedReadiness}%`;
+      document.getElementById('kpi-soa-completed').textContent = `통제 이행 ${soaDone}/${soaTotal}건`;
+      document.getElementById('kpi-high-cia').textContent = `${highCiaAssets.length}건`;
+      document.getElementById('kpi-unassigned-assets').textContent = unassignedAssets.length > 0 ? `미지정 ${unassignedAssets.length}건` : '미지정 0건';
+
+      // Sidebar badges
+      document.getElementById('nav-badge-offboarding').textContent = activeOffs.length;
+      document.getElementById('nav-badge-assets').textContent = state.assets.length;
+      document.getElementById('nav-badge-vuln').textContent = openVulns.length;
+      document.getElementById('nav-badge-risk').textContent = unacceptableRisks.length;
+
+      // CIA Bar
+      const totalA = state.assets.length || 1;
+      const highPct = Math.round((highCiaAssets.length / totalA) * 100);
+      const midPct = Math.round((midCiaAssets.length / totalA) * 100);
+      const lowPct = Math.max(0, 100 - highPct - midPct);
+      document.getElementById('cia-bar-high').style.width = `${highPct}%`;
+      document.getElementById('cia-bar-mid').style.width = `${midPct}%`;
+      document.getElementById('cia-bar-low').style.width = `${lowPct}%`;
+      document.getElementById('cia-summary-text').textContent = `상 ${highCiaAssets.length}건 (${highPct}%) · 중 ${midCiaAssets.length}건 (${midPct}%) · 하 ${lowCiaAssets.length}건`;
+
+      // Department Status Bars
+      const depts = [
+        { name: 'IT팀 (클라우드·인프라)', assets: state.assets.filter(a => a.location.includes('IT팀')).length, score: 92, color: 'bg-blue-600' },
+        { name: '보안팀 (관제·네트워크)', assets: state.assets.filter(a => a.location.includes('보안팀')).length, score: 100, color: 'bg-emerald-500' },
+        { name: '개발팀 (단말·IAM 권한)', assets: state.assets.filter(a => a.location.includes('개발팀')).length, score: 65, color: 'bg-amber-500' },
+        { name: '마케팅·법무·총무팀', assets: state.assets.filter(a => !a.location.includes('IT팀') && !a.location.includes('보안팀') && !a.location.includes('개발팀')).length, score: 78, color: 'bg-indigo-500' }
+      ];
+      document.getElementById('dept-progress-list').innerHTML = depts.map(d => `
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-slate-800">${d.name} <span class="text-slate-400 font-normal ml-1">(${d.assets}건 관리중)</span></span>
+            <span class="font-bold text-slate-700">${d.score}%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div class="${d.color} h-full rounded-full transition-all duration-500" style="width: ${d.score}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      // Real-time Security Alerts (Combines Offboarding + High Vulns + Unacceptable Risks)
+      const alerts = [];
+      state.offboardings.forEach(off => {
+        const emp = getMemberById(off.memberId);
+        off.tasks.forEach(t => {
+          if (!t.completed) {
+            alerts.push({
+              badge: t.type === 'ACCOUNT_REVOKE' ? '퇴직자 계정 미회수' : '퇴직자 자산 미반납',
+              badgeClass: t.type === 'ACCOUNT_REVOKE' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800',
+              title: `${emp.name} (${emp.dept}) — ${t.title}`,
+              sub: `퇴직예정일: ${off.resignationDate} (${off.ddayLabel})`,
+              btnText: t.type === 'ACCOUNT_REVOKE' ? '즉시 회수' : '반납 확인',
+              action: `quickCompleteTask('${off.id}', '${t.id}')`
+            });
+          }
+        });
+      });
+
+      highOpenVulns.forEach(v => {
+        const ast = getAssetById(v.assetId);
+        alerts.push({
+          badge: `취약점 [상] · ${v.id}`,
+          badgeClass: 'bg-rose-100 text-rose-700',
+          title: `[${v.assetId} ${ast ? ast.name : ''}] ${v.title}`,
+          sub: `${v.domain} · 조치 완료 시 위험분석 점수 즉시 하락`,
+          btnText: '조치 완료',
+          action: `updateVulnStatus('${v.id}', '조치완료')`
+        });
+      });
+
+      document.getElementById('top-notif-count').textContent = alerts.length;
+      const alertHtml = alerts.slice(0, 3).map(al => `
+        <div class="p-3.5 rounded-xl bg-white border border-rose-200/80 shadow-2xs flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${al.badgeClass}">${al.badge}</span>
+            <div class="text-xs font-bold text-slate-900 leading-snug">${al.title}</div>
+            <div class="text-[11px] text-slate-500">${al.sub}</div>
+          </div>
+          <button onclick="${al.action}" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition">
+            ${al.btnText}
+          </button>
+        </div>
+      `).join('') || `<div class="p-6 text-center text-xs text-emerald-700 bg-emerald-50 rounded-xl border border-emerald-200 font-semibold">현재 미조치 보안 위험 알림이 없습니다.</div>`;
+
+      document.getElementById('security-alerts-container').innerHTML = alertHtml;
+      document.getElementById('notif-list').innerHTML = alerts.slice(0, 4).map(al => `
+        <div class="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 cursor-pointer" onclick="${al.action}; toggleNotifPopover()">
+          <div class="font-semibold text-slate-800">${al.title}</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">${al.sub}</div>
+        </div>
+      `).join('') || '<div class="text-slate-400 py-2 text-center">새로운 알림이 없습니다.</div>';
+
+      // Dashboard Offboarding Table
+      const searchQ = (document.getElementById('dash-offboarding-search')?.value || '').toLowerCase();
+      const statusF = document.getElementById('dash-offboarding-filter')?.value || 'ALL';
+
+      const filteredOffs = state.offboardings.filter(off => {
+        const emp = getMemberById(off.memberId);
+        const matchSearch = emp.name.toLowerCase().includes(searchQ) || emp.dept.toLowerCase().includes(searchQ);
+        const matchStatus = statusF === 'ALL' || off.status === statusF;
+        return matchSearch && matchStatus;
+      });
+
+      document.getElementById('dash-offboarding-tbody').innerHTML = filteredOffs.map(off => {
+        const emp = getMemberById(off.memberId);
+        const done = off.tasks.filter(t => t.completed).length;
+        const total = off.tasks.length;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+        const linkedCount = off.tasks.filter(t => t.linkedAssetId).length;
+
+        const statusBadge = {
+          '진행중': 'bg-blue-50 text-blue-700 border-blue-200',
+          '지연': 'bg-rose-50 text-rose-700 border-rose-200',
+          '승인완료': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        }[off.status];
+
+        return `
+          <tr onclick="openOffboardingDrawer('${off.id}')" class="hover:bg-blue-50/40 transition cursor-pointer">
+            <td class="py-3.5 px-3">
+              <div class="font-bold text-slate-900">${emp.name}</div>
+              <div class="text-[11px] text-slate-500">${emp.dept} · ${emp.role}</div>
+            </td>
+            <td class="py-3.5 px-3">
+              <div class="font-medium text-slate-800">${off.resignationDate}</div>
+              <div class="text-[11px] ${off.status === '지연' ? 'text-rose-600 font-bold' : 'text-slate-400'}">${off.ddayLabel}</div>
+            </td>
+            <td class="py-3.5 px-3">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                <i data-lucide="link" class="w-3 h-3 text-blue-600"></i>
+                연동 자산 ${linkedCount}건
+              </span>
+            </td>
+            <td class="py-3.5 px-3 w-36">
+              <div class="flex items-center justify-between text-[11px] mb-1">
+                <span class="font-semibold text-slate-700">${pct}%</span>
+                <span class="text-slate-400">(${done}/${total})</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${pct === 100 ? 'bg-emerald-500' : 'bg-blue-600'} rounded-full" style="width: ${pct}%"></div>
+              </div>
+            </td>
+            <td class="py-3.5 px-3">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadge}">${off.status}</span>
+            </td>
+            <td class="py-3.5 px-3 text-right">
+              <button class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-blue-600 font-semibold text-[11px] transition">
+                체크리스트 열기
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 5. RENDER ASSET LEDGER TABLE
+    function renderAssetsTable() {
+      const q = (document.getElementById('asset-search')?.value || '').toLowerCase();
+      const cat = document.getElementById('asset-cat-filter')?.value || 'ALL';
+      const cia = document.getElementById('asset-cia-filter')?.value || 'ALL';
+      const status = document.getElementById('asset-status-filter')?.value || 'ALL';
+      const unassignedOnly = document.getElementById('asset-unassigned-only')?.checked || false;
+
+      const filtered = state.assets.filter(a => {
+        const owner = a.ownerId ? getMemberById(a.ownerId) : null;
+        const ownerName = owner ? owner.name : '미지정';
+        const matchQ = a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || a.serial.toLowerCase().includes(q) || ownerName.toLowerCase().includes(q);
+        const matchCat = cat === 'ALL' || a.category === cat;
+        const matchCia = cia === 'ALL' || a.cia === cia;
+        const matchStatus = status === 'ALL' || a.status === status;
+        const matchUnassigned = !unassignedOnly || !a.ownerId;
+        return matchQ && matchCat && matchCia && matchStatus && matchUnassigned;
+      });
+
+      document.getElementById('assets-total-count').textContent = `총 ${filtered.length}건 (전체 ${state.assets.length}건)`;
+
+      document.getElementById('assets-tbody').innerHTML = filtered.map(a => {
+        const owner = a.ownerId ? getMemberById(a.ownerId) : null;
+        const ciaBadge = {
+          '상': 'bg-rose-50 text-rose-600 border-rose-200',
+          '중': 'bg-amber-50 text-amber-700 border-amber-200',
+          '하': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        }[a.cia];
+
+        const statusBadge = {
+          '운용중': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          '반납대기': 'bg-amber-50 text-amber-800 border-amber-300 animate-pulse',
+          '가용(보관)': 'bg-slate-100 text-slate-700 border-slate-200'
+        }[a.status];
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4 font-bold font-mono text-slate-900">${a.id}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium text-[11px]">${a.category}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-900">${a.name}</div>
+              <div class="text-[11px] text-slate-400">도입일: ${a.acquiredAt}</div>
+            </td>
+            <td class="py-3.5 px-4 font-mono text-slate-600">${a.serial}</td>
+            <td class="py-3.5 px-4 text-slate-600">${a.location}</td>
+            <td class="py-3.5 px-4">
+              ${owner ? `
+                <div class="flex items-center gap-1.5">
+                  <span class="font-semibold text-slate-900">${owner.name}</span>
+                  <span class="text-[11px] text-slate-400">(${owner.dept})</span>
+                  ${owner.status !== '재직중' ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">퇴직연동</span>` : ''}
+                </div>
+              ` : `
+                <button onclick="assignDefaultOwner('${a.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-[11px] border border-rose-200 transition" title="클릭하여 담당자 즉시 할당">
+                  <span>미지정</span>
+                  <span class="underline">+할당</span>
+                </button>
+              `}
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${ciaBadge}">${a.cia}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadge}">${a.status}</span>
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              ${a.status === '반납대기' ? `
+                <button onclick="confirmAssetReturnFromLedger('${a.id}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold">
+                  반납 완료처리
+                </button>
+              ` : `
+                <span class="text-[11px] text-slate-400">정상 통제중</span>
+              `}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function resetAssetFilters() {
+      document.getElementById('asset-search').value = '';
+      document.getElementById('asset-cat-filter').value = 'ALL';
+      document.getElementById('asset-cia-filter').value = 'ALL';
+      document.getElementById('asset-status-filter').value = 'ALL';
+      document.getElementById('asset-unassigned-only').checked = false;
+      renderAssetsTable();
+    }
+
+    function filterUnassignedAssets() {
+      switchTab('assets');
+      document.getElementById('asset-unassigned-only').checked = true;
+      renderAssetsTable();
+    }
+
+    function assignDefaultOwner(assetId) {
+      const asset = getAssetById(assetId);
+      if (!asset) return;
+      asset.ownerId = 'MEM-01'; // Assign to 보안관리자 김종환
+      appendAuditLog('김종환 (Owner)', '자산책임자지정', `${asset.id} (${asset.name}) 책임자를 '김종환(보안팀)'으로 할당`);
+      showToast(`${asset.id} 책임자가 '김종환(보안팀)'으로 할당되었습니다.`, 'success');
+      renderAll();
+    }
+
+    function confirmAssetReturnFromLedger(assetId) {
+      const asset = getAssetById(assetId);
+      if (!asset) return;
+      asset.status = '가용(보관)';
+      // Also check off linked task in offboarding
+      state.offboardings.forEach(off => {
+        off.tasks.forEach(t => {
+          if (t.linkedAssetId === assetId) t.completed = true;
+        });
+      });
+      appendAuditLog('김종환 (Owner)', '자산반납확인', `${asset.id} (${asset.name}) 반납 확인 및 연동 체크리스트 자동 완료 처리`);
+      showToast(`${asset.id} 반납 처리가 완료되어 퇴직 체크리스트에 반영되었습니다.`, 'success');
+      renderAll();
+    }
+
+    // 6. RENDER OFFBOARDING CARDS VIEW
+    function renderOffboardingView() {
+      document.getElementById('offboarding-cards-grid').innerHTML = state.offboardings.map(off => {
+        const emp = getMemberById(off.memberId);
+        const done = off.tasks.filter(t => t.completed).length;
+        const total = off.tasks.length;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+        const linkedAssets = off.tasks.filter(t => t.linkedAssetId).map(t => getAssetById(t.linkedAssetId));
+
+        const borderClass = off.status === '지연' ? 'border-rose-300' : (off.status === '승인완료' ? 'border-emerald-200' : 'border-slate-200');
+        const badgeClass = {
+          '진행중': 'bg-blue-50 text-blue-700 border-blue-200',
+          '지연': 'bg-rose-50 text-rose-700 border-rose-200',
+          '승인완료': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        }[off.status];
+
+        return `
+          <div class="bg-white rounded-2xl p-5 border ${borderClass} shadow-xs flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-start justify-between">
+                <div>
+                  <span class="text-[11px] font-mono text-slate-400">${off.id}</span>
+                  <h3 class="text-base font-bold text-slate-900">${emp.name} <span class="text-xs font-normal text-slate-500">· ${emp.dept}</span></h3>
+                  <p class="text-xs text-slate-500 mt-0.5">퇴직예정일: <strong class="text-slate-800">${off.resignationDate}</strong> (${off.ddayLabel})</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border ${badgeClass}">${off.status}</span>
+              </div>
+
+              <!-- Auto-Linked Assets Summary -->
+              <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+                <div class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="link-2" class="w-3.5 h-3.5 text-blue-600"></i>
+                  정보자산 대장 자동 연동 항목 (${linkedAssets.length}건)
+                </div>
+                ${linkedAssets.length > 0 ? linkedAssets.map(a => `
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-700 truncate pr-2">${a.id} ${a.name}</span>
+                    <span class="font-semibold ${a.status === '반납대기' ? 'text-amber-600' : 'text-emerald-600'} shrink-0">${a.status}</span>
+                  </div>
+                `).join('') : '<div class="text-[11px] text-slate-400">연동된 물리/클라우드 자산 없음</div>'}
+              </div>
+
+              <!-- Progress Bar -->
+              <div class="mt-4">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span class="font-semibold text-slate-700">회수 및 보안점검 진행률</span>
+                  <span class="font-bold ${pct === 100 ? 'text-emerald-600' : 'text-blue-600'}">${pct}% (${done}/${total})</span>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full ${pct === 100 ? 'bg-emerald-500' : 'bg-blue-600'} rounded-full transition-all" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="openOffboardingDrawer('${off.id}')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+              <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
+              체크리스트 점검 및 승인 관리
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 7. OFFBOARDING SLIDE-OVER DRAWER & APPROVAL LOCK LOGIC
+    function openOffboardingDrawer(offId) {
+      state.activeDrawerOffboardingId = offId;
+      renderDrawerContent();
+      document.getElementById('offboarding-drawer-backdrop').classList.remove('hidden');
+      document.getElementById('offboarding-drawer').classList.remove('translate-x-full');
+    }
+
+    function closeOffboardingDrawer() {
+      state.activeDrawerOffboardingId = null;
+      document.getElementById('offboarding-drawer-backdrop').classList.add('hidden');
+      document.getElementById('offboarding-drawer').classList.add('translate-x-full');
+    }
+
+    function renderDrawerContent() {
+      const off = state.offboardings.find(o => o.id === state.activeDrawerOffboardingId);
+      if (!off) return;
+      const emp = getMemberById(off.memberId);
+      const doneCount = off.tasks.filter(t => t.completed).length;
+      const totalCount = off.tasks.length;
+      const pct = Math.round((doneCount / totalCount) * 100);
+      const isAllDone = doneCount === totalCount;
+
+      document.getElementById('drawer-off-id').textContent = off.id;
+      document.getElementById('drawer-emp-title').textContent = `${emp.name} (${emp.dept} · ${emp.role})`;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <!-- Summary Banner -->
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-500">퇴직 예정일: <strong class="text-slate-900">${off.resignationDate}</strong> (${off.ddayLabel})</div>
+            <div class="text-xs text-slate-500 mt-1">이메일: <span class="font-mono text-slate-700">${emp.email}</span></div>
+          </div>
+          <div class="text-right">
+            <div class="text-2xl font-bold ${isAllDone ? 'text-emerald-600' : 'text-blue-600'}">${pct}%</div>
+            <div class="text-[11px] text-slate-500">${doneCount}/${totalCount} 항목 완료</div>
+          </div>
+        </div>
+
+        <!-- Checklist Items -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">필수 자산 반납 및 권한 회수 항목</h4>
+            <span class="text-[11px] text-slate-400">체크 시 자산대장 상태 자동 동기화</span>
+          </div>
+          ${off.tasks.map(t => {
+            const linkedAsset = t.linkedAssetId ? getAssetById(t.linkedAssetId) : null;
+            const typeLabel = {
+              'ACCOUNT_REVOKE': { text: '계정·권한 회수', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+              'ASSET_RETURN': { text: '정보자산 반납', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+              'HANDOVER': { text: '업무 인수인계', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+              'NDA_SIGN': { text: '보안서약 체결', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+            }[t.type];
+
+            return `
+              <label class="flex items-start gap-3 p-3.5 rounded-xl border ${t.completed ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white border-slate-200 hover:border-blue-300'} transition cursor-pointer">
+                <input type="checkbox" ${t.completed ? 'checked' : ''} ${off.status === '승인완료' ? 'disabled' : ''} onchange="toggleOffboardingTask('${off.id}', '${t.id}')" class="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${typeLabel.cls}">${typeLabel.text}</span>
+                    ${linkedAsset ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-white font-mono text-[10px]">연동: ${linkedAsset.id} (${linkedAsset.status})</span>` : ''}
+                  </div>
+                  <div class="text-xs font-semibold ${t.completed ? 'line-through text-slate-400' : 'text-slate-900'}">${t.title}</div>
+                </div>
+              </label>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Compliance Rule Box -->
+        <div class="p-3.5 rounded-xl ${isAllDone ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'} border text-xs flex items-start gap-2.5">
+          <i data-lucide="${isAllDone ? 'shield-check' : 'lock'}" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <div>
+            ${isAllDone 
+              ? '<strong>보안 통제 검증 완료:</strong> 모든 정보자산 반납 및 계정 권한 회수가 100% 완료되어 최종 퇴직 승인이 가능합니다.' 
+              : '<strong>보안 승인 잠금(Security Lock) 활성:</strong> 미반납 자산 또는 미회수 계정이 남아있는 상태에서는 최종 퇴직 승인이 시스템적으로 차단됩니다.'}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('drawer-footer').innerHTML = off.status === '승인완료' ? `
+        <div class="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          최종 승인 완료 (${off.approvedBy})
+        </div>
+        <button onclick="switchTab('print'); switchPrintDoc('OFFBOARDING'); closeOffboardingDrawer();" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+          퇴직 보안점검 확인서 출력
+        </button>
+      ` : `
+        <div class="text-[11px] text-slate-500">잔여 미완료 항목: <strong class="text-slate-800">${totalCount - doneCount}건</strong></div>
+        <button onclick="approveOffboarding('${off.id}')" class="px-4 py-2.5 rounded-xl ${isAllDone ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-200 text-slate-500 cursor-not-allowed'} text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="${isAllDone ? 'check-circle' : 'lock'}" class="w-4 h-4"></i>
+          최종 퇴직 승인 (결재)
+        </button>
+      `;
+
+      lucide.createIcons();
+    }
+
+    function toggleOffboardingTask(offId, taskId) {
+      const off = state.offboardings.find(o => o.id === offId);
+      if (!off) return;
+      const task = off.tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      task.completed = !task.completed;
+      const emp = getMemberById(off.memberId);
+
+      // Sync with Asset Ledger if linked
+      if (task.linkedAssetId) {
+        const asset = getAssetById(task.linkedAssetId);
+        if (asset) {
+          asset.status = task.completed ? '가용(보관)' : '반납대기';
+          appendAuditLog(
+            '김종환 (Owner)',
+            task.completed ? '자산·권한회수' : '회수상태취소',
+            `${emp.name} 퇴직 체크리스트 연동 — ${asset.id} (${asset.name}) 상태 [${asset.status}] 변경`
+          );
+          showToast(`${asset.id} 상태가 '${asset.status}'(으)로 자동 동기화되었습니다.`, 'success');
+        }
+      } else {
+        appendAuditLog('김종환 (Owner)', '체크리스트점검', `${emp.name} 퇴직 항목 [${task.title}] ${task.completed ? '완료' : '해제'}`);
+      }
+
+      renderAll();
+      if (state.activeDrawerOffboardingId === offId) renderDrawerContent();
+    }
+
+    function quickCompleteTask(offId, taskId) {
+      const off = state.offboardings.find(o => o.id === offId);
+      if (!off) return;
+      const task = off.tasks.find(t => t.id === taskId);
+      if (task && !task.completed) {
+        toggleOffboardingTask(offId, taskId);
+      }
+    }
+
+    function approveOffboarding(offId) {
+      const off = state.offboardings.find(o => o.id === offId);
+      if (!off) return;
+      const incomplete = off.tasks.filter(t => !t.completed);
+      if (incomplete.length > 0) {
+        showToast(`승인 차단: 미완료된 보안 통제 항목이 ${incomplete.length}건 남아있습니다.`, 'error');
+        return;
+      }
+
+      off.status = '승인완료';
+      off.ddayLabel = '승인완료';
+      off.approvedBy = '김종환 (보안관리자)';
+      const emp = getMemberById(off.memberId);
+      emp.status = '퇴직완료';
+
+      appendAuditLog('김종환 (Owner)', '최종퇴직승인', `${emp.name}(${emp.dept}) 모든 자산·계정 회수 검증 완료 및 최종 퇴직 승인`);
+      showToast(`${emp.name} 님의 최종 퇴직 보안 승인이 완료되었습니다.`, 'success');
+      renderAll();
+      renderDrawerContent();
+    }
+
+    // 8. MODALS: NEW OFFBOARDING (WITH AUTO-DETECTION) & NEW ASSET
+    function openOffboardingModal() {
+      const activeMembers = state.members.filter(m => m.status === '재직중' && m.id !== 'MEM-01');
+      const select = document.getElementById('new-off-member');
+      if (activeMembers.length === 0) {
+        showToast('퇴직 등록 가능한 재직중 일반 임직원이 없습니다.', 'warning');
+        return;
+      }
+      select.innerHTML = activeMembers.map(m => `<option value="${m.id}">${m.name} (${m.dept} · ${m.role})</option>`).join('');
+      previewLinkedAssetsForMember();
+      document.getElementById('modal-offboarding').classList.remove('hidden');
+      document.getElementById('modal-offboarding').classList.add('flex');
+    }
+
+    function closeOffboardingModal() {
+      document.getElementById('modal-offboarding').classList.add('hidden');
+      document.getElementById('modal-offboarding').classList.remove('flex');
+    }
+
+    function previewLinkedAssetsForMember() {
+      const memberId = document.getElementById('new-off-member').value;
+      const member = getMemberById(memberId);
+      const ownedAssets = state.assets.filter(a => a.ownerId === memberId);
+      const box = document.getElementById('auto-link-preview-box');
+
+      if (ownedAssets.length > 0) {
+        box.innerHTML = `
+          <div class="flex items-center gap-1.5 text-xs font-bold text-blue-800">
+            <i data-lucide="sparkles" class="w-4 h-4 text-blue-600"></i>
+            <span>정보자산 대장 자동 연동 감지 (${ownedAssets.length}건)</span>
+          </div>
+          <p class="text-[11px] text-blue-700 leading-relaxed">
+            <strong>${member.name}</strong>님에게 할당된 아래 자산이 퇴직 체크리스트에 자동 등록되며, 상태가 <strong>'반납대기'</strong>로 전환됩니다.
+          </p>
+          <ul class="space-y-1 pt-1">
+            ${ownedAssets.map(a => `
+              <li class="text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-blue-200 flex items-center justify-between">
+                <span class="font-semibold text-slate-800">[${a.id}] ${a.name}</span>
+                <span class="text-blue-600 font-bold">자동 회수대상</span>
+              </li>
+            `).join('')}
+          </ul>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="text-xs font-semibold text-slate-700">할당된 정보자산 0건</div>
+          <p class="text-[11px] text-slate-500">해당 임직원에게 직접 할당된 하드웨어/SaaS 자산이 없습니다. 기본 보안 서약 및 공통 계정 회수 체크리스트만 생성됩니다.</p>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function submitNewOffboarding(e) {
+      e.preventDefault();
+      const memberId = document.getElementById('new-off-member').value;
+      const date = document.getElementById('new-off-date').value;
+      const member = getMemberById(memberId);
+      const ownedAssets = state.assets.filter(a => a.ownerId === memberId);
+
+      const newTasks = ownedAssets.map((a, idx) => {
+        a.status = '반납대기';
+        return {
+          id: `TSK-${Date.now()}-${idx}`,
+          type: a.category === '클라우드/SaaS' ? 'ACCOUNT_REVOKE' : 'ASSET_RETURN',
+          title: `연동 자산 회수/반납: ${a.name} (${a.id})`,
+          linkedAssetId: a.id,
+          completed: false
+        };
+      });
+
+      newTasks.push(
+        { id: `TSK-${Date.now()}-sso`, type: 'ACCOUNT_REVOKE', title: '그룹웨어(SSO) 및 사내 메신저 접근 권한 차단', linkedAssetId: null, completed: false },
+        { id: `TSK-${Date.now()}-nda`, type: 'NDA_SIGN', title: '퇴직자 정보보호 및 비밀유지 서약서 징구', linkedAssetId: null, completed: false }
+      );
+
+      member.status = '퇴직진행';
+      const newOffId = `OFF-00${state.offboardings.length + 1}`;
+      state.offboardings.unshift({
+        id: newOffId,
+        memberId,
+        resignationDate: date,
+        ddayLabel: 'D-8',
+        status: '진행중',
+        approvedBy: null,
+        tasks: newTasks
+      });
+
+      appendAuditLog(
+        '김종환 (Owner)',
+        '퇴직자등록',
+        `${member.name}(${member.dept}) 퇴직 프로세스 생성 — 정보자산 ${ownedAssets.length}건 자동 연동 및 반납대기 전환`
+      );
+
+      closeOffboardingModal();
+      renderAll();
+      showToast(`${member.name}님 퇴직 등록 및 보유 자산 ${ownedAssets.length}건 자동 연동이 완료되었습니다.`, 'success');
+      openOffboardingDrawer(newOffId);
+    }
+
+    function openAssetModal() {
+      const select = document.getElementById('new-asset-owner');
+      select.innerHTML = `<option value="">-- 책임자 미지정 --</option>` + state.members.filter(m => m.status === '재직중').map(m => `<option value="${m.id}">${m.name} (${m.dept})</option>`).join('');
+      document.getElementById('modal-asset').classList.remove('hidden');
+      document.getElementById('modal-asset').classList.add('flex');
+    }
+
+    function closeAssetModal() {
+      document.getElementById('modal-asset').classList.add('hidden');
+      document.getElementById('modal-asset').classList.remove('flex');
+    }
+
+    function submitNewAsset(e) {
+      e.preventDefault();
+      const cat = document.getElementById('new-asset-cat').value;
+      const cia = document.getElementById('new-asset-cia').value;
+      const name = document.getElementById('new-asset-name').value;
+      const serial = document.getElementById('new-asset-serial').value;
+      const loc = document.getElementById('new-asset-loc').value;
+      const ownerId = document.getElementById('new-asset-owner').value || null;
+
+      const nextNum = String(state.assets.length + 1).padStart(4, '0');
+      const newId = `SEC-${nextNum}`;
+
+      state.assets.unshift({
+        id: newId,
+        category: cat,
+        name,
+        serial,
+        location: loc,
+        ownerId,
+        cia,
+        status: '운용중',
+        acquiredAt: '2026-12-02',
+        threat: 2,
+        treatment: '위험감소',
+        mappedControl: '1.2.1 정보자산 식별'
+      });
+
+      const ownerName = ownerId ? getMemberById(ownerId).name : '미지정';
+      appendAuditLog('김종환 (Owner)', '신규자산등록', `${newId} (${name}) 등록 완료 — CIA [${cia}], 책임자 [${ownerName}] (취약점·위험분석 대상 자동 연동)`);
+
+      closeAssetModal();
+      e.target.reset();
+      renderAll();
+      showToast(`신규 정보자산 ${newId} (${name})이 대장 및 위험분석 대상에 등록되었습니다.`, 'success');
+    }
+
+    // 8-1. VULNERABILITY ASSESSMENT VIEW & ACTIONS
+    function renderVulnView() {
+      // Populate target dropdown
+      const targetSelect = document.getElementById('vuln-scan-target');
+      if (targetSelect) {
+        const currentVal = targetSelect.value;
+        targetSelect.innerHTML = state.assets.map(a => `<option value="${a.id}">${a.id} · ${a.name} (${a.category})</option>`).join('');
+        if (currentVal && state.assets.some(a => a.id === currentVal)) targetSelect.value = currentVal;
+      }
+
+      const total = state.vulnerabilities.length;
+      const openCnt = state.vulnerabilities.filter(v => v.status === '미조치').length;
+      const progCnt = state.vulnerabilities.filter(v => v.status === '조치중').length;
+      const doneCnt = state.vulnerabilities.filter(v => v.status === '조치완료').length;
+
+      document.getElementById('vuln-stat-total').textContent = `${total}건`;
+      document.getElementById('vuln-stat-open').textContent = `${openCnt}건`;
+      document.getElementById('vuln-stat-progress').textContent = `${progCnt}건`;
+      document.getElementById('vuln-stat-closed').textContent = `${doneCnt}건`;
+
+      const q = (document.getElementById('vuln-search')?.value || '').toLowerCase();
+      const domF = document.getElementById('vuln-domain-filter')?.value || 'ALL';
+      const stF = document.getElementById('vuln-status-filter')?.value || 'ALL';
+
+      const filtered = state.vulnerabilities.filter(v => {
+        const ast = getAssetById(v.assetId);
+        const astName = ast ? ast.name.toLowerCase() : '';
+        const matchQ = v.id.toLowerCase().includes(q) || v.title.toLowerCase().includes(q) || v.assetId.toLowerCase().includes(q) || astName.includes(q);
+        const matchDom = domF === 'ALL' || v.domain === domF;
+        const matchSt = stF === 'ALL' || v.status === stF;
+        return matchQ && matchDom && matchSt;
+      });
+
+      document.getElementById('vuln-tbody').innerHTML = filtered.map(v => {
+        const ast = getAssetById(v.assetId);
+        const sevCls = {
+          '상': 'bg-rose-50 text-rose-600 border-rose-200',
+          '중': 'bg-amber-50 text-amber-700 border-amber-200',
+          '하': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        }[v.severity];
+
+        const selectCls = {
+          '미조치': 'border-rose-300 bg-rose-50 text-rose-700 font-bold',
+          '조치중': 'border-amber-300 bg-amber-50 text-amber-800 font-bold',
+          '조치완료': 'border-emerald-300 bg-emerald-50 text-emerald-700 font-bold'
+        }[v.status];
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4 font-mono font-bold text-slate-900">${v.id}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium text-[11px]">${v.domain}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold font-mono text-blue-700">${v.assetId}</div>
+              <div class="text-[11px] text-slate-600">${ast ? ast.name : '삭제된 자산'}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-900">${v.title}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${v.guide}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${sevCls}">${v.severity}</span>
+            </td>
+            <td class="py-3.5 px-4">
+              <select onchange="updateVulnStatus('${v.id}', this.value)" class="px-2.5 py-1.5 rounded-xl border text-xs cursor-pointer focus:outline-none ${selectCls}">
+                <option value="미조치" ${v.status === '미조치' ? 'selected' : ''}>미조치</option>
+                <option value="조치중" ${v.status === '조치중' ? 'selected' : ''}>조치중</option>
+                <option value="조치완료" ${v.status === '조치완료' ? 'selected' : ''}>조치완료</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateVulnStatus(vulnId, newStatus) {
+      const vuln = state.vulnerabilities.find(v => v.id === vulnId);
+      if (!vuln) return;
+      const oldStatus = vuln.status;
+      vuln.status = newStatus;
+      const ast = getAssetById(vuln.assetId);
+      const riskInfo = ast ? calculateAssetRisk(ast) : null;
+
+      appendAuditLog(
+        '김종환 (Owner)',
+        '취약점조치변경',
+        `[${vuln.id}] ${vuln.assetId} 취약점 상태 '${oldStatus}' → '${newStatus}' 변경` + (riskInfo ? ` (연동 위험도 ${riskInfo.riskScore}점 재산출)` : '')
+      );
+      showToast(`${vuln.id} 상태가 '${newStatus}'(으)로 변경되어 위험분석 점수가 자동 재계산되었습니다.`, 'success');
+      renderAll();
+    }
+
+    function runVulnerabilityScan() {
+      const assetId = document.getElementById('vuln-scan-target').value;
+      const ast = getAssetById(assetId);
+      if (!ast) return;
+
+      const btn = document.getElementById('btn-run-vuln-scan');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 스캔 점검중...`;
+      lucide.createIcons();
+
+      setTimeout(() => {
+        const newCode = `SCN-${String(state.vulnerabilities.length + 1).padStart(2, '0')}`;
+        const domainMap = {
+          '하드웨어': '서버/OS',
+          '클라우드/SaaS': '클라우드/SaaS',
+          '네트워크/보안': '네트워크/방화벽',
+          '소프트웨어': '웹/DB',
+          '문서/데이터': '웹/DB'
+        };
+        const dom = domainMap[ast.category] || '서버/OS';
+        state.vulnerabilities.unshift({
+          id: newCode,
+          domain: dom,
+          assetId: ast.id,
+          title: `[자동스캔 탐지] ${ast.name} 보안 패치 최신 버전 미적용 및 불필요 서비스 포트 점검`,
+          guide: 'KISA 기술적 취약점 분석·평가 가이드 · 최신 보안 권고안 패치 적용 필요',
+          severity: '중',
+          status: '미조치'
+        });
+
+        appendAuditLog('보안진단 엔진', '취약점스캔실행', `${ast.id} (${ast.name}) 대상 기술적 취약점 스캔 완료 — 신규 항목 ${newCode} 탐지`);
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="radar" class="w-4 h-4"></i> 자산 취약점 스캔 실행`;
+        renderAll();
+        showToast(`${ast.id} 스캔 완료: 신규 취약점 ${newCode}이 탐지되어 위험분석에 반영되었습니다.`, 'warning');
+      }, 650);
+    }
+
+    // 8-2. RISK ASSESSMENT VIEW & DoA SLIDER
+    function updateDoAThreshold(val) {
+      state.doaThreshold = Number(val);
+      document.getElementById('doa-value-display').textContent = state.doaThreshold;
+      renderRiskView();
+      renderDashboard();
+    }
+
+    function renderRiskView() {
+      const risks = state.assets.map(a => ({ asset: a, ...calculateAssetRisk(a) }));
+      const unacceptable = risks.filter(r => r.isUnacceptable);
+      const acceptable = risks.filter(r => !r.isUnacceptable);
+      const avgScore = risks.length > 0 ? (risks.reduce((acc, r) => acc + r.riskScore, 0) / risks.length).toFixed(1) : '0.0';
+
+      document.getElementById('doa-value-display').textContent = state.doaThreshold;
+      document.getElementById('risk-box-unacceptable').textContent = `${unacceptable.length}건`;
+      document.getElementById('risk-box-acceptable').textContent = `${acceptable.length}건`;
+      document.getElementById('risk-box-avg').textContent = `${avgScore}점`;
+
+      // Render 3x3 Risk Matrix (Y: Asset Value 3,2,1 / X: Vulnerability 1,2,3)
+      const rows = [
+        { val: 3, label: '가치 상(3)' },
+        { val: 2, label: '가치 중(2)' },
+        { val: 1, label: '가치 하(1)' }
+      ];
+      const matrixHtml = rows.map(r => {
+        const cells = [1, 2, 3].map(v => {
+          const count = risks.filter(item => item.assetValue === r.val && item.vulnScore === v).length;
+          const baseScore = r.val * 2 * v;
+          const bgCls = baseScore >= 12 ? 'bg-rose-500 text-white' : (baseScore >= 6 ? 'bg-amber-400 text-slate-900' : 'bg-emerald-400 text-slate-900');
+          return `
+            <div class="h-14 rounded-xl ${bgCls} flex flex-col items-center justify-center shadow-2xs transition">
+              <span class="text-sm font-extrabold">${count}건</span>
+              <span class="text-[10px] opacity-85">취약성 ${v}</span>
+            </div>
+          `;
+        }).join('');
+        return `
+          <div class="grid grid-cols-4 gap-1.5 items-center">
+            <div class="text-[11px] font-bold text-slate-600 text-right pr-2">${r.label}</div>
+            ${cells}
+          </div>
+        `;
+      }).join('');
+      document.getElementById('risk-matrix-grid').innerHTML = matrixHtml + `
+        <div class="grid grid-cols-4 gap-1.5 text-center text-[10px] font-semibold text-slate-400 pt-1">
+          <div></div><div>취약성 하(1)</div><div>취약성 중(2)</div><div>취약성 상(3)</div>
+        </div>
+      `;
+
+      // Render Risk Table
+      document.getElementById('risk-tbody').innerHTML = risks.map(r => {
+        const a = r.asset;
+        const scoreBadge = r.riskScore >= 15
+          ? 'bg-rose-100 text-rose-800 border-rose-300'
+          : (r.riskScore > state.doaThreshold ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4">
+              <div class="font-bold font-mono text-slate-900">${a.id}</div>
+              <div class="text-[11px] text-slate-600">${a.name}</div>
+            </td>
+            <td class="py-3.5 px-3 text-center font-semibold text-slate-800">${a.cia} (${r.assetValue})</td>
+            <td class="py-3.5 px-3 text-center text-slate-700">${r.threat}</td>
+            <td class="py-3.5 px-3 text-center">
+              <span class="font-bold ${r.vulnScore === 3 ? 'text-rose-600' : 'text-slate-700'}">${r.vulnScore}</span>
+              <div class="text-[10px] text-slate-400">미조치 ${r.openVulnCount}건</div>
+            </td>
+            <td class="py-3.5 px-3 text-center">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold border ${scoreBadge}">${r.riskScore}점</span>
+            </td>
+            <td class="py-3.5 px-3">
+              ${r.isUnacceptable
+                ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">수용불가 (DoA 초과)</span>`
+                : `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">수용가능</span>`}
+            </td>
+            <td class="py-3.5 px-3">
+              <select onchange="updateAssetRiskTreatment('${a.id}', this.value)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800">
+                <option value="위험감소" ${a.treatment === '위험감소' ? 'selected' : ''}>위험감소 (보호대책)</option>
+                <option value="위험수용" ${a.treatment === '위험수용' ? 'selected' : ''}>위험수용 (잔여위험)</option>
+                <option value="위험전가" ${a.treatment === '위험전가' ? 'selected' : ''}>위험전가 (보험/위탁)</option>
+                <option value="위험회피" ${a.treatment === '위험회피' ? 'selected' : ''}>위험회피 (서비스중단)</option>
+              </select>
+            </td>
+            <td class="py-3.5 px-4">
+              <select onchange="updateAssetMappedControl('${a.id}', this.value)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 max-w-[200px]">
+                ${state.soaControls.map(c => {
+                  const label = `${c.code} ${c.title}`;
+                  return `<option value="${label}" ${a.mappedControl === label ? 'selected' : ''}>${label}</option>`;
+                }).join('')}
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateAssetRiskTreatment(assetId, treatment) {
+      const asset = getAssetById(assetId);
+      if (!asset) return;
+      asset.treatment = treatment;
+      appendAuditLog('김종환 (Owner)', '위험처리계획수정', `${asset.id} (${asset.name}) 위험처리 전략을 [${treatment}](으)로 변경`);
+      showToast(`${asset.id} 위험처리 전략이 '${treatment}'(으)로 저장되었습니다.`, 'success');
+      renderPrintDocument();
+      renderAuditLog();
+    }
+
+    function updateAssetMappedControl(assetId, controlLabel) {
+      const asset = getAssetById(assetId);
+      if (!asset) return;
+      asset.mappedControl = controlLabel;
+      appendAuditLog('김종환 (Owner)', '통제항목매핑', `${asset.id} 위험처리 통제항목을 ISMS-P [${controlLabel}]에 매핑`);
+      showToast(`ISMS-P 통제항목(${controlLabel})과 운영명세서(SoA)에 연동되었습니다.`, 'info');
+      renderPrintDocument();
+      renderAuditLog();
+    }
+
+    // 8-3. GAP ANALYSIS & STATEMENT OF APPLICABILITY (SoA)
+    function setSoaDomainFilter(domain) {
+      state.soaDomainFilter = domain;
+      document.querySelectorAll('.soa-domain-btn').forEach(btn => {
+        if (btn.dataset.soaDomain === domain) {
+          btn.className = 'soa-domain-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white';
+        } else {
+          btn.className = 'soa-domain-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50';
+        }
+      });
+      renderSoAView();
+    }
+
+    function renderSoAView() {
+      const done = state.soaControls.filter(c => c.status === '이행완료').length;
+      const partial = state.soaControls.filter(c => c.status === '부분이행').length;
+      const none = state.soaControls.filter(c => c.status === '미이행').length;
+      const total = state.soaControls.length;
+      const pct = ((done / total) * 100).toFixed(1);
+
+      document.getElementById('soa-rate-text').textContent = `${pct}% (${done} / ${total} 항목 완료)`;
+      document.getElementById('soa-rate-bar').style.width = `${pct}%`;
+      document.getElementById('soa-cnt-done').textContent = `${done}건`;
+      document.getElementById('soa-cnt-partial').textContent = `${partial}건`;
+      document.getElementById('soa-cnt-none').textContent = `${none}건`;
+
+      const filtered = state.soaControls.filter(c => state.soaDomainFilter === 'ALL' || c.domain === state.soaDomainFilter);
+
+      document.getElementById('soa-tbody').innerHTML = filtered.map(c => {
+        const statusCls = {
+          '이행완료': 'border-emerald-300 bg-emerald-50 text-emerald-700 font-bold',
+          '부분이행': 'border-amber-300 bg-amber-50 text-amber-800 font-bold',
+          '미이행': 'border-rose-300 bg-rose-50 text-rose-700 font-bold'
+        }[c.status];
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4 font-mono font-bold text-blue-700">${c.code}</td>
+            <td class="py-3.5 px-4">
+              <div class="text-[10px] text-slate-400">${c.domain}</div>
+              <div class="font-bold text-slate-900 mt-0.5">${c.title}</div>
+            </td>
+            <td class="py-3.5 px-3 text-center">
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[11px]">${c.applicable}</span>
+            </td>
+            <td class="py-3.5 px-3">
+              <select onchange="updateSoaStatus('${c.code}', this.value)" class="px-2.5 py-1.5 rounded-xl border text-xs cursor-pointer ${statusCls}">
+                <option value="이행완료" ${c.status === '이행완료' ? 'selected' : ''}>이행완료</option>
+                <option value="부분이행" ${c.status === '부분이행' ? 'selected' : ''}>부분이행 (Gap)</option>
+                <option value="미이행" ${c.status === '미이행' ? 'selected' : ''}>미이행</option>
+              </select>
+            </td>
+            <td class="py-3.5 px-4 text-slate-700 max-w-xs">${c.statement}</td>
+            <td class="py-3.5 px-4">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-medium text-slate-700">
+                <i data-lucide="paperclip" class="w-3 h-3 text-blue-600"></i>
+                ${c.evidence}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateSoaStatus(code, newStatus) {
+      const ctrl = state.soaControls.find(c => c.code === code);
+      if (!ctrl) return;
+      ctrl.status = newStatus;
+      appendAuditLog('김종환 (Owner)', '운영명세서수정', `ISMS-P [${ctrl.code} ${ctrl.title}] 이행 수준을 [${newStatus}](으)로 업데이트`);
+      showToast(`통제항목 ${ctrl.code} 이행 상태가 '${newStatus}'(으)로 반영되었습니다.`, 'success');
+      renderAll();
+    }
+
+    // 8-4. SELF-DIAGNOSIS CHECKLIST WIZARD
+    function renderSelfCheckView() {
+      document.getElementById('selfcheck-questions-container').innerHTML = state.selfCheckQuestions.map((q, idx) => `
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px] font-bold">${q.id}</span>
+              <span class="text-[11px] font-semibold text-blue-600">${q.domain}</span>
+            </div>
+            <p class="text-xs sm:text-sm font-bold text-slate-900 leading-snug">${idx + 1}. ${q.question}</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 shrink-0 self-start sm:self-center">
+            <button onclick="answerSelfCheck('${q.id}', 'YES')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${q.answer === 'YES' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">예 (이행)</button>
+            <button onclick="answerSelfCheck('${q.id}', 'PARTIAL')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${q.answer === 'PARTIAL' ? 'bg-amber-500 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">부분이행</button>
+            <button onclick="answerSelfCheck('${q.id}', 'NO')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${q.answer === 'NO' ? 'bg-rose-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">아니오</button>
+          </div>
+        </div>
+      `).join('');
+
+      const stats = calculateSelfCheckStats();
+      document.getElementById('sc-total-score').textContent = `${stats.pct}%`;
+      document.getElementById('sc-score-sub').textContent = `총 ${stats.maxCount}개 핵심 항목 중 ${stats.earned} / ${stats.maxCount}점 환산`;
+
+      const badge = document.getElementById('sc-grade-badge');
+      if (stats.pct >= 80) {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.textContent = '우수 (본심사 가능)';
+      } else if (stats.pct >= 60) {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200';
+        badge.textContent = '양호 (일부 보완권)';
+      } else {
+        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+        badge.textContent = '취약 (체계 구축필요)';
+      }
+
+      const domains = ['관리체계 기반', '접근통제 · 퇴직관리', '기술적 보호조치', '개인정보 생명주기'];
+      let weakestDomain = domains[0];
+      let minRate = 101;
+
+      document.getElementById('sc-domain-breakdown').innerHTML = domains.map(dom => {
+        const qs = state.selfCheckQuestions.filter(q => q.domain === dom);
+        const pts = qs.reduce((acc, q) => acc + (q.answer === 'YES' ? 2 : (q.answer === 'PARTIAL' ? 1 : 0)), 0);
+        const rate = Math.round((pts / (qs.length * 2)) * 100);
+        if (rate < minRate) {
+          minRate = rate;
+          weakestDomain = dom;
+        }
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700">${dom}</span>
+              <span class="font-bold text-slate-900">${rate}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${rate >= 80 ? 'bg-emerald-500' : (rate >= 50 ? 'bg-blue-600' : 'bg-rose-500')} rounded-full" style="width: ${rate}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('sc-recommendation-box').innerHTML = `
+        <div class="font-bold flex items-center gap-1.5 text-amber-900">
+          <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600"></i>
+          최우선 보완 권고 영역: [${weakestDomain}] (${minRate}%)
+        </div>
+        <p class="text-[11px] text-amber-800 leading-relaxed">
+          해당 영역의 '부분이행' 또는 '아니오' 항목을 우선 보완하고 증적 문서를 확보하면 예상 인증 준비율이 85% 이상으로 상승합니다.
+        </p>
+      `;
+    }
+
+    function answerSelfCheck(qId, ans) {
+      const q = state.selfCheckQuestions.find(item => item.id === qId);
+      if (!q) return;
+      q.answer = ans;
+      renderSelfCheckView();
+      renderDashboard();
+      lucide.createIcons();
+    }
+
+    function resetSelfCheck() {
+      state.selfCheckQuestions.forEach(q => q.answer = 'PARTIAL');
+      renderSelfCheckView();
+      renderDashboard();
+      lucide.createIcons();
+      showToast('자가진단 응답이 초기화되었습니다.', 'info');
+    }
+
+    function applySelfCheckToSoA() {
+      appendAuditLog('김종환 (Owner)', '자가진단반영', `사전 자가진단 결과(예상 준비율 ${calculateSelfCheckStats().pct}%)를 ISMS-P 갭분석 및 운영명세서에 동기화`);
+      showToast('자가진단 진단 결과가 갭분석 & 운영명세서(SoA)에 동기화되었습니다.', 'success');
+      switchTab('soa');
+    }
+
+    // 9. PRINT & COMPLIANCE DOCUMENT VIEW (4 OFFICIAL DOCUMENTS)
+    function switchPrintDoc(docType) {
+      state.currentPrintDoc = docType;
+      const tabs = ['ASSET', 'OFFBOARDING', 'RISK', 'SOA'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`doc-tab-${t.toLowerCase()}`);
+        if (!btn) return;
+        if (t === docType) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-blue-600 shadow-2xs transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      renderPrintDocument();
+    }
+
+    function renderPrintDocument() {
+      const container = document.getElementById('printable-document');
+      if (state.currentPrintDoc === 'ASSET') {
+        container.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">2026년도 정보자산 관리대장</h2>
+              <p class="text-xs text-slate-500 mt-1.5">문서번호: SEC-2026-AST01 | 작성일자: 2026년 12월 2일 | 총 ${state.assets.length}건</p>
+            </div>
+            <table class="border-collapse border border-slate-400 text-xs text-center shrink-0">
+              <tr>
+                <th rowspan="2" class="border border-slate-400 bg-slate-100 px-2.5 py-2 font-bold w-8">결<br/>재</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">작성</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">검토</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">승인</th>
+              </tr>
+              <tr class="h-12">
+                <td class="border border-slate-400 text-[11px] text-slate-700 font-medium">김종환<br/><span class="text-[9px] text-slate-400">2026.12.02</span></td>
+                <td class="border border-slate-400"></td>
+                <td class="border border-slate-400"></td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="mt-6 overflow-x-auto">
+            <table class="w-full border-collapse border border-slate-300 text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800 font-bold">
+                  <th class="border border-slate-300 py-2.5 px-2.5 text-center">No</th>
+                  <th class="border border-slate-300 py-2.5 px-2.5 text-center">자산번호</th>
+                  <th class="border border-slate-300 py-2.5 px-2.5 text-center">분류</th>
+                  <th class="border border-slate-300 py-2.5 px-3 text-left">자산명 / 스펙</th>
+                  <th class="border border-slate-300 py-2.5 px-2.5 text-center">일련번호 (S/N)</th>
+                  <th class="border border-slate-300 py-2.5 px-2.5 text-center">설치장소</th>
+                  <th class="border border-slate-300 py-2.5 px-2.5 text-center">책임자</th>
+                  <th class="border border-slate-300 py-2.5 px-2 text-center">CIA</th>
+                  <th class="border border-slate-300 py-2.5 px-2.5 text-center">상태</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.assets.map((a, i) => {
+                  const owner = a.ownerId ? getMemberById(a.ownerId).name : '미지정';
+                  return `
+                    <tr>
+                      <td class="border border-slate-300 py-2 px-2 text-center">${i + 1}</td>
+                      <td class="border border-slate-300 py-2 px-2.5 text-center font-mono font-semibold">${a.id}</td>
+                      <td class="border border-slate-300 py-2 px-2.5 text-center">${a.category}</td>
+                      <td class="border border-slate-300 py-2 px-3 font-medium">${a.name}</td>
+                      <td class="border border-slate-300 py-2 px-2.5 text-center font-mono">${a.serial}</td>
+                      <td class="border border-slate-300 py-2 px-2.5 text-center">${a.location.split('/')[0]}</td>
+                      <td class="border border-slate-300 py-2 px-2.5 text-center">${owner}</td>
+                      <td class="border border-slate-300 py-2 px-2 text-center font-bold">${a.cia}</td>
+                      <td class="border border-slate-300 py-2 px-2.5 text-center">${a.status}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+            <span>* 본 자산대장은 당사 정보보호지침(ISMS-P 1.2.1)에 따라 대외비(Class II) 문서로 취급됩니다.</span>
+            <span class="font-semibold">내 회사 통합보안거버넌스 (SecuFlow)</span>
+          </div>
+        `;
+      } else if (state.currentPrintDoc === 'OFFBOARDING') {
+        container.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">퇴직자 보안점검 및 정보자산 회수 확인서</h2>
+              <p class="text-xs text-slate-500 mt-1.5">문서번호: SEC-2026-OFF02 | 근거기준: ISMS-P 2.5.4 (퇴직자 권한 회수)</p>
+            </div>
+            <table class="border-collapse border border-slate-400 text-xs text-center shrink-0">
+              <tr>
+                <th rowspan="2" class="border border-slate-400 bg-slate-100 px-2.5 py-2 font-bold w-8">결<br/>재</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">담당</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">보안팀장</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">CISO</th>
+              </tr>
+              <tr class="h-12">
+                <td class="border border-slate-400 text-[11px] text-slate-700 font-medium">김종환</td>
+                <td class="border border-slate-400"></td>
+                <td class="border border-slate-400"></td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="mt-6 space-y-6">
+            ${state.offboardings.map(off => {
+              const emp = getMemberById(off.memberId);
+              return `
+                <div class="border border-slate-300 rounded-lg p-4">
+                  <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-200 text-xs">
+                    <div><strong>대상자:</strong> ${emp.name} (${emp.dept} / ${emp.role})</div>
+                    <div><strong>퇴직일:</strong> ${off.resignationDate} | <strong>승인상태:</strong> ${off.status}</div>
+                  </div>
+                  <table class="w-full border-collapse border border-slate-300 text-xs">
+                    <thead>
+                      <tr class="bg-slate-50">
+                        <th class="border border-slate-300 py-1.5 px-2 text-left">점검 및 회수 항목</th>
+                        <th class="border border-slate-300 py-1.5 px-2 text-center w-24">연동 자산</th>
+                        <th class="border border-slate-300 py-1.5 px-2 text-center w-20">이행 여부</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${off.tasks.map(t => `
+                        <tr>
+                          <td class="border border-slate-300 py-1.5 px-2">${t.title}</td>
+                          <td class="border border-slate-300 py-1.5 px-2 text-center font-mono">${t.linkedAssetId || '-'}</td>
+                          <td class="border border-slate-300 py-1.5 px-2 text-center font-bold">${t.completed ? '완료 (O)' : '미완료 (X)'}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+            <span>* 본 확인서는 퇴직자의 정보자산 반납 및 시스템 계정 회수 증빙을 위해 3년간 보존됩니다.</span>
+            <span class="font-semibold">내 회사 통합보안거버넌스 (SecuFlow)</span>
+          </div>
+        `;
+      } else if (state.currentPrintDoc === 'RISK') {
+        container.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">2026년도 정보보호 위험분석 및 처리계획서</h2>
+              <p class="text-xs text-slate-500 mt-1.5">문서번호: SEC-2026-RSK03 | 수용가능위험수준(DoA): ${state.doaThreshold}점 이하 | 근거: ISMS-P 1.2.3</p>
+            </div>
+            <table class="border-collapse border border-slate-400 text-xs text-center shrink-0">
+              <tr>
+                <th rowspan="2" class="border border-slate-400 bg-slate-100 px-2.5 py-2 font-bold w-8">결<br/>재</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">작성</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">보안팀장</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">CISO</th>
+              </tr>
+              <tr class="h-12">
+                <td class="border border-slate-400 text-[11px] text-slate-700 font-medium">김종환</td>
+                <td class="border border-slate-400"></td>
+                <td class="border border-slate-400"></td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="mt-6 overflow-x-auto">
+            <table class="w-full border-collapse border border-slate-300 text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800 font-bold">
+                  <th class="border border-slate-300 py-2 px-2 text-center">자산번호</th>
+                  <th class="border border-slate-300 py-2 px-2.5 text-left">정보자산명</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center">자산가치</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center">위협</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center">취약성</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center">위험도</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center">판정</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center">처리전략</th>
+                  <th class="border border-slate-300 py-2 px-2.5 text-left">적용 통제항목</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.assets.map(a => {
+                  const r = calculateAssetRisk(a);
+                  return `
+                    <tr>
+                      <td class="border border-slate-300 py-2 px-2 text-center font-mono font-semibold">${a.id}</td>
+                      <td class="border border-slate-300 py-2 px-2.5">${a.name}</td>
+                      <td class="border border-slate-300 py-2 px-2 text-center">${a.cia}(${r.assetValue})</td>
+                      <td class="border border-slate-300 py-2 px-2 text-center">${r.threat}</td>
+                      <td class="border border-slate-300 py-2 px-2 text-center">${r.vulnScore}</td>
+                      <td class="border border-slate-300 py-2 px-2 text-center font-bold">${r.riskScore}점</td>
+                      <td class="border border-slate-300 py-2 px-2 text-center font-bold">${r.isUnacceptable ? '수용불가' : '수용가능'}</td>
+                      <td class="border border-slate-300 py-2 px-2 text-center">${a.treatment}</td>
+                      <td class="border border-slate-300 py-2 px-2.5">${a.mappedControl}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+            <span>* 수용불가 위험으로 판정된 자산은 위험처리계획에 따라 보호대책 적용 후 잔여위험을 재평가합니다.</span>
+            <span class="font-semibold">내 회사 통합보안거버넌스 (SecuFlow)</span>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">ISMS-P 정보보호 관리체계 운영명세서 (SoA)</h2>
+              <p class="text-xs text-slate-500 mt-1.5">문서번호: SEC-2026-SOA04 | 작성일자: 2026년 12월 2일 | 적용성 선언서</p>
+            </div>
+            <table class="border-collapse border border-slate-400 text-xs text-center shrink-0">
+              <tr>
+                <th rowspan="2" class="border border-slate-400 bg-slate-100 px-2.5 py-2 font-bold w-8">결<br/>재</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">작성</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">검토</th>
+                <th class="border border-slate-400 bg-slate-100 px-5 py-1 font-semibold">CISO 승인</th>
+              </tr>
+              <tr class="h-12">
+                <td class="border border-slate-400 text-[11px] text-slate-700 font-medium">김종환</td>
+                <td class="border border-slate-400"></td>
+                <td class="border border-slate-400"></td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="mt-6 overflow-x-auto">
+            <table class="w-full border-collapse border border-slate-300 text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-800 font-bold">
+                  <th class="border border-slate-300 py-2 px-2 text-center w-16">번호</th>
+                  <th class="border border-slate-300 py-2 px-2.5 text-left w-36">통제항목</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center w-16">적용</th>
+                  <th class="border border-slate-300 py-2 px-2 text-center w-20">이행수준</th>
+                  <th class="border border-slate-300 py-2 px-2.5 text-left">운영명세서 구현 현황</th>
+                  <th class="border border-slate-300 py-2 px-2.5 text-left w-44">관련 증적</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${state.soaControls.map(c => `
+                  <tr>
+                    <td class="border border-slate-300 py-2 px-2 text-center font-mono font-bold">${c.code}</td>
+                    <td class="border border-slate-300 py-2 px-2.5 font-semibold">${c.title}</td>
+                    <td class="border border-slate-300 py-2 px-2 text-center">${c.applicable}</td>
+                    <td class="border border-slate-300 py-2 px-2 text-center font-bold">${c.status}</td>
+                    <td class="border border-slate-300 py-2 px-2.5">${c.statement}</td>
+                    <td class="border border-slate-300 py-2 px-2.5 text-[11px]">${c.evidence}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+            <span>* 본 운영명세서(SoA)는 한국인터넷진흥원(KISA) ISMS-P 인증 심사 제출용 공식 문서입니다.</span>
+            <span class="font-semibold">내 회사 통합보안거버넌스 (SecuFlow)</span>
+          </div>
+        `;
+      }
+    }
+
+    function triggerPrintDocument() {
+      const docTitles = {
+        ASSET: '2026년도 정보자산 관리대장',
+        OFFBOARDING: '퇴직자 보안점검 확인서',
+        RISK: '위험분석 및 처리계획서',
+        SOA: 'ISMS-P 운영명세서(SoA)'
+      };
+      appendAuditLog('김종환 (Owner)', '공식문서출력', `${docTitles[state.currentPrintDoc]} 대외비 문서 인쇄/PDF 출력`);
+      renderAuditLog();
+      window.print();
+    }
+
+    // 10. AUDIT LOG & MEMBERS VIEW
+    function renderAuditLog() {
+      document.getElementById('audit-tbody').innerHTML = state.auditLogs.map(log => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">${log.time}</td>
+          <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">${log.actor}</td>
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold text-[11px] border border-blue-100">${log.type}</span>
+          </td>
+          <td class="py-3.5 px-4 text-slate-700">${log.detail}</td>
+          <td class="py-3.5 px-4 font-mono text-[11px] text-emerald-700 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200">
+              <i data-lucide="lock" class="w-3 h-3"></i>
+              ${log.hash}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderMembersView() {
+      document.getElementById('members-tbody').innerHTML = state.members.map(m => {
+        const assigned = state.assets.filter(a => a.ownerId === m.id);
+        const statusCls = {
+          '재직중': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          '퇴직진행': 'bg-amber-50 text-amber-800 border-amber-200',
+          '퇴직완료': 'bg-slate-100 text-slate-600 border-slate-200'
+        }[m.status];
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3.5 px-4 font-bold text-slate-900">${m.name}</td>
+            <td class="py-3.5 px-4 font-mono text-slate-600">${m.email}</td>
+            <td class="py-3.5 px-4 text-slate-700">${m.dept}</td>
+            <td class="py-3.5 px-4 text-slate-600">${m.role}</td>
+            <td class="py-3.5 px-4">
+              ${assigned.length > 0 ? assigned.map(a => `<span class="inline-block mr-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">${a.id}</span>`).join('') : '<span class="text-slate-400">없음</span>'}
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusCls}">${m.status}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 11. CSV EXPORT
+    function exportAssetsCSV() {
+      const headers = ['자산번호', '분류', '자산명', '시리얼', '장소/부서', '책임자', 'CIA', '상태', '도입일'];
+      const rows = state.assets.map(a => [
+        a.id,
+        a.category,
+        `"${a.name}"`,
+        a.serial,
+        `"${a.location}"`,
+        a.ownerId ? getMemberById(a.ownerId).name : '미지정',
+        a.cia,
+        a.status,
+        a.acquiredAt
+      ]);
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'SEC_2026_정보자산관리대장.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+
+      appendAuditLog('김종환 (Owner)', 'CSV내보내기', `정보자산 관리대장 CSV 다운로드 (${state.assets.length}건)`);
+      renderAuditLog();
+      showToast('정보자산 관리대장 CSV 파일이 다운로드되었습니다.', 'success');
+    }
+
+    // 12. MASTER RENDER & INIT
+    function renderAll() {
+      renderDashboard();
+      renderAssetsTable();
+      renderOffboardingView();
+      renderVulnView();
+      renderRiskView();
+      renderSoAView();
+      renderSelfCheckView();
+      renderPrintDocument();
+      renderAuditLog();
+      renderMembersView();
+      lucide.createIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>

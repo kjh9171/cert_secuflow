@@ -1,0 +1,462 @@
+export type RbacRole = 'OWNER' | 'SECURITY_ADMIN' | 'ASSET_OWNER' | 'VIEWER' | 'AUDITOR';
+
+export type MemberStatus = '재직중' | '퇴직진행' | '퇴직완료';
+
+export interface Member {
+  id: string;
+  name: string;
+  email: string;
+  dept: string;
+  roleTitle: string;
+  rbacRole: RbacRole;
+  status: MemberStatus;
+}
+
+export type AssetCategory =
+  | '하드웨어'
+  | '클라우드/SaaS'
+  | '소프트웨어'
+  | '네트워크/보안'
+  | '문서/데이터';
+
+export type CiaGrade = '상' | '중' | '하';
+export type AssetStatus = '운용중' | '반납대기' | '가용(보관)' | '폐기';
+export type RiskTreatmentStrategy = '위험감소' | '위험수용' | '위험전가' | '위험회피';
+
+export interface Asset {
+  id: string;
+  category: AssetCategory;
+  name: string;
+  serial: string;
+  location: string;
+  ownerId: string | null;
+  cia: CiaGrade;
+  status: AssetStatus;
+  acquiredAt: string;
+  threat: 1 | 2 | 3;
+  treatment: RiskTreatmentStrategy;
+  mappedControl: string;
+  disposalReason?: string;
+}
+
+export type ShadowItCategory =
+  | '생성형 AI'
+  | '협업 SaaS'
+  | '클라우드/스토리지'
+  | '원격/개발도구';
+
+export type ShadowItSource =
+  | '방화벽 로그'
+  | '법인카드 내역'
+  | 'SSO 감사'
+  | 'EDR 탐지';
+
+export type ShadowItStatus = '미승인(탐지)' | '검토중' | '공식편입' | '차단완료';
+
+export interface ShadowItItem {
+  id: string;
+  appName: string;
+  category: ShadowItCategory;
+  discoveredVia: ShadowItSource;
+  userId: string;
+  dept: string;
+  riskLevel: CiaGrade;
+  dataExposure: string;
+  status: ShadowItStatus;
+  detectedAt: string;
+  linkedAssetId: string | null;
+  resolvedAt?: string;
+}
+
+export type VulnDomain = '서버/OS' | '네트워크/방화벽' | '클라우드/SaaS' | '웹/DB';
+export type VulnStatus = '미조치' | '조치중' | '조치완료' | '예외승인';
+export type ScanScriptLanguage = 'Bash' | 'PowerShell' | 'Python' | 'CLI / API';
+
+export interface ScanRule {
+  id: string;
+  codePrefix: string;
+  domain: VulnDomain;
+  categories: AssetCategory[];
+  title: string;
+  guide: string;
+  severity: CiaGrade;
+  scriptLanguage: ScanScriptLanguage;
+  scriptBody: string;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+export interface Vulnerability {
+  id: string;
+  domain: VulnDomain;
+  assetId: string;
+  title: string;
+  guide: string;
+  severity: CiaGrade;
+  status: VulnStatus;
+  detectedAt: string;
+  evidenceNote?: string;
+  exceptionReason?: string;
+  exceptionExpiresAt?: string;
+}
+
+export type TaskType = 'ACCOUNT_REVOKE' | 'ASSET_RETURN' | 'HANDOVER' | 'NDA_SIGN';
+
+export interface OffboardingTemplateItem {
+  id: string;
+  type: TaskType;
+  title: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface OffboardingTask {
+  id: string;
+  type: TaskType;
+  title: string;
+  linkedAssetId: string | null;
+  linkedShadowItId?: string | null;
+  completed: boolean;
+  completedAt?: string;
+  completedBy?: string;
+}
+
+export type OffboardingStatus = '진행중' | '지연' | '승인대기' | '승인완료';
+
+export interface Offboarding {
+  id: string;
+  memberId: string;
+  createdBy: string;
+  resignationDate: string;
+  status: OffboardingStatus;
+  approvedBy: string | null;
+  approvedAt?: string;
+  blockedAttempts?: number;
+  tasks: OffboardingTask[];
+}
+
+export type SoaStatus = '이행완료' | '부분이행' | '미이행';
+
+export interface SoAControl {
+  code: string;
+  domain: string;
+  title: string;
+  applicable: '적용' | '미적용';
+  status: SoaStatus;
+  statement: string;
+  evidence: string;
+}
+
+export type SelfCheckAnswer = 'YES' | 'PARTIAL' | 'NO';
+
+export interface SelfCheckQuestion {
+  id: string;
+  domain: string;
+  question: string;
+  answer: SelfCheckAnswer;
+  mappedControlCodes: string[];
+}
+
+export interface AuditLogEntry {
+  seq: number;
+  ts: string;
+  actorId: string;
+  actorName: string;
+  type: string;
+  detail: string;
+  prevHash: string;
+  hash: string;
+}
+
+export type DocumentType = 'ASSET' | 'OFFBOARDING' | 'RISK' | 'SOA' | 'EXEC_REPORT';
+
+export type OpsCategory =
+  | '정기운영점검'
+  | '침해·이상징후'
+  | '개인정보·법무'
+  | '변경·접근통제'
+  | 'AI·섀도우IT';
+
+export type OpsStage = '접수됨' | '관찰중' | '정리완료' | '보고완료';
+
+export interface OpsReport {
+  id: string;
+  title: string;
+  category: OpsCategory;
+  stage: OpsStage;
+  severity: CiaGrade;
+  reporterId: string;
+  dept: string;
+  rawInput: string;
+  sourceType: '직접작성' | '파일업로드' | 'AI생성보고서';
+  sourceFileName?: string;
+  cleanedSummary: string;
+  observationNote: string;
+  actionItems: string[];
+  mappedAssetIds: string[];
+  mappedLaws: string[];
+  aiAssisted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  reportedAt?: string;
+}
+
+export type ComplianceLaw =
+  | '개인정보보호법'
+  | '정보통신망법'
+  | 'AI 기본법'
+  | 'ISMS-P · 기타';
+
+export type ComplianceStatus = '준수' | '보완필요' | '미준수' | '해당없음';
+
+export interface ComplianceItem {
+  id: string;
+  law: ComplianceLaw;
+  article: string;
+  title: string;
+  deadlineOrCycle: string;
+  requirement: string;
+  penaltySummary: string;
+  status: ComplianceStatus;
+  ownerId: string | null;
+  evidenceNote: string;
+  mappedSoaCodes: string[];
+  lastReviewedAt: string;
+}
+
+export interface AiCopilotAction {
+  label: string;
+  tab: string;
+}
+
+export interface AiCopilotResponse {
+  answer: string;
+  recommendedActions: AiCopilotAction[];
+  referencedLawNotes: string[];
+  generatedAt: string;
+}
+
+export interface AiTriageResponse {
+  title: string;
+  category: OpsCategory;
+  severity: CiaGrade;
+  cleanedSummary: string;
+  observationNote: string;
+  actionItems: string[];
+  mappedAssetIds: string[];
+  mappedLaws: string[];
+}
+
+export interface AiExecutiveReportResponse {
+  title: string;
+  executiveSummary: string;
+  keyRisks: string[];
+  legalComplianceStatus: string;
+  actionPlan: string[];
+  fullReportMarkdown: string;
+}
+
+export interface AiComplianceReviewResponse {
+  gapAnalysis: string;
+  statutoryDeadlinesAndPenalties: string;
+  remediationSteps: string[];
+  sampleClauseOrNotice: string;
+}
+
+export interface IssuedDocument {
+  id: string;
+  docNo: string;
+  docType: DocumentType;
+  title: string;
+  issuedAt: string;
+  issuedBy: string;
+  sha256: string;
+  snapshot: {
+    tenantName: string;
+    doaThreshold: number;
+    assets?: Asset[];
+    offboardings?: Array<Offboarding & { memberName: string; memberDept: string; memberRole: string }>;
+    risks?: Array<{
+      asset: Asset;
+      assetValue: number;
+      threat: number;
+      vulnScore: number;
+      riskScore: number;
+      isUnacceptable: boolean;
+    }>;
+    soaControls?: SoAControl[];
+    opsReports?: OpsReport[];
+    complianceItems?: ComplianceItem[];
+    executiveBrief?: string;
+  };
+}
+
+export interface TenantConfig {
+  name: string;
+  docPrefix: string;
+  doaThreshold: number;
+  defaultThreat: 1 | 2 | 3;
+  highVulnCount: number;
+  allowOwnerSelfApprove: boolean;
+}
+
+export interface AuditVerificationResult {
+  ok: boolean;
+  totalRows: number;
+  brokenAt?: number;
+  latestHash: string;
+  verifiedAt: string;
+}
+
+export type PeriodPreset =
+  | 'ALL'
+  | 'RECENT_30'
+  | '2026-2H'
+  | '2026-1H'
+  | '2026-YEAR'
+  | '2025-2H'
+  | '2025-1H'
+  | '2025-YEAR';
+
+export interface PeriodStatsRecord {
+  periodId: string; // e.g. '2025-1H', '2025-2H', '2026-1H', '2026-2H'
+  year: number;
+  half: '1H' | '2H';
+  label: string;
+  totalAssets: number;
+  newAssets: number;
+  shadowItDetected: number;
+  shadowItResolved: number;
+  offboardingTotal: number;
+  offboardingOnTimePct: number;
+  vulnDetected: number;
+  vulnClosedPct: number;
+  avgRiskScore: number;
+  ismspReadinessPct: number;
+  targetReadinessPct: number;
+  targetMaxRiskScore: number;
+  reviewNote: string;
+  closed: boolean;
+  closedBy?: string;
+  closedAt?: string;
+}
+
+export type PartnerSegment =
+  | 'IT·SaaS (30~100명)'
+  | '핀테크·스타트업 (100~300명)'
+  | '인증 컨설팅 파트너'
+  | '공공·금융 협력사';
+
+export type PartnerPilotStage =
+  | '인터뷰대기'
+  | '파일럿진행'
+  | '가치검증완료'
+  | '유료전환확정';
+
+export type PricingTierId = 'starter' | 'growth' | 'business' | 'enterprise';
+
+export interface DesignPartner {
+  id: string;
+  companyName: string;
+  segment: PartnerSegment;
+  headcount: number;
+  contactRole: string;
+  stage: PartnerPilotStage;
+  targetTier: PricingTierId;
+  wtpMonthlyManwon: number;
+  baselineTierPriceManwon: number;
+  offboardingCasesTested: number;
+  approvalBlocksTriggered: number;
+  preventedLeakRisks: number;
+  avgTimeSavedHours: number;
+  valueValidationScore: 1 | 2 | 3 | 4 | 5;
+  interviewSummary: string;
+  keyObjectionOrRequest: string;
+  lastInterviewAt: string;
+}
+
+export interface PricingTierConfig {
+  id: PricingTierId;
+  name: string;
+  headcountRange: string;
+  assetLimitLabel: string;
+  targetBuyer: string;
+  baselinePriceManwon: number;
+  calibratedPriceManwon: number;
+  interviewSampleCount: number;
+  calibrationNote: string;
+}
+
+export interface FinancialYearProjection {
+  year: 1 | 2 | 3;
+  label: string;
+  customers: {
+    starter: number;
+    growth: number;
+    business: number;
+    enterprise: number;
+  };
+  annualCostManwon: number;
+  baselineMrrManwon: number;
+  baselineArrManwon: number;
+  calibratedMrrManwon: number;
+  calibratedArrManwon: number;
+  calibratedNetProfitManwon: number;
+}
+
+export interface BusinessPlanState {
+  pricingTiers: PricingTierConfig[];
+  financialYears: FinancialYearProjection[];
+  monthlyChurnPct: number;
+  targetPilotConversionPct: number;
+  lastCalibratedAt: string;
+  calibrationSourceNote: string;
+}
+
+export interface CoreSprintCheckItem {
+  id: 'A5' | 'A6' | 'A7';
+  codeTitle: string;
+  summary: string;
+  passed: boolean;
+  details: string[];
+  verifiedAt: string;
+}
+
+export interface CoreSprintVerificationResult {
+  allPassed: boolean;
+  verifiedAt: string;
+  checks: CoreSprintCheckItem[];
+}
+
+export interface AiPartnerCalibrationResponse {
+  executiveTakeaway: string;
+  offboardingValueProofSummary: string;
+  suggestedPricingAdjustments: Array<{
+    tierId: PricingTierId;
+    recommendedManwon: number;
+    rationale: string;
+  }>;
+  nextSprintPriorities: string[];
+  generatedAt: string;
+}
+
+export interface WorkspaceSnapshot {
+  tenant: TenantConfig;
+  members: Member[];
+  assets: Asset[];
+  shadowIts: ShadowItItem[];
+  scanRules: ScanRule[];
+  vulnerabilities: Vulnerability[];
+  offboardingTemplates: OffboardingTemplateItem[];
+  offboardings: Offboarding[];
+  soaControls: SoAControl[];
+  selfCheckQuestions: SelfCheckQuestion[];
+  opsReports: OpsReport[];
+  complianceItems: ComplianceItem[];
+  auditLogs: AuditLogEntry[];
+  issuedDocuments: IssuedDocument[];
+  periodRecords: PeriodStatsRecord[];
+  designPartners: DesignPartner[];
+  businessPlan: BusinessPlanState;
+  auditVerification: AuditVerificationResult;
+}

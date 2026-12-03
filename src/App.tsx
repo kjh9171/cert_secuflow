@@ -1,0 +1,1815 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  BarChart3,
+  Bell,
+  Building2,
+  Bug,
+  Calendar,
+  CheckCircle2,
+  ChevronsUpDown,
+  ClipboardList,
+  EyeOff,
+  FileCheck2,
+  Layers,
+  LayoutDashboard,
+  Menu,
+  Printer,
+  Scale,
+  Send,
+  Server,
+  Settings,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  UserMinus,
+  Users,
+  X,
+} from 'lucide-react';
+import { AiCopilotDrawer } from './components/AiCopilotDrawer';
+import { AssetsView } from './components/AssetsView';
+import { AuditLogView, MembersView } from './components/AuditAndMembersView';
+import { ChecklistAdminView } from './components/ChecklistAdminView';
+import type { AdminCatalogTab } from './components/ChecklistAdminView';
+import { ComplianceView } from './components/ComplianceView';
+import { DashboardView } from './components/DashboardView';
+import type { NavTab } from './components/DashboardView';
+import {
+  NewAssetModal,
+  NewOffboardingModal,
+  TenantSettingsModal,
+} from './components/Modals';
+import { OffboardingDrawer } from './components/OffboardingDrawer';
+import { OffboardingView } from './components/OffboardingView';
+import { OpsCenterView } from './components/OpsCenterView';
+import { PartnerGtmView } from './components/PartnerGtmView';
+import { PeriodStatsView } from './components/PeriodStatsView';
+import { PrintView } from './components/PrintView';
+import { RiskView } from './components/RiskView';
+import { SelfCheckView } from './components/SelfCheckView';
+import { ShadowItView } from './components/ShadowItView';
+import { SoaView } from './components/SoaView';
+import type { ToastMessage } from './components/StatusBadge';
+import { VulnView } from './components/VulnView';
+import {
+  ApiError,
+  actionShadowIt,
+  addOffboardingTask,
+  aiGenerateExecReport,
+  aiPartnerCalibration,
+  aiReviewComplianceItem,
+  aiTriageOpsText,
+  applySelfCheckToSoa,
+  approveOffboarding,
+  askAiCopilot,
+  calibrateBusinessFromPartners,
+  createAsset,
+  createComplianceItem,
+  createDesignPartner,
+  createMember,
+  createOffboarding,
+  createOffboardingTemplate,
+  createOpsReport,
+  createScanRule,
+  createSelfCheckQuestion,
+  createSession,
+  createShadowIt,
+  createSoaControl,
+  createVulnerability,
+  deleteDesignPartner,
+  deleteOffboardingTaskItem,
+  deleteOffboardingTemplate,
+  deleteOpsReport,
+  deleteScanRule,
+  deleteSelfCheckQuestion,
+  deleteSoaControl,
+  deleteVulnerability,
+  fetchWorkspace,
+  issueDocument,
+  resetSelfCheckAnswers,
+  runAssetScan,
+  toggleOffboardingTask,
+  updateAsset,
+  updateBusinessFinancials,
+  updateBusinessPricing,
+  updateComplianceItem,
+  updateDesignPartner,
+  updateOffboardingTaskItem,
+  updateOffboardingTemplate,
+  updateOpsReport,
+  updatePeriodStats,
+  updateRiskConfig,
+  updateRiskTreatment,
+  updateScanRule,
+  updateSelfCheckAnswer,
+  updateSelfCheckQuestion,
+  updateSoaControl,
+  updateTenantSettings,
+  updateVulnerability,
+  updateVulnerabilityStatus,
+  verifyAuditLogs,
+  verifyCoreSprintChecks,
+} from './lib/api';
+import { PERIOD_LABELS, calculateAssetRisk, formatKoreaTime } from './shared/risk';
+import type {
+  AssetCategory,
+  AssetStatus,
+  CiaGrade,
+  DocumentType,
+  Member,
+  PeriodPreset,
+  RbacRole,
+  RiskTreatmentStrategy,
+  SelfCheckAnswer,
+  SoaStatus,
+  TaskType,
+  VulnDomain,
+  VulnStatus,
+  WorkspaceSnapshot,
+} from './shared/types';
+
+const TAB_LABELS: Record<NavTab, string> = {
+  dashboard: '통합 대시보드',
+  ops: '운영현황 보고 센터',
+  compliance: '법규 · 컴플라이언스',
+  offboarding: '퇴직자 관리 · 체크리스트',
+  assets: '정보자산 대장',
+  shadowit: '섀도우 IT 통제',
+  vuln: '취약점 진단',
+  risk: '위험분석 (Risk)',
+  soa: '갭분석 & 운영명세서',
+  selfcheck: '자가진단 체크리스트',
+  checklistAdmin: '점검항목 · 스크립트 관리',
+  stats: '기간별 통계 (반기·연도)',
+  print: '인쇄 · 공식 결재 양식',
+  audit: '감사 로그 (무결성 체인)',
+  members: '조직 · 멤버 허브',
+  partners: '설계 파트너 · C5/C9 재무',
+};
+
+export default function App() {
+  const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
+  const [currentMember, setCurrentMember] = useState<Member | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [adminCatalogTab, setAdminCatalogTab] = useState<AdminCatalogTab>('RULES');
+  const [activePrintDoc, setActivePrintDoc] = useState<DocumentType>('ASSET');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [operatorMenuOpen, setOperatorMenuOpen] = useState(false);
+  const [periodFilter, setPeriodFilter] = useState<PeriodPreset>('ALL');
+
+  const [drawerOffboardingId, setDrawerOffboardingId] = useState<string | null>(null);
+  const [offboardingModalOpen, setOffboardingModalOpen] = useState(false);
+  const [defaultOffboardingMemberId, setDefaultOffboardingMemberId] = useState<string | null>(
+    null
+  );
+  const [assetModalOpen, setAssetModalOpen] = useState(false);
+  const [tenantModalOpen, setTenantModalOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCopilotOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const addToast = useCallback(
+    (message: string, tone: ToastMessage['tone'] = 'success') => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev, { id, message, tone }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3600);
+    },
+    []
+  );
+
+  const bootstrap = useCallback(async (memberId = 'MEM-01') => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const session = await createSession(memberId);
+      setCurrentMember(session.member);
+      const data = await fetchWorkspace();
+      setWorkspace(data);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : '서버 데이터를 불러오지 못했습니다.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void bootstrap('MEM-01');
+  }, [bootstrap]);
+
+  const handleActionError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError) {
+        addToast(err.message, err.status === 403 || err.status === 422 ? 'error' : 'warning');
+      } else if (err instanceof Error) {
+        addToast(err.message, 'error');
+      } else {
+        addToast('요청 처리 중 오류가 발생했습니다.', 'error');
+      }
+    },
+    [addToast]
+  );
+
+  const badges = useMemo(() => {
+    if (!workspace) {
+      return {
+        offboarding: 0,
+        assets: 0,
+        shadowit: 0,
+        vuln: 0,
+        risk: 0,
+        ops: 0,
+        compliance: 0,
+        alerts: [],
+      };
+    }
+    const activeOffs = workspace.offboardings.filter((o) => o.status !== '승인완료');
+    const unapprovedShadows = workspace.shadowIts.filter(
+      (s) => s.status === '미승인(탐지)' || s.status === '검토중'
+    );
+    const openVulns = workspace.vulnerabilities.filter(
+      (v) => v.status !== '조치완료' && v.status !== '예외승인'
+    );
+    const highOpenVulns = openVulns.filter((v) => v.severity === '상');
+    const unacceptableRisks = workspace.assets.filter(
+      (a) =>
+        calculateAssetRisk(a, workspace.vulnerabilities, workspace.tenant).isUnacceptable
+    );
+
+    const notifAlerts: Array<{ id: string; title: string; sub: string; tab: NavTab }> = [];
+    for (const off of activeOffs) {
+      const emp = workspace.members.find((m) => m.id === off.memberId);
+      const pending = off.tasks.filter((t) => !t.completed).length;
+      if (pending > 0) {
+        notifAlerts.push({
+          id: off.id,
+          title: `${emp?.name ?? off.memberId} (${emp?.dept ?? '-'}) 미완료 통제 ${pending}건`,
+          sub: `퇴직예정일 ${off.resignationDate}`,
+          tab: 'offboarding',
+        });
+      }
+    }
+    for (const s of unapprovedShadows) {
+      if (s.riskLevel === '상') {
+        notifAlerts.push({
+          id: s.id,
+          title: `[섀도우 IT] ${s.appName} (${s.dept})`,
+          sub: `${s.discoveredVia} 탐지 · ${s.status}`,
+          tab: 'shadowit',
+        });
+      }
+    }
+    for (const v of highOpenVulns) {
+      notifAlerts.push({
+        id: v.id,
+        title: `[${v.id}] ${v.title}`,
+        sub: `대상 자산 ${v.assetId} · 심각도 상`,
+        tab: 'vuln',
+      });
+    }
+
+    const openOps = workspace.opsReports.filter(
+      (r) => r.stage === '접수됨' || r.stage === '관찰중'
+    ).length;
+    const complianceGaps = workspace.complianceItems.filter(
+      (c) => c.status === '미준수' || c.status === '보완필요'
+    ).length;
+
+    return {
+      offboarding: activeOffs.length,
+      assets: workspace.assets.length,
+      shadowit: unapprovedShadows.length,
+      vuln: openVulns.length,
+      risk: unacceptableRisks.length,
+      ops: openOps,
+      compliance: complianceGaps,
+      alerts: notifAlerts,
+    };
+  }, [workspace]);
+
+  const handleSwitchOperator = async (memberId: string) => {
+    try {
+      const session = await createSession(memberId);
+      setCurrentMember(session.member);
+      const data = await fetchWorkspace();
+      setWorkspace(data);
+      setOperatorMenuOpen(false);
+      addToast(
+        `${session.member.name} (${session.member.rbacRole}) 세션으로 전환되었습니다.`,
+        'info'
+      );
+    } catch (err) {
+      handleActionError(err);
+    }
+  };
+
+  const handleExportAssetsCsv = () => {
+    if (!workspace) return;
+    const headers = [
+      '자산번호',
+      '분류',
+      '자산명',
+      '시리얼',
+      '장소/부서',
+      '책임자',
+      'CIA',
+      '상태',
+      '도입일',
+    ];
+    const rows = workspace.assets.map((a) => {
+      const owner = a.ownerId
+        ? workspace.members.find((m) => m.id === a.ownerId)?.name ?? '지정됨'
+        : '미지정';
+      return [
+        a.id,
+        a.category,
+        `"${a.name.replace(/"/g, '""')}"`,
+        a.serial,
+        `"${a.location.replace(/"/g, '""')}"`,
+        owner,
+        a.cia,
+        a.status,
+        a.acquiredAt,
+      ].join(',');
+    });
+    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${workspace.tenant.docPrefix}_2026_정보자산관리대장.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast('정보자산 관리대장 CSV 파일이 다운로드되었습니다.', 'success');
+  };
+
+  const handleExportAuditJson = () => {
+    if (!workspace) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      tenant: workspace.tenant.name,
+      verification: workspace.auditVerification,
+      logs: workspace.auditLogs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${workspace.tenant.docPrefix}_audit_chain_export.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast('무결성 검증 정보가 포함된 감사 로그 JSON이 다운로드되었습니다.', 'success');
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+        <div className="w-full max-w-md bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+          <div className="h-5 w-40 bg-slate-200 rounded animate-pulse" />
+          <div className="h-4 w-full bg-slate-100 rounded animate-pulse" />
+          <div className="h-4 w-3/4 bg-slate-100 rounded animate-pulse" />
+          <p className="text-xs text-slate-500">보안 워크스페이스 및 감사 체인 검증 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !workspace || !currentMember) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+        <div className="w-full max-w-md bg-white rounded-xl border border-rose-200 p-6 space-y-4 text-center">
+          <ShieldAlert className="w-8 h-8 text-rose-600 mx-auto" />
+          <h1 className="text-base font-bold text-slate-900">워크스페이스 연결 오류</h1>
+          <p className="text-xs text-slate-600">{loadError ?? '세션을 시작할 수 없습니다.'}</p>
+          <button
+            type="button"
+            onClick={() => void bootstrap('MEM-01')}
+            className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+          >
+            다시 시도
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const navigate = (tab: NavTab) => {
+    setActiveTab(tab);
+    setMobileSidebarOpen(false);
+    setNotifOpen(false);
+  };
+
+  const openChecklistAdmin = (subTab: AdminCatalogTab) => {
+    setAdminCatalogTab(subTab);
+    navigate('checklistAdmin');
+  };
+
+  const isAdmin =
+    currentMember.rbacRole === 'OWNER' || currentMember.rbacRole === 'SECURITY_ADMIN';
+
+  const navBtnClass = (tab: NavTab) =>
+    `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+      activeTab === tab
+        ? 'bg-indigo-600 text-white'
+        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+    }`;
+
+  const recheckableOperators = workspace.members.filter((m) => m.status === '재직중');
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-[#F8FAFC]">
+      {/* Mobile Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          onClick={() => setMobileSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-900/60 lg:hidden no-print"
+        />
+      )}
+
+      {/* Left Sidebar */}
+      <aside
+        className={`no-print fixed inset-y-0 left-0 z-40 w-64 bg-[#0F172A] text-slate-300 flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 lg:static shrink-0 border-r border-slate-800 ${
+          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="overflow-y-auto">
+          {/* Brand Header */}
+          <div className="h-16 flex items-center justify-between px-5 border-b border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+              <span className="text-white font-bold text-base tracking-tight whitespace-nowrap">
+                SecuFlow
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-label="메뉴 닫기"
+              className="lg:hidden text-slate-400 hover:text-white p-1"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Navigation */}
+          <nav className="p-3 space-y-1">
+            <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-slate-400">
+              통합 보안 관제
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('dashboard')}
+              className={navBtnClass('dashboard')}
+            >
+              <span className="flex items-center gap-2.5">
+                <LayoutDashboard className="w-4 h-4" />
+                통합 대시보드
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('ops')}
+              className={navBtnClass('ops')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Send className="w-4 h-4" />
+                운영현황 보고 센터
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums opacity-85">
+                {badges.ops}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('offboarding')}
+              className={navBtnClass('offboarding')}
+            >
+              <span className="flex items-center gap-2.5">
+                <UserMinus className="w-4 h-4" />
+                퇴직자 관리 · 체크리스트
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums opacity-85">
+                {badges.offboarding}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('assets')}
+              className={navBtnClass('assets')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Server className="w-4 h-4" />
+                정보자산 대장
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums opacity-85">
+                {badges.assets}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('shadowit')}
+              className={navBtnClass('shadowit')}
+            >
+              <span className="flex items-center gap-2.5">
+                <EyeOff className="w-4 h-4" />
+                섀도우 IT 통제
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-rose-300">
+                {badges.shadowit}
+              </span>
+            </button>
+
+            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
+              보안 진단 · 위험 관리
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('vuln')}
+              className={navBtnClass('vuln')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Bug className="w-4 h-4" />
+                취약점 진단
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-rose-300">
+                {badges.vuln}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('risk')}
+              className={navBtnClass('risk')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Activity className="w-4 h-4" />
+                위험분석 (Risk)
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-amber-300">
+                {badges.risk}
+              </span>
+            </button>
+
+            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
+              컴플라이언스 · ISMS-P
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('compliance')}
+              className={navBtnClass('compliance')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Scale className="w-4 h-4" />
+                법규 · 컴플라이언스
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-amber-300">
+                {badges.compliance}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('soa')}
+              className={navBtnClass('soa')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Layers className="w-4 h-4" />
+                갭분석 & 운영명세서
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('selfcheck')}
+              className={navBtnClass('selfcheck')}
+            >
+              <span className="flex items-center gap-2.5">
+                <ClipboardList className="w-4 h-4" />
+                자가진단 체크리스트
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('checklistAdmin')}
+              className={navBtnClass('checklistAdmin')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Settings2 className="w-4 h-4" />
+                점검항목 · 스크립트 관리
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums opacity-85">
+                {workspace.scanRules.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('stats')}
+              className={navBtnClass('stats')}
+            >
+              <span className="flex items-center gap-2.5">
+                <BarChart3 className="w-4 h-4" />
+                기간별 통계 (반기·연도)
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('print')}
+              className={navBtnClass('print')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Printer className="w-4 h-4" />
+                인쇄 · 공식 결재 양식
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('audit')}
+              className={navBtnClass('audit')}
+            >
+              <span className="flex items-center gap-2.5">
+                <FileCheck2 className="w-4 h-4" />
+                감사 로그 (무결성 체인)
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('members')}
+              className={navBtnClass('members')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Users className="w-4 h-4" />
+                조직 · 멤버 허브
+              </span>
+            </button>
+
+            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
+              파일럿 · C5/C9 사업화
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('partners')}
+              className={navBtnClass('partners')}
+            >
+              <span className="flex items-center gap-2.5">
+                <TrendingUp className="w-4 h-4" />
+                설계 파트너 · C5/C9 재무
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-emerald-300">
+                {workspace.designPartners.length}
+              </span>
+            </button>
+          </nav>
+        </div>
+
+        {/* Footer: Real Chain Integrity + Operator Switcher */}
+        <div className="p-3 space-y-2.5 border-t border-slate-800">
+          <button
+            type="button"
+            onClick={() => navigate('audit')}
+            className={`w-full text-left p-3 rounded-lg border transition-colors ${
+              workspace.auditVerification.ok
+                ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-950/50 border-rose-500/40 text-rose-300'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              {workspace.auditVerification.ok ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+              )}
+              <span>
+                {workspace.auditVerification.ok
+                  ? '감사 체인 무결성 정상'
+                  : '감사 체인 불일치 감지'}
+              </span>
+            </div>
+            <div className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
+              SHA-256 · {workspace.auditVerification.totalRows}건 ·{' '}
+              {formatKoreaTime(workspace.auditVerification.verifiedAt).slice(11, 16)}
+            </div>
+          </button>
+
+          {/* Operator Switcher */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOperatorMenuOpen((p) => !p)}
+              className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-800/80 transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-white border border-slate-600 shrink-0">
+                  {currentMember.name.slice(0, 1)}
+                </div>
+                <div className="text-left min-w-0">
+                  <div className="text-xs font-semibold text-white truncate">
+                    {currentMember.name}
+                  </div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {currentMember.rbacRole} · {currentMember.dept}
+                  </div>
+                </div>
+              </div>
+              <ChevronsUpDown className="w-4 h-4 text-slate-400 shrink-0" />
+            </button>
+
+            {operatorMenuOpen && (
+              <div className="absolute bottom-full left-0 right-0 mb-2 bg-slate-900 border border-slate-700 rounded-xl p-1.5 shadow-2xl space-y-0.5 z-50">
+                <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400">
+                  활성 세션 전환 (RBAC 테스트)
+                </div>
+                {recheckableOperators.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => void handleSwitchOperator(m.id)}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between ${
+                      m.id === currentMember.id
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    <span>
+                      {m.name} ({m.dept})
+                    </span>
+                    <span className="text-[10px] font-mono opacity-80">{m.rbacRole}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top Header */}
+        <header className="no-print h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-20">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="메뉴 열기"
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0 truncate">
+              <Building2 className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span className="font-semibold text-slate-900 whitespace-nowrap">
+                {workspace.tenant.name}
+              </span>
+              <span aria-hidden="true">/</span>
+              <span className="text-slate-600 whitespace-nowrap truncate">
+                {TAB_LABELS[activeTab]}
+              </span>
+              <span aria-hidden="true" className="hidden md:inline">
+                ·
+              </span>
+              <span className="hidden md:inline font-mono text-slate-500 whitespace-nowrap">
+                접두사 {workspace.tenant.docPrefix}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700">
+              <Calendar className="w-3.5 h-3.5 text-slate-500" />
+              <select
+                aria-label="조회 기간"
+                value={periodFilter}
+                onChange={(e) => {
+                  const next = e.target.value as PeriodPreset;
+                  setPeriodFilter(next);
+                  addToast(`조회 기준 기간이 '${PERIOD_LABELS[next]}'로 변경되었습니다.`, 'info');
+                }}
+                className="bg-transparent focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">전체 기간</option>
+                <option value="RECENT_30">최근 30일</option>
+                <option value="2026-2H">2026년 하반기 (2H)</option>
+                <option value="2026-1H">2026년 상반기 (1H)</option>
+                <option value="2026-YEAR">2026년 연간</option>
+                <option value="2025-2H">2025년 하반기 (2H)</option>
+                <option value="2025-1H">2025년 상반기 (1H)</option>
+                <option value="2025-YEAR">2025년 연간</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCopilotOpen(true)}
+              aria-label="AI 보안 코파일럿 열기 (Ctrl+K)"
+              title="AI 보안 코파일럿 (Ctrl+K / Cmd+K)"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI 코파일럿</span>
+              <span className="hidden md:inline text-[10px] opacity-80 font-mono">⌘K</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTenantModalOpen(true)}
+              aria-label="조직 및 보안 정책 설정"
+              title="조직 및 보안 정책 설정"
+              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((p) => !p)}
+                aria-label="보안 알림"
+                className="relative p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              >
+                <Bell className="w-4 h-4" />
+                {badges.alerts.length > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {badges.alerts.length}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl border border-slate-200 p-3 z-50">
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 text-xs">
+                    <span className="font-bold text-slate-800">보안 위험 감지 알림</span>
+                    <span className="text-rose-600 font-semibold tabular-nums">
+                      {badges.alerts.length}건
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                    {badges.alerts.length === 0 ? (
+                      <div className="py-4 text-center text-xs text-slate-400">
+                        미조치 보안 알림이 없습니다.
+                      </div>
+                    ) : (
+                      badges.alerts.map((al) => (
+                        <button
+                          key={al.id}
+                          type="button"
+                          onClick={() => navigate(al.tab)}
+                          className="w-full text-left p-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs"
+                        >
+                          <div className="font-semibold text-slate-800">{al.title}</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{al.sub}</div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Scrollable Workspace */}
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+          <div className="max-w-[1380px] mx-auto">
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                workspace={workspace}
+                periodFilter={periodFilter}
+                onNavigate={navigate}
+                onOpenNewAsset={() => setAssetModalOpen(true)}
+                onOpenCopilot={() => setCopilotOpen(true)}
+                onOpenOffboardingDrawer={(id) => setDrawerOffboardingId(id)}
+                onQuickCompleteTask={async (offId, taskId) => {
+                  try {
+                    const res = await toggleOffboardingTask(offId, taskId, true);
+                    setWorkspace(res.workspace);
+                    addToast('퇴직 통제 항목이 완료 처리되어 자산 상태와 동기화되었습니다.');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onQuickCloseVuln={async (vulnId) => {
+                  try {
+                    const res = await updateVulnerabilityStatus(vulnId, {
+                      status: '조치완료',
+                    });
+                    setWorkspace(res.workspace);
+                    addToast(
+                      `${vulnId} 취약점이 조치완료 처리되어 위험 점수가 재계산되었습니다.`
+                    );
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onQuickBlockShadowIt={async (shadowId) => {
+                  try {
+                    const res = await actionShadowIt(shadowId, 'BLOCK');
+                    setWorkspace(res.workspace);
+                    addToast(`${shadowId} 비인가 서비스 접근이 차단·회수 처리되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onExportAssetsCsv={handleExportAssetsCsv}
+              />
+            )}
+
+            {activeTab === 'ops' && (
+              <OpsCenterView
+                workspace={workspace}
+                canWrite={
+                  isAdmin || currentMember.rbacRole === 'ASSET_OWNER'
+                }
+                canApprove={isAdmin}
+                periodLabel={PERIOD_LABELS[periodFilter]}
+                onCreateReport={async (payload) => {
+                  try {
+                    const res = await createOpsReport(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`운영현황 [${res.report.id}]가 등록되었습니다.`);
+                    return res.report;
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateReport={async (id, payload) => {
+                  try {
+                    const res = await updateOpsReport(id, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`운영현황 [${id}]가 업데이트되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeleteReport={async (id) => {
+                  try {
+                    const res = await deleteOpsReport(id);
+                    setWorkspace(res.workspace);
+                    addToast(`운영현황 [${id}]가 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onAiTriage={(rawText, titleHint) =>
+                  aiTriageOpsText(rawText, titleHint)
+                }
+                onAiGenerateExecReport={(pLabel, notes) =>
+                  aiGenerateExecReport(pLabel, notes)
+                }
+                onIssueExecReport={async (brief) => {
+                  try {
+                    const res = await issueDocument('EXEC_REPORT', brief);
+                    setWorkspace(res.workspace);
+                    setActivePrintDoc('EXEC_REPORT');
+                    navigate('print');
+                    addToast(
+                      `통합 보안·법규 보고서 스냅샷 ${res.issued.docNo}이 발행되었습니다.`
+                    );
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'compliance' && (
+              <ComplianceView
+                workspace={workspace}
+                isAdmin={isAdmin}
+                onCreateItem={async (payload) => {
+                  try {
+                    const res = await createComplianceItem(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`법규 의무 [${res.item.id}]가 등록되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateItem={async (id, payload) => {
+                  try {
+                    const res = await updateComplianceItem(id, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`법규 준수 상태 [${id}]가 저장되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onAiReviewItem={(complianceId, scenarioNote) =>
+                  aiReviewComplianceItem(complianceId, scenarioNote)
+                }
+                onEscalateToOps={async (prefillTitle, prefillBody) => {
+                  try {
+                    const res = await createOpsReport({
+                      title: prefillTitle,
+                      category: '침해·이상징후',
+                      stage: '관찰중',
+                      severity: '상',
+                      rawInput: prefillBody,
+                      cleanedSummary: prefillBody,
+                      observationNote: '법정 신고 골든타임(24h/72h) 추적 시작',
+                      mappedLaws: [
+                        '정보통신망법 제48조의3(24h 신고)',
+                        '개인정보보호법 제34조(72h 신고)',
+                      ],
+                    });
+                    setWorkspace(res.workspace);
+                    navigate('ops');
+                    addToast(
+                      `긴급 사고 추적이 운영현황 센터(${res.report.id})에 등록되었습니다.`,
+                      'warning'
+                    );
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'assets' && (
+              <AssetsView
+                workspace={workspace}
+                onOpenNewAsset={() => setAssetModalOpen(true)}
+                onAssignOwner={async (assetId, ownerId) => {
+                  try {
+                    const res = await updateAsset(assetId, { ownerId });
+                    setWorkspace(res.workspace);
+                    addToast(`${assetId} 책임자가 할당되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onChangeAssetStatus={async (assetId, status: AssetStatus) => {
+                  try {
+                    const res = await updateAsset(assetId, { status });
+                    setWorkspace(res.workspace);
+                    addToast(`${assetId} 상태가 '${status}'(으)로 변경되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onExportAssetsCsv={handleExportAssetsCsv}
+                onNavigateShadowIt={() => navigate('shadowit')}
+              />
+            )}
+
+            {activeTab === 'shadowit' && (
+              <ShadowItView
+                workspace={workspace}
+                onCreateShadowIt={async (payload) => {
+                  try {
+                    const res = await createShadowIt(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`섀도우 IT ${res.item.id} (${res.item.appName})가 등록되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onActionShadowIt={async (id, action) => {
+                  try {
+                    const res = await actionShadowIt(id, action);
+                    setWorkspace(res.workspace);
+                    addToast(
+                      action === 'PROMOTE'
+                        ? `${id}가 공식 정보자산(${res.item.linkedAssetId})으로 편입되었습니다.`
+                        : action === 'BLOCK'
+                          ? `${id} 서비스가 차단·회수 완료되었습니다.`
+                          : `${id} 상태가 '검토중'으로 전환되었습니다.`
+                    );
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onNavigateAssets={() => navigate('assets')}
+              />
+            )}
+
+            {activeTab === 'offboarding' && (
+              <OffboardingView
+                workspace={workspace}
+                isAdmin={isAdmin}
+                onManageTemplates={() => openChecklistAdmin('OFFBOARDING')}
+                onOpenNewOffboarding={() => {
+                  setDefaultOffboardingMemberId(null);
+                  setOffboardingModalOpen(true);
+                }}
+                onOpenDrawer={(id) => setDrawerOffboardingId(id)}
+              />
+            )}
+
+            {activeTab === 'vuln' && (
+              <VulnView
+                workspace={workspace}
+                isAdmin={isAdmin}
+                onManageRules={() => openChecklistAdmin('RULES')}
+                onCreateVuln={async (payload: {
+                  domain: VulnDomain;
+                  assetId: string;
+                  title: string;
+                  guide: string;
+                  severity: CiaGrade;
+                }) => {
+                  try {
+                    const res = await createVulnerability(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`취약점 점검항목 ${res.vulnerability.id}이 추가되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateVuln={async (vulnId, payload) => {
+                  try {
+                    const res = await updateVulnerability(vulnId, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`${vulnId} 점검항목이 수정되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeleteVuln={async (vulnId) => {
+                  try {
+                    const res = await deleteVulnerability(vulnId);
+                    setWorkspace(res.workspace);
+                    addToast(`${vulnId} 점검항목이 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onUpdateStatus={async (vulnId, status: VulnStatus, extra) => {
+                  try {
+                    const res = await updateVulnerabilityStatus(vulnId, {
+                      status,
+                      ...extra,
+                    });
+                    setWorkspace(res.workspace);
+                    const scoreMsg =
+                      res.prevScore !== null &&
+                      res.nextScore !== null &&
+                      res.prevScore !== res.nextScore
+                        ? ` (위험도 ${res.prevScore}점 → ${res.nextScore}점)`
+                        : '';
+                    addToast(`${vulnId} 상태가 '${status}'(으)로 변경되었습니다.${scoreMsg}`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onRunScan={async (assetId) => {
+                  try {
+                    const res = await runAssetScan(assetId);
+                    setWorkspace(res.workspace);
+                    if (res.clean) {
+                      addToast(
+                        `${assetId} 활성 규칙 ${res.checkedRulesCount}개 점검 완료: 신규 취약점이 없습니다.`,
+                        'success'
+                      );
+                    } else if (res.detected) {
+                      addToast(
+                        `${assetId} 스캔 완료: 신규 취약점 ${res.detected.id} 탐지 (${res.detected.severity})`,
+                        'warning'
+                      );
+                    }
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'risk' && (
+              <RiskView
+                workspace={workspace}
+                onUpdateRiskConfig={async (payload) => {
+                  try {
+                    const res = await updateRiskConfig(payload);
+                    setWorkspace(res.workspace);
+                    addToast('A5 위험 산식 및 DoA 기준이 저장되었습니다.');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onUpdateTreatment={async (
+                  assetId,
+                  payload: {
+                    treatment?: RiskTreatmentStrategy;
+                    mappedControl?: string;
+                    threat?: 1 | 2 | 3;
+                  }
+                ) => {
+                  try {
+                    const res = await updateRiskTreatment(assetId, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`${assetId} 위험처리 계획이 저장되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onPrintRiskReport={() => {
+                  setActivePrintDoc('RISK');
+                  navigate('print');
+                }}
+              />
+            )}
+
+            {activeTab === 'soa' && (
+              <SoaView
+                workspace={workspace}
+                isAdmin={isAdmin}
+                onCreateControl={async (payload) => {
+                  try {
+                    const res = await createSoaControl(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`통제항목 ${res.control.code}가 추가되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateControl={async (
+                  code,
+                  payload: {
+                    status?: SoaStatus;
+                    evidence?: string;
+                    domain?: string;
+                    title?: string;
+                    applicable?: '적용' | '미적용';
+                    statement?: string;
+                  }
+                ) => {
+                  try {
+                    const res = await updateSoaControl(code, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`통제항목 ${code} 정보가 업데이트되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeleteControl={async (code) => {
+                  try {
+                    const res = await deleteSoaControl(code);
+                    setWorkspace(res.workspace);
+                    addToast(`통제항목 ${code}가 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onPrintSoa={() => {
+                  setActivePrintDoc('SOA');
+                  navigate('print');
+                }}
+              />
+            )}
+
+            {activeTab === 'selfcheck' && (
+              <SelfCheckView
+                workspace={workspace}
+                isAdmin={isAdmin}
+                onManageChecklist={() => openChecklistAdmin('SELFCHECK')}
+                onUpdateQuestion={async (id, payload) => {
+                  try {
+                    const res = await updateSelfCheckQuestion(id, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`자가진단 항목 ${id}이 수정되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onDeleteQuestion={async (id) => {
+                  try {
+                    const res = await deleteSelfCheckQuestion(id);
+                    setWorkspace(res.workspace);
+                    addToast(`자가진단 항목 ${id}이 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onAnswer={async (questionId, answer: SelfCheckAnswer) => {
+                  try {
+                    const res = await updateSelfCheckAnswer(questionId, answer);
+                    setWorkspace(res.workspace);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onReset={async () => {
+                  try {
+                    const res = await resetSelfCheckAnswers();
+                    setWorkspace(res.workspace);
+                    addToast('자가진단 응답이 초기화되었습니다.', 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onApplyToSoa={async () => {
+                  try {
+                    const res = await applySelfCheckToSoa();
+                    setWorkspace(res.workspace);
+                    addToast(
+                      res.updatedCodes.length > 0
+                        ? `자가진단 결과가 SoA ${res.updatedCodes.length}개 항목에 반영되었습니다.`
+                        : '현재 SoA 통제항목이 이미 자가진단 결과와 일치합니다.'
+                    );
+                    navigate('soa');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'checklistAdmin' && (
+              <ChecklistAdminView
+                workspace={workspace}
+                currentMember={currentMember}
+                initialTab={adminCatalogTab}
+                onCreateScanRule={async (payload) => {
+                  try {
+                    const res = await createScanRule(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`점검 스크립트 규칙 ${res.rule.id}이 등록되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateScanRule={async (id, payload) => {
+                  try {
+                    const res = await updateScanRule(id, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`점검 스크립트 규칙 ${id}이 업데이트되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeleteScanRule={async (id) => {
+                  try {
+                    const res = await deleteScanRule(id);
+                    setWorkspace(res.workspace);
+                    addToast(`점검 스크립트 규칙 ${id}이 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onCreateSelfCheck={async (payload) => {
+                  try {
+                    const res = await createSelfCheckQuestion(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`자가진단 항목 ${res.question.id}이 추가되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateSelfCheck={async (id, payload) => {
+                  try {
+                    const res = await updateSelfCheckQuestion(id, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`자가진단 항목 ${id}이 수정되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeleteSelfCheck={async (id) => {
+                  try {
+                    const res = await deleteSelfCheckQuestion(id);
+                    setWorkspace(res.workspace);
+                    addToast(`자가진단 항목 ${id}이 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onCreateTemplate={async (payload) => {
+                  try {
+                    const res = await createOffboardingTemplate(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`퇴직 기본 체크리스트 ${res.template.id}이 추가되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateTemplate={async (id, payload) => {
+                  try {
+                    const res = await updateOffboardingTemplate(id, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`퇴직 기본 체크리스트 ${id}이 업데이트되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeleteTemplate={async (id) => {
+                  try {
+                    const res = await deleteOffboardingTemplate(id);
+                    setWorkspace(res.workspace);
+                    addToast(`퇴직 기본 체크리스트 ${id}이 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onCreateSoa={async (payload) => {
+                  try {
+                    const res = await createSoaControl(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`통제항목 ${res.control.code}가 추가되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdateSoa={async (code, payload) => {
+                  try {
+                    const res = await updateSoaControl(code, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`통제항목 ${code} 정보가 수정되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeleteSoa={async (code) => {
+                  try {
+                    const res = await deleteSoaControl(code);
+                    setWorkspace(res.workspace);
+                    addToast(`통제항목 ${code}가 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'stats' && (
+              <PeriodStatsView
+                workspace={workspace}
+                onSavePeriodTarget={async (periodId, payload) => {
+                  try {
+                    const res = await updatePeriodStats(periodId, payload);
+                    setWorkspace(res.workspace);
+                    addToast(
+                      res.record.closed
+                        ? `${res.record.label} 보안 결산이 확정 저장되었습니다.`
+                        : `${res.record.label} 목표·검토 의견이 저장되었습니다.`
+                    );
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'print' && (
+              <PrintView
+                workspace={workspace}
+                activeDoc={activePrintDoc}
+                onSelectDoc={setActivePrintDoc}
+                onIssueDocument={async (docType) => {
+                  try {
+                    const res = await issueDocument(docType);
+                    setWorkspace(res.workspace);
+                    addToast(
+                      `문서 스냅샷 ${res.issued.docNo}이 발행되어 불변 저장되었습니다.`
+                    );
+                    return res.issued;
+                  } catch (err) {
+                    handleActionError(err);
+                    return null;
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'audit' && (
+              <AuditLogView
+                workspace={workspace}
+                onVerifyChain={async () => {
+                  try {
+                    const verification = await verifyAuditLogs();
+                    setWorkspace((prev) =>
+                      prev ? { ...prev, auditVerification: verification } : prev
+                    );
+                    addToast(
+                      verification.ok
+                        ? `감사 로그 ${verification.totalRows}건 SHA-256 체인 무결성이 검증되었습니다.`
+                        : `체인 불일치 감지 (seq ${verification.brokenAt})`,
+                      verification.ok ? 'success' : 'error'
+                    );
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onCopyHash={(hash) => {
+                  void navigator.clipboard?.writeText(hash);
+                  addToast('전체 SHA-256 해시가 클립보드에 복사되었습니다.', 'info');
+                }}
+                onExportAuditJson={handleExportAuditJson}
+              />
+            )}
+
+            {activeTab === 'members' && (
+              <MembersView
+                workspace={workspace}
+                currentMemberId={currentMember.id}
+                onAddMember={async (payload: {
+                  name: string;
+                  email: string;
+                  dept: string;
+                  roleTitle: string;
+                  rbacRole: RbacRole;
+                }) => {
+                  try {
+                    const res = await createMember(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`신규 임직원 ${res.member.name}님이 등록되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onSwitchOperator={handleSwitchOperator}
+                onStartOffboarding={(memberId) => {
+                  setDefaultOffboardingMemberId(memberId);
+                  setOffboardingModalOpen(true);
+                }}
+              />
+            )}
+
+            {activeTab === 'partners' && (
+              <PartnerGtmView
+                workspace={workspace}
+                isAdmin={isAdmin}
+                onNavigate={navigate}
+                onVerifyCoreSprint={async () => {
+                  try {
+                    const res = await verifyCoreSprintChecks();
+                    setWorkspace(res.workspace);
+                    addToast(
+                      res.allPassed
+                        ? 'A5~A7 MVP 핵심 로직 검증이 모두 통과했습니다.'
+                        : 'A5~A7 검증 중 확인이 필요한 항목이 있습니다.',
+                      res.allPassed ? 'success' : 'warning'
+                    );
+                    return res;
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onCreatePartner={async (payload) => {
+                  try {
+                    const res = await createDesignPartner(payload);
+                    setWorkspace(res.workspace);
+                    addToast(`설계 파트너 ${res.partner.companyName}가 등록되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onUpdatePartner={async (id, payload) => {
+                  try {
+                    const res = await updateDesignPartner(id, payload);
+                    setWorkspace(res.workspace);
+                    addToast(`${res.partner.companyName} 인터뷰·실증 내역이 저장되었습니다.`);
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+                onDeletePartner={async (id) => {
+                  try {
+                    const res = await deleteDesignPartner(id);
+                    setWorkspace(res.workspace);
+                    addToast(`설계 파트너 [${id}]가 삭제되었습니다.`, 'info');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onUpdateBusinessPricing={async (payload) => {
+                  try {
+                    const res = await updateBusinessPricing(payload);
+                    setWorkspace(res.workspace);
+                    addToast('C5 교정 단가 및 C9 재무표가 업데이트되었습니다.');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onUpdateBusinessFinancials={async (payload) => {
+                  try {
+                    const res = await updateBusinessFinancials(payload);
+                    setWorkspace(res.workspace);
+                    addToast('C9 고객 구성·비용·이탈률 가정이 저장되었습니다.');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onCalibrateFromPartners={async (sourceNote) => {
+                  try {
+                    const res = await calibrateBusinessFromPartners(sourceNote);
+                    setWorkspace(res.workspace);
+                    addToast('설계 파트너 WTP 평균으로 C5 요금제 및 C9 재무표를 자동 교정했습니다.');
+                  } catch (err) {
+                    handleActionError(err);
+                  }
+                }}
+                onAiPartnerCalibration={async () => {
+                  try {
+                    return await aiPartnerCalibration();
+                  } catch (err) {
+                    handleActionError(err);
+                    throw err;
+                  }
+                }}
+              />
+            )}
+          </div>
+        </main>
+      </div>
+
+      {/* Offboarding Slide-over Drawer */}
+      <OffboardingDrawer
+        workspace={workspace}
+        offboardingId={drawerOffboardingId}
+        isAdmin={isAdmin}
+        onClose={() => setDrawerOffboardingId(null)}
+        onToggleTask={async (offId, taskId, completed) => {
+          try {
+            const res = await toggleOffboardingTask(offId, taskId, completed);
+            setWorkspace(res.workspace);
+            addToast('체크리스트 및 연동 자산 상태가 동기화되었습니다.');
+          } catch (err) {
+            handleActionError(err);
+          }
+        }}
+        onAddTask={async (offId, payload: { title: string; type: TaskType }) => {
+          try {
+            const res = await addOffboardingTask(offId, payload);
+            setWorkspace(res.workspace);
+            addToast('퇴직 체크리스트 항목이 추가되었습니다.');
+          } catch (err) {
+            handleActionError(err);
+          }
+        }}
+        onUpdateTask={async (offId, taskId, payload) => {
+          try {
+            const res = await updateOffboardingTaskItem(offId, taskId, payload);
+            setWorkspace(res.workspace);
+            addToast('퇴직 체크리스트 항목이 수정되었습니다.');
+          } catch (err) {
+            handleActionError(err);
+          }
+        }}
+        onDeleteTask={async (offId, taskId) => {
+          try {
+            const res = await deleteOffboardingTaskItem(offId, taskId);
+            setWorkspace(res.workspace);
+            addToast('퇴직 체크리스트 항목이 삭제되었습니다.', 'info');
+          } catch (err) {
+            handleActionError(err);
+          }
+        }}
+        onApprove={async (offId) => {
+          try {
+            const res = await approveOffboarding(offId);
+            setWorkspace(res.workspace);
+            addToast('최종 퇴직 보안 승인이 완료되었습니다.');
+          } catch (err) {
+            if (err instanceof ApiError && err.workspace) {
+              setWorkspace(err.workspace);
+            }
+            handleActionError(err);
+          }
+        }}
+        onPrintOffboarding={() => {
+          setDrawerOffboardingId(null);
+          setActivePrintDoc('OFFBOARDING');
+          navigate('print');
+        }}
+      />
+
+      {/* Modals */}
+      <NewOffboardingModal
+        open={offboardingModalOpen}
+        workspace={workspace}
+        defaultMemberId={defaultOffboardingMemberId}
+        onClose={() => {
+          setOffboardingModalOpen(false);
+          setDefaultOffboardingMemberId(null);
+        }}
+        onSubmit={async (memberId, resignationDate) => {
+          try {
+            const res = await createOffboarding({ memberId, resignationDate });
+            setWorkspace(res.workspace);
+            addToast('퇴직 등록 및 보유 자산·섀도우 IT 자동 연동이 완료되었습니다.');
+            setDrawerOffboardingId(res.offboarding.id);
+          } catch (err) {
+            handleActionError(err);
+            throw err;
+          }
+        }}
+      />
+
+      <NewAssetModal
+        open={assetModalOpen}
+        workspace={workspace}
+        onClose={() => setAssetModalOpen(false)}
+        onSubmit={async (payload: {
+          category: AssetCategory;
+          cia: CiaGrade;
+          name: string;
+          serial: string;
+          location: string;
+          ownerId: string | null;
+        }) => {
+          try {
+            const res = await createAsset(payload);
+            setWorkspace(res.workspace);
+            addToast(`신규 정보자산 ${res.asset.id}이 등록되었습니다.`);
+          } catch (err) {
+            handleActionError(err);
+            throw err;
+          }
+        }}
+      />
+
+      <TenantSettingsModal
+        open={tenantModalOpen}
+        workspace={workspace}
+        onClose={() => setTenantModalOpen(false)}
+        onSubmit={async (payload) => {
+          try {
+            const res = await updateTenantSettings(payload);
+            setWorkspace(res.workspace);
+            addToast('조직 및 보안 정책 설정이 저장되었습니다.');
+          } catch (err) {
+            handleActionError(err);
+            throw err;
+          }
+        }}
+      />
+
+      <AiCopilotDrawer
+        open={copilotOpen}
+        workspace={workspace}
+        onClose={() => setCopilotOpen(false)}
+        onNavigate={navigate}
+        onAskCopilot={askAiCopilot}
+      />
+
+      {/* Toast Stack */}
+      <div className="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm">
+        {toasts.map((t) => {
+          const toneStyle =
+            t.tone === 'error'
+              ? 'bg-rose-950 text-rose-100 border-rose-500/60'
+              : t.tone === 'warning'
+                ? 'bg-amber-950 text-amber-100 border-amber-500/60'
+                : t.tone === 'info'
+                  ? 'bg-slate-800 text-white border-indigo-400/60'
+                  : 'bg-slate-900 text-white border-emerald-500/60';
+          return (
+            <div
+              key={t.id}
+              className={`pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-medium flex items-center justify-between gap-3 ${toneStyle}`}
+            >
+              <span>{t.message}</span>
+              <button
+                type="button"
+                onClick={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))}
+                className="opacity-70 hover:opacity-100 shrink-0"
+                aria-label="알림 닫기"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

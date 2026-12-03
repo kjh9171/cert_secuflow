@@ -1,0 +1,8 @@
+{
+  "name": "SecuFlow — 통합 정보자산 및 퇴직자 보안 통제 플랫폼",
+  "description": "정보자산, 퇴직자 회수 통제, 기술적 취약점 진단, 위험분석(DoA), ISMS-P 운영명세서(SoA) 및 무결성 감사 로그를 하나로 연결하는 B2B 보안 거버넌스 플랫폼",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
