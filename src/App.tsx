@@ -473,7 +473,31 @@ export default function App() {
   if (!currentMember) {
     const isSignup = authMode === 'signup';
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-app flex flex-col lg:flex-row">
+        {/* 좌측: 서비스 브랜딩 패널 (좌우 스플릿) */}
+        <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white flex-col justify-between p-12">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-6 h-6 text-indigo-300" />
+              <span className="text-xs font-bold tracking-widest text-indigo-200">SECUFLOW</span>
+            </div>
+            <h2 className="mt-8 text-2xl font-bold leading-snug text-white">
+              통합 정보자산 및 퇴직자 보안 통제
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-indigo-100/80">
+              정보자산(CIA) · 섀도우 IT · 퇴직자 보안 통제 · ISMS-P 자가진단을 하나의 워크스페이스에서
+              통합 운영합니다.
+            </p>
+          </div>
+          <ul className="space-y-3 text-xs leading-relaxed text-indigo-100/90">
+            <li>· CIA 등급 기반 정보자산 관리</li>
+            <li>· 퇴직자 계정·자산 회수 D-Day 관리</li>
+            <li>· ISMS-P 대응 통제 매핑</li>
+          </ul>
+        </div>
+
+        {/* 우측: 로그인/회원가입 폼 */}
+        <div className="flex-1 flex items-center justify-center p-6">
         <form
           onSubmit={isSignup ? handleSignup : handleLogin}
           className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-sm p-7 space-y-5"
@@ -515,23 +539,21 @@ export default function App() {
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </label>
-            {isSignup && (
-              <label className="block text-xs font-semibold text-slate-700">
-                비밀번호
-                <input
-                  type="password"
-                  required
-                  minLength={12}
-                  autoComplete="new-password"
-                  value={isSignup ? signupPassword : loginPassword}
-                  onChange={(e) =>
-                    isSignup ? setSignupPassword(e.target.value) : setLoginPassword(e.target.value)
-                  }
-                  placeholder="12자 이상 입력"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                />
-              </label>
-            )}
+            <label className="block text-xs font-semibold text-slate-700">
+              비밀번호
+              <input
+                type="password"
+                required
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                minLength={isSignup ? 12 : undefined}
+                value={isSignup ? signupPassword : loginPassword}
+                onChange={(e) =>
+                  isSignup ? setSignupPassword(e.target.value) : setLoginPassword(e.target.value)
+                }
+                placeholder={isSignup ? '12자 이상 입력' : '비밀번호 입력'}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </label>
             {isSignup && (
               <label className="block text-xs font-semibold text-slate-700">
                 부서
@@ -610,6 +632,7 @@ export default function App() {
             )}
           </p>
         </form>
+        </div>
       </div>
     );
   }
