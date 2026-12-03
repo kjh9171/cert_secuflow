@@ -56,7 +56,7 @@ SecuFlow의 기존 Member, Asset, Offboarding, AuditLog 도메인을 재사용�
 - `EvidenceFile`: id, tenantId, objectKey, checksum, mimeType, size, uploadedBy, createdAt
 
 ## 보안 요구사항
-- 공개 회원가입은 항상 최소권한(VIEWER)으로 생성하며 특권 역할은 인증된 Owner 작업으로만 부여한다.
+- 공개 회원가입은 기본 최소권한(VIEWER)으로 생성한다. 최초 Owner는 환경변수 `OWNER_BOOTSTRAP_TOKEN`(32자 이상)과 멤버 0명 조건을 동시에 만족할 때만 생성하며, 이후 특권 역할은 인증된 Owner 작업으로만 부여한다.
 - 퇴직완료 계정은 로그인과 세션 재발급을 차단한다. 기존 세션도 사용자 상태 재검증으로 차단한다.
 - API 응답에 passwordHash 등 인증 비밀값을 포함하지 않는다.
 - 자기승인 금지, 승인과 실제 권한/자산 변경 분리, 모든 상태 변경 감사 로그 기록.
