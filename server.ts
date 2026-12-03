@@ -24,6 +24,11 @@ import {
   recalculateBusinessFinancials,
   saveDatabase,
   verifyAuditChain,
+  getAllTenantStates,
+  registerTenantState,
+  activateTenant,
+  getTenantState,
+  deleteTenantState,
 } from './server/store.ts';
 import {
   AiServiceError,
@@ -1714,6 +1719,140 @@ export async function createApiApp() {
     );
     saveDatabase(db);
     res.json({ workspace: buildWorkspaceSnapshot(db) });
+  });
+
+  // ── 멀티테넌트: 고객 관리 API ──────────────────────────────────────
+  app.get('/api/admin/tenants', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+    res.json({ tenants: Object.keys(getAllTenantStates()) });
+  });
+
+  app.post('/api/admin/tenants', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+    const { id, name, plan, assetLimit, memberLimit, isInternal } = req.body ?? {};
+    if (!id) {
+      res.status(400).json({ code: 'MISSING_ID', message: '테넌트 ID가 필요합니다.' });
+      return;
+    }
+    const db: PersistedDatabase = {
+      tenant: {
+        id,
+        name: typeof name === 'string' ? name : id,
+        docPrefix: typeof name === 'string' ? name.replace(/[^A-Z0-9]/g, '').substring(0, 6).toUpperCase() : 'SEC',
+        doaThreshold: 9,
+        defaultThreat: 2,
+        highVulnCount: 2,
+        allowOwnerSelfApprove: true,
+        plan: plan as 'starter' | 'growth' | 'business' | 'enterprise' | undefined,
+        assetLimit,
+        memberLimit,
+        isInternal,
+      },
+      members: [],
+      assets: [],
+      shadowIts: [],
+      scanRules: [],
+      vulnerabilities: [],
+      offboardingTemplates: [],
+      offboardings: [],
+      soaControls: [],
+      selfCheckQuestions: [],
+      opsReports: [],
+      complianceItems: [],
+      auditLogs: [],
+      issuedDocuments: [],
+      periodRecords: [],
+      designPartners: [],
+      businessPlan: {
+        pricingTiers: [],
+        financialYears: [],
+        monthlyChurnPct: 0,
+        targetPilotConversionPct: 0,
+        lastCalibratedAt: new Date().toISOString(),
+        calibrationSourceNote: '신규 테넌트 초기값',
+      },
+    };
+    registerTenantState(id, db, false);
+    res.json({ id, message: '테넌트가 생성되었습니다.' });
+  });
+
+  app.post('/api/admin/tenants/:id/activate', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+    const state = activateTenant(req.params.id);
+    if (!state) {
+      res.status(404).json({ code: 'TENANT_NOT_FOUND', message: '테넌트를 찾을 수 없습니다.' });
+      return;
+    }
+    res.json({ id: state.tenant.id, activated: true });
+  });
+
+  app.put('/api/admin/tenants/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+    const state = getTenantState(req.params.id);
+    if (!state) {
+      res.status(404).json({ code: 'TENANT_NOT_FOUND', message: '테넌트를 찾을 수 없습니다.' });
+      return;
+    }
+    const { name, plan, assetLimit, memberLimit, isInternal } = req.body ?? {};
+    if (name !== undefined) state.tenant.name = name;
+    if (plan !== undefined) state.tenant.plan = plan as 'starter' | 'growth' | 'business' | 'enterprise';
+    if (assetLimit !== undefined) state.tenant.assetLimit = assetLimit;
+    if (memberLimit !== undefined) state.tenant.memberLimit = memberLimit;
+    if (typeof isInternal === 'boolean') state.tenant.isInternal = isInternal;
+    res.json({ id: state.tenant.id, name: state.tenant.name, plan: state.tenant.plan });
+  });
+
+  app.put('/api/admin/tenants/:id/password', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+    const state = getTenantState(req.params.id);
+    if (!state) {
+      res.status(404).json({ code: 'TENANT_NOT_FOUND', message: '테넌트를 찾을 수 없습니다.' });
+      return;
+    }
+    const { password } = req.body ?? {};
+    if (!password) {
+      res.status(400).json({ code: 'MISSING_PASSWORD', message: '비밀번호가 필요합니다.' });
+      return;
+    }
+    for (const m of state.members) {
+      m.passwordHash = hashPassword(password);
+    }
+    saveDatabase(state);
+    res.json({ id: state.tenant.id, message: '회원 비밀번호가 일괄 변경되었습니다.' });
+  });
+
+  app.delete('/api/admin/tenants/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
+      sendForbidden(res, 'Owner 전용');
+      return;
+    }
+    const state = deleteTenantState(req.params.id);
+    if (!state) {
+      res.status(404).json({ code: 'TENANT_NOT_FOUND', message: '테넌트를 찾을 수 없습니다.' });
+      return;
+    }
+    res.json({ id: state.tenant.id, message: '테넌트가 삭제되었습니다.' });
   });
 
   app.put('/api/selfcheck', requireAuth, (req: AuthenticatedRequest, res: Response) => {
