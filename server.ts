@@ -9,6 +9,7 @@ import {
   calibrateBusinessPlanFromPartners,
   canPerform,
   createDocumentSnapshot,
+  initializePersistence,
   loadDatabase,
   recalculateBusinessFinancials,
   saveDatabase,
@@ -159,6 +160,8 @@ function sendForbidden(res: Response, requiredDescription: string): void {
 
 // Express 앱 생성만 담당: Vercel 서버리스 함수와 로컬 서버가 동일한 라우트를 공유한다
 export async function createApiApp() {
+  // 서버리스 콜드스타트마다 원격 KV 상태를 먼저 복원한 뒤 라우트를 등록한다
+  await initializePersistence(db);
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 

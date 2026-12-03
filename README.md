@@ -56,7 +56,7 @@ PORT=3001 npm run dev   # 기본 3000, 다른 앱이 점유 중이면 PORT 변�
 ## Vercel 배포
 - `vercel.json` + `api/[...path].ts`로 `/api/*` 요청을 Express 라우트가 처리합니다 (`npm run build` → `dist`).
 - **SESSION_SECRET 필수**: Vercel 대시보드 → Settings → Environment Variables에 긴 랜덤 문자열 등록. 미등록 시 모든 인스턴스가 데모용 고정 키를 사용하므로 토큰 위조 위험이 있습니다.
-- **데이터 영속성 제한**: Vercel 서버리스는 `/tmp`만 쓰기 가능하므로 `server/data/db.json`이 인스턴스별·콜드스타트별로 초기화됩니다. 운영에서는 Vercel Postgres/KV 등 외부 저장소 연결이 필요합니다.
+- **영속 스토리지 (KV)**: Vercel 대시보드 → Storage에서 KV 스토어 생성 후 프로젝트 연결, `.env`의 `KV_REST_API_URL` / `KV_REST_API_TOKEN`이 주입되면 `server/store.ts`가 자동으로 원격 KV에 상태를 저장·복원합니다. 미연결 시 `/tmp`에 저장되어 콜드스타트마다 초기화됩니다.
 - Git main 브랜치 푸시 시 자동 배포됩니다.
 
 ## 보안 설계 (OWASP Top 10 대응)

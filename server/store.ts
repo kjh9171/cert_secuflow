@@ -1725,6 +1725,51 @@ export function loadDatabase(): PersistedDatabase {
   }
 }
 
+// Vercel KV(Upstash REST) 영속화 어댑터: env 설정 시 원격 KV에 전체 상태를 저장한다
+const KV_URL = process.env.KV_REST_API_URL?.replace(/\/$/, '') ?? '';
+const KV_TOKEN = process.env.KV_REST_API_TOKEN ?? '';
+const KV_KEY = 'secuflow:db:v1';
+let syncReady = false;
+let pendingSync: Promise<void> = Promise.resolve();
+
+export function isKvEnabled(): boolean {
+  return Boolean(KV_URL && KV_TOKEN);
+}
+
+async function pushDatabaseToKV(db: PersistedDatabase): Promise<void> {
+  const res = await fetch(`${KV_URL}/set/${encodeURIComponent(KV_KEY)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(db),
+  });
+  if (!res.ok) throw new Error(`KV SET ${res.status}`);
+}
+
+// 서버리스 콜드스타트 시 원격 상태를 로컬 db 객체에 덮어써 라우트가 같은 참조를 쓰게 한다
+export async function initializePersistence(db: PersistedDatabase): Promise<void> {
+  if (isKvEnabled()) {
+    try {
+      const res = await fetch(`${KV_URL}/get/${encodeURIComponent(KV_KEY)}`, {
+        headers: { Authorization: `Bearer ${KV_TOKEN}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`KV GET ${res.status}`);
+      const payload = (await res.json()) as { result?: string | null };
+      if (payload.result) {
+        Object.assign(db, JSON.parse(payload.result) as PersistedDatabase);
+      }
+    } catch (err) {
+      console.warn('[SecuFlow] KV hydrate failed, using local state:', err);
+    }
+  }
+  syncReady = true;
+}
+
+// 응답 완료 직전에 호출해 큐에 쌓인 원격 쓰기를 모두 반영한다
+export async function flushDatabaseSync(): Promise<void> {
+  await pendingSync;
+}
+
 export function saveDatabase(db: PersistedDatabase): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -1732,6 +1777,14 @@ export function saveDatabase(db: PersistedDatabase): void {
   const tmpFile = path.resolve(DATA_DIR, `secuflow-db.${process.pid}.tmp.json`);
   fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
   fs.renameSync(tmpFile, DB_FILE);
+
+  // 동기 saveDatabase 호출을 유지하기 위해 원격 쓰기는 큐잉 후 서버리스 핸들러에서 flush
+  if (syncReady && isKvEnabled()) {
+    pendingSync = pendingSync
+      .catch(() => undefined)
+      .then(() => pushDatabaseToKV(db))
+      .catch((err) => console.warn('[SecuFlow] KV sync failed:', err));
+  }
 }
 
 export function buildWorkspaceSnapshot(db: PersistedDatabase): WorkspaceSnapshot {
