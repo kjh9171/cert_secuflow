@@ -975,6 +975,7 @@ function createInitialSeedDatabase(): PersistedDatabase {
   const initialPartners = createInitialDesignPartners();
   const db: PersistedDatabase = {
     tenant: {
+      id: 'secuflow',
       name: '내 회사',
       docPrefix: 'SEC',
       doaThreshold: 9,
@@ -1818,6 +1819,47 @@ export function saveDatabase(db: PersistedDatabase): void {
     activeDb = db;
     dirty = true;
   }
+}
+
+// ── 멀티테넌트: 고객별 상태 맵 ─────────────────────────────────────────
+const tenantStates = new Map<string, PersistedDatabase>();
+let activeTenantId = 'secuflow';
+
+export function getActiveTenantId(): string {
+  return activeTenantId;
+}
+
+export function getTenantState(id: string): PersistedDatabase | null {
+  return tenantStates.get(id) ?? null;
+}
+
+export function getAllTenantStates(): Record<string, PersistedDatabase> {
+  const result: Record<string, PersistedDatabase> = {};
+  for (const [id, state] of tenantStates) {
+    result[id] = state;
+  }
+  return result;
+}
+
+export function registerTenantState(id: string, state: PersistedDatabase, activate = false): void {
+  tenantStates.set(id, state);
+  if (activate) {
+    activeTenantId = id;
+  }
+}
+
+export function activateTenant(id: string): PersistedDatabase | null {
+  const state = tenantStates.get(id);
+  if (!state) return null;
+  activeTenantId = id;
+  return state;
+}
+
+export function deleteTenantState(id: string): PersistedDatabase | null {
+  const state = tenantStates.get(id);
+  if (!state) return null;
+  tenantStates.delete(id);
+  return state;
 }
 
 export function buildWorkspaceSnapshot(db: PersistedDatabase): WorkspaceSnapshot {

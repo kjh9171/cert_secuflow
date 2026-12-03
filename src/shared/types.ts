@@ -294,12 +294,20 @@ export interface IssuedDocument {
 }
 
 export interface TenantConfig {
+  // 테넌트 식별자(slug)
+  id: string;
   name: string;
   docPrefix: string;
   doaThreshold: number;
   defaultThreat: 1 | 2 | 3;
   highVulnCount: number;
   allowOwnerSelfApprove: boolean;
+  // 운영사 내부 워크스페이스 여부
+  isInternal?: boolean;
+  // 요금제 및 사용량 한도
+  plan?: 'starter' | 'growth' | 'business' | 'enterprise';
+  assetLimit?: number;
+  memberLimit?: number;
 }
 
 export interface AuditVerificationResult {
