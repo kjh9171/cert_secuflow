@@ -275,6 +275,57 @@ export async function createApiApp() {
     res.json({ ok: true });
   });
 
+  // ── 자기 회원가입: 이메일/비밀번호로 임직원 계정 생성(관리자 승인 불필요) ──
+  app.post('/api/auth/signup', (req: Request, res: Response) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const dept = typeof req.body?.dept === 'string' ? req.body.dept.trim() : '';
+    const rbacRole = req.body?.rbacRole as RbacRole;
+
+    if (!email || !password || !name) {
+      res.status(400).json({ code: 'MISSING_FIELDS', message: '이메일, 비밀번호, 이름을 모두 입력해 주세요.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ code: 'INVALID_EMAIL', message: '올바른 이메일 형식이 아닙니다.' });
+      return;
+    }
+    if (password.length < 12) {
+      res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
+      return;
+    }
+    const validRoles: RbacRole[] = ['OWNER', 'SECURITY_ADMIN', 'ASSET_OWNER', 'VIEWER', 'AUDITOR'];
+    const assignedRole: RbacRole = validRoles.includes(rbacRole) ? rbacRole : 'VIEWER';
+
+    if (db.members.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
+      res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });
+      return;
+    }
+
+    const nextNum = String(db.members.length + 1).padStart(2, '0');
+    const newMember: Member = {
+      id: `MEM-${nextNum}`,
+      name,
+      email,
+      dept: dept || '일반',
+      roleTitle: '임직원',
+      rbacRole: assignedRole,
+      status: '재직중',
+      passwordHash: hashPassword(password),
+    };
+    db.members.push(newMember);
+    appendAuditRow(
+      db,
+      newMember.id,
+      `${newMember.name} (${newMember.dept})`,
+      '자기회원가입',
+      `신규 임직원 ${newMember.name}(${newMember.dept}) 가입 — 권한 등급 [${newMember.rbacRole}]`
+    );
+    saveDatabase(db);
+    res.status(201).json({ token: signSessionToken(newMember.id), member: toPublicMember(newMember) });
+  });
+
   app.get('/api/workspace', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
     res.json(buildWorkspaceSnapshot(db));
   });
@@ -326,6 +377,7 @@ export async function createApiApp() {
       roleTitle,
       rbacRole,
       status: '재직중',
+      passwordHash: typeof req.body?.password === 'string' ? hashPassword(req.body.password) : undefined,
     };
 
     db.members.push(newMember);
