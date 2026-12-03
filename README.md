@@ -53,6 +53,12 @@ PORT=3001 npm run dev   # 기본 3000, 다른 앱이 점유 중이면 PORT 변�
 | A16/A17 | D-Day 기반 통제 알림 + ISMS-P SoA 커스텀 (도메인별 컨트롤) | `OffboardingView`, `SoaView`, `/api/admin/soa` (상태 자동 갱신) |
 | A19 | AI 코파일럿 (질문→답변, 법규 근거 인용) | `OpsCenterView`, `/api/ai/copilot` |
 
+## Vercel 배포
+- `vercel.json` + `api/[...path].ts`로 `/api/*` 요청을 Express 라우트가 처리합니다 (`npm run build` → `dist`).
+- **SESSION_SECRET 필수**: Vercel 대시보드 → Settings → Environment Variables에 긴 랜덤 문자열 등록. 미등록 시 모든 인스턴스가 데모용 고정 키를 사용하므로 토큰 위조 위험이 있습니다.
+- **데이터 영속성 제한**: Vercel 서버리스는 `/tmp`만 쓰기 가능하므로 `server/data/db.json`이 인스턴스별·콜드스타트별로 초기화됩니다. 운영에서는 Vercel Postgres/KV 등 외부 저장소 연결이 필요합니다.
+- Git main 브랜치 푸시 시 자동 배포됩니다.
+
 ## 보안 설계 (OWASP Top 10 대응)
 - **인증**: HMAC-SHA256 서명 세션 토큰 (12h TTL), `timingSafeEqual`으로 타이밍 공격 방지
 - **인가**: 전 API 엔드포인트에 `requireAuth` + RBAC 가드 (부정경로 403/미인증 401 검증됨)

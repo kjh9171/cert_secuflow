@@ -57,8 +57,13 @@ import type {
 } from './src/shared/types.ts';
 
 const PORT = Number(process.env.PORT || 3000);
+// Vercel 서버리스는 인스턴스마다 프로세스가 달라 랜덤 키를 쓰면 세션이 깨진다.
+// 운영에서는 Vercel 대시보드에 SESSION_SECRET을 반드시 설정할 것(미설정 시 데모용 고정 키).
 const SESSION_SECRET =
-  process.env.SESSION_SECRET || randomBytes(32).toString('hex');
+  process.env.SESSION_SECRET ||
+  (process.env.VERCEL
+    ? 'secuflow-vercel-demo-secret-set-SESSION_SECRET-in-production'
+    : randomBytes(32).toString('hex'));
 
 interface SessionPayload {
   memberId: string;
