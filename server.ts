@@ -367,6 +367,7 @@ export async function createApiApp() {
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const dept = typeof req.body?.dept === 'string' ? req.body.dept.trim() : '';
+    const bootstrapToken = typeof req.body?.bootstrapToken === 'string' ? req.body.bootstrapToken : '';
     if (!email || !password || !name) {
       res.status(400).json({ code: 'MISSING_FIELDS', message: '이메일, 비밀번호, 이름을 모두 입력해 주세요.' });
       return;
@@ -379,9 +380,15 @@ export async function createApiApp() {
       res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
       return;
     }
-    // 공개 회원가입은 요청 본문의 권한 값을 신뢰하지 않는다.
-    // 특권 역할은 인증된 Owner의 /api/members 관리 작업으로만 부여한다.
-    const finalRole: RbacRole = 'VIEWER';
+    // 공개 회원가입은 기본 VIEWER. 최초 Owner는 환경변수 비밀값으로 명시적 부트스트랩한 경우에만 생성한다.
+    const expectedBootstrap = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
+    const supplied = Buffer.from(bootstrapToken, 'utf8');
+    const expected = Buffer.from(expectedBootstrap, 'utf8');
+    const validBootstrap = db.members.length === 0
+      && expected.length >= 32
+      && supplied.length === expected.length
+      && timingSafeEqual(supplied, expected);
+    const finalRole: RbacRole = validBootstrap ? 'OWNER' : 'VIEWER';
 
     if (db.members.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
       res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });
