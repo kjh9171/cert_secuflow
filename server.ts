@@ -280,6 +280,77 @@ export async function createApiApp() {
     res.json({ ok: true });
   });
 
+  // 비밀번호 재설정 요청 (이메일로 토큰 발송 시뮬레이션)
+  app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!email) {
+      res.status(400).json({ code: 'MISSING_EMAIL', message: '이메일을 입력해 주세요.' });
+      return;
+    }
+    const member = db.members.find((m) => m.email.toLowerCase() === email);
+    // 계정 존재 여부를 숨기기 위해 항상 성공 응답
+    if (member) {
+      const { generateResetToken, storeResetToken } = await import('./server/auth.ts');
+      const token = generateResetToken();
+      await storeResetToken(token, email);
+      // 실제 운영에서는 이메일로 토큰 링크 발송
+      console.log(`[Password Reset] ${email} -> token: ${token}`);
+    }
+    res.json({ ok: true, message: '해당 이메일로 비밀번호 재설정 안내가 발송되었습니다(가입된 계정인 경우).' });
+  });
+
+  // 비밀번호 재설정 확인 (토큰으로 새 비밀번호 설정)
+  app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    if (!token || !newPassword) {
+      res.status(400).json({ code: 'MISSING_FIELDS', message: '토큰과 새 비밀번호를 입력해 주세요.' });
+      return;
+    }
+    if (newPassword.length < 12) {
+      res.status(400).json({ code: 'WEAK_PASSWORD', message: '새 비밀번호는 12자 이상이어야 합니다.' });
+      return;
+    }
+    const { consumeResetToken } = await import('./server/auth.ts');
+    const email = await consumeResetToken(token);
+    if (!email) {
+      res.status(400).json({ code: 'INVALID_TOKEN', message: '유효하지 않거나 만료된 토큰입니다.' });
+      return;
+    }
+    const member = db.members.find((m) => m.email.toLowerCase() === email);
+    if (!member) {
+      res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '계정을 찾을 수 없습니다.' });
+      return;
+    }
+    const { hashPassword } = await import('./server/auth.ts');
+    member.passwordHash = hashPassword(newPassword);
+    saveDatabase(db);
+    appendAuditRow(db, member.id, `${member.name} (${member.dept})`, '비밀번호재설정', '비밀번호 재설정 토큰으로 비밀번호 변경');
+    res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 새로운 비밀번호로 로그인하세요.' });
+  });
+
+  // 계정 찾기 (이메일로 가입된 계정 정보 조회)
+  app.post('/api/auth/find-account', (req: Request, res: Response) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!email) {
+      res.status(400).json({ code: 'MISSING_EMAIL', message: '이메일을 입력해 주세요.' });
+      return;
+    }
+    const member = db.members.find((m) => m.email.toLowerCase() === email);
+    if (!member) {
+      res.status(404).json({ code: 'NOT_FOUND', message: '해당 이메일로 가입된 계정이 없습니다.' });
+      return;
+    }
+    res.json({
+      id: member.id,
+      name: member.name,
+      email: member.email,
+      dept: member.dept,
+      rbacRole: member.rbacRole,
+      status: member.status,
+    });
+  });
+
   // ── 자기 회원가입: 이메일/비밀번호로 임직원 계정 생성(관리자 승인 불필요) ──
   app.post('/api/auth/signup', (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';

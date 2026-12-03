@@ -128,6 +128,30 @@ export function changePassword(oldPassword: string, newPassword: string) {
   });
 }
 
+// 비밀번호 재설정 요청 (이메일로 토큰 발송)
+export function requestPasswordReset(email: string) {
+  return request<{ ok: boolean; message: string }>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+// 비밀번호 재설정 확인 (토큰으로 새 비밀번호 설정)
+export function confirmPasswordReset(token: string, newPassword: string) {
+  return request<{ ok: boolean; message: string }>('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({ token, newPassword }),
+  });
+}
+
+// 계정 찾기 (이메일로 가입된 계정 정보 조회)
+export function findAccount(email: string) {
+  return request<{ id: string; name: string; email: string; dept: string; rbacRole: RbacRole; status: string }>('/api/auth/find-account', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
 // 실제 자기 회원가입: 이메일+비밀번호(+이름/부서)로 임직원 계정 생성 후 자동 로그인
 export async function signup(payload: {
   name: string;

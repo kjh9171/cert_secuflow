@@ -111,3 +111,68 @@ export async function clearLoginFailures(email: string): Promise<void> {
     console.warn('[SecuFlow] login rate-limit reset failed:', err);
   }
 }
+
+// 비밀번호 재설정 토큰 관리 (메모리 + DB 폴백)
+const resetTokens = new Map<string, { email: string; expiresAt: number }>();
+
+async function ensureResetTokensTable(): Promise<void> {
+  await getSql()`CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    token TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    expires_at BIGINT NOT NULL
+  )`;
+}
+
+export function generateResetToken(): string {
+  return randomBytes(32).toString('hex');
+}
+
+export async function storeResetToken(token: string, email: string): Promise<void> {
+  const expiresAt = Date.now() + 60 * 60 * 1000; // 1시간 유효
+  const key = email.toLowerCase();
+  
+  // 기존 토큰 무효화
+  for (const [t, v] of resetTokens) {
+    if (v.email.toLowerCase() === key) resetTokens.delete(t);
+  }
+  resetTokens.set(token, { email: key, expiresAt });
+  
+  if (!DATABASE_URL) return;
+  try {
+    await ensureResetTokensTable();
+    await getSql()`DELETE FROM password_reset_tokens WHERE email = ${key}`;
+    await getSql()`INSERT INTO password_reset_tokens (token, email, expires_at) VALUES (${token}, ${key}, ${expiresAt})`;
+  } catch (err) {
+    console.warn('[SecuFlow] reset token store failed:', err);
+  }
+}
+
+export async function consumeResetToken(token: string): Promise<string | null> {
+  const key = token.toLowerCase();
+  const mem = resetTokens.get(key);
+  if (mem && mem.expiresAt > Date.now()) {
+    resetTokens.delete(key);
+    return mem.email;
+  }
+  if (!DATABASE_URL) return null;
+  try {
+    await ensureResetTokensTable();
+    const rows = (await getSql()`SELECT email, expires_at FROM password_reset_tokens WHERE token = ${key}`) as Array<{ email: string; expires_at: number }>;
+    if (rows.length === 0) return null;
+    if (rows[0].expires_at <= Date.now()) {
+      await getSql()`DELETE FROM password_reset_tokens WHERE token = ${key}`;
+      return null;
+    }
+    const email = rows[0].email;
+    await getSql()`DELETE FROM password_reset_tokens WHERE token = ${key}`;
+    return email;
+  } catch (err) {
+    console.warn('[SecuFlow] reset token consume failed:', err);
+    return null;
+  }
+}
+
+export async function findMemberByEmail(email: string): Promise<{ id: string; name: string; email: string } | null> {
+  // 이 함수는 store.ts에서 db.members를 참조하므로 server.ts에서 구현
+  return null; // placeholder
+}
