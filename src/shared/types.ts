@@ -62,6 +62,35 @@ export interface Asset {
   disposalReason?: string;
 }
 
+// P4 (자산·계정 생명주기): 지급·반납·이동 이력. 자산의 현재 ownerId와 별개로 추가 전용 기록
+export type AssetAssignmentAction = 'ASSIGN' | 'RETURN' | 'TRANSFER' | 'DISPOSE';
+export interface AssetAssignment {
+  id: string;
+  assetId: string;
+  memberId: string | null; // RETURN/DISPOSE 시 null 가능
+  action: AssetAssignmentAction;
+  actorId: string;
+  at: string;
+  note?: string;
+  approvalRequestId?: string; // P3 결재와 연결(승인 후 실행 증적)
+}
+
+// P4: 임직원 연결 계정/시스템 권한과 정기 재검토 상태
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED' | 'PENDING';
+export interface EmployeeAccount {
+  id: string;
+  memberId: string;
+  provider: string; // SSO, Google Workspace, AWS, CRM ...
+  username: string;
+  privilege: string; // reader, admin ...
+  status: AccountStatus;
+  provisionedAt?: string;
+  revokedAt?: string;
+  lastReviewedAt?: string;
+  reviewDueAt?: string; // 정기 검토 기한(만료 시 대시보드 위험 노출)
+  note?: string;
+}
+
 export type ShadowItCategory =
   | '생성형 AI'
   | '협업 SaaS'
@@ -121,6 +150,54 @@ export interface Vulnerability {
   evidenceNote?: string;
   exceptionReason?: string;
   exceptionExpiresAt?: string;
+}
+
+// P3 (신청·결재 엔진): 설계서 §4.2 상태 모델
+export type ApprovalStatus =
+  | 'draft' | 'submitted' | 'reviewing'
+  | 'approved' | 'rejected' | 'changes_requested'
+  | 'processing' | 'completed' | 'cancelled' | 'expired';
+export type ApprovalType =
+  | 'ACCESS_GRANT' | 'ASSET_ISSUE' | 'ASSET_RETURN' | 'PRIVILEGED_ACCESS'
+  | 'SECURITY_EXCEPTION' | 'DATA_EXPORT' | 'OFFBOARD_EXCEPTION' | 'RISK_ACCEPTANCE';
+export type ApprovalDecision = 'approve' | 'reject' | 'request_changes';
+
+export interface ApprovalRequest {
+  id: string;
+  tenantId: string;
+  type: ApprovalType;
+  requesterId: string;
+  subjectMemberId?: string; // 신청 대상 임직원(본인 신청은 requesterId와 동일)
+  subjectAssetId?: string;
+  title: string;
+  reason: string;
+  payload: Record<string, unknown>; // 유형별 상세(권한 레벨, 자산 ID 등)
+  status: ApprovalStatus;
+  createdAt: string;
+  updatedAt: string;
+  currentStep: number;
+  executedAt?: string;
+  executedBy?: string;
+  executionNote?: string;
+}
+
+export interface ApprovalStep {
+  id: string;
+  requestId: string;
+  sequence: number;
+  approverId: string; // 지정 결재자(역할 기반은 서버에서 해석)
+  decision?: ApprovalDecision;
+  comment?: string;
+  decidedAt?: string;
+}
+
+export interface ApprovalEvent {
+  id: string;
+  requestId: string;
+  actorId: string;
+  eventType: string; // submit, decide, execute, cancel, reopen ...
+  detail: string;
+  createdAt: string;
 }
 
 // P2 (보안 체크리스트): 템플릿 → 인스턴스 → 태스크 3계층 모델.
@@ -528,6 +605,11 @@ export interface WorkspaceSnapshot {
   checklistTemplateItems: ChecklistTemplateItem[];
   checklistInstances: ChecklistInstance[];
   checklistTasks: ChecklistTask[];
+  approvalRequests: ApprovalRequest[];
+  approvalSteps: ApprovalStep[];
+  approvalEvents: ApprovalEvent[];
+  assetAssignments: AssetAssignment[];
+  employeeAccounts: EmployeeAccount[];
   assets: Asset[];
   shadowIts: ShadowItItem[];
   scanRules: ScanRule[];

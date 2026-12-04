@@ -12,6 +12,11 @@ import type {
   ChecklistTask,
   ChecklistTemplate,
   ChecklistTemplateItem,
+  ApprovalEvent,
+  ApprovalRequest,
+  ApprovalStep,
+  AssetAssignment,
+  EmployeeAccount,
   ComplianceItem,
   Department,
   DesignPartner,
@@ -266,6 +271,11 @@ export interface PersistedDatabase {
   checklistTemplateItems: ChecklistTemplateItem[];
   checklistInstances: ChecklistInstance[];
   checklistTasks: ChecklistTask[];
+  approvalRequests: ApprovalRequest[];
+  approvalSteps: ApprovalStep[];
+  approvalEvents: ApprovalEvent[];
+  assetAssignments: AssetAssignment[];
+  employeeAccounts: EmployeeAccount[];
   assets: Asset[];
   shadowIts: ShadowItItem[];
   scanRules: ScanRule[];
@@ -1073,6 +1083,11 @@ export function createInitialSeedDatabase(): PersistedDatabase {
     checklistTemplateItems: createInitialChecklistSeeds().items,
     checklistInstances: [],
     checklistTasks: [],
+    approvalRequests: [],
+    approvalSteps: [],
+    approvalEvents: [],
+    assetAssignments: [],
+    employeeAccounts: [],
     assets: [],
     shadowIts: [],
     scanRules: createInitialScanRules(),
@@ -1378,6 +1393,11 @@ export function loadDatabase(): PersistedDatabase {
       checklistTemplateItems: parsed.checklistTemplateItems ?? seed.checklistTemplateItems,
       checklistInstances: parsed.checklistInstances ?? [],
       checklistTasks: parsed.checklistTasks ?? [],
+      approvalRequests: parsed.approvalRequests ?? [],
+      approvalSteps: parsed.approvalSteps ?? [],
+      approvalEvents: parsed.approvalEvents ?? [],
+      assetAssignments: parsed.assetAssignments ?? [],
+      employeeAccounts: parsed.employeeAccounts ?? [],
       soaControls: parsed.soaControls ?? seed.soaControls,
       selfCheckQuestions: parsed.selfCheckQuestions ?? seed.selfCheckQuestions,
       opsReports: parsed.opsReports ?? seed.opsReports,
@@ -1670,6 +1690,11 @@ export function buildWorkspaceSnapshot(db: PersistedDatabase, role?: RbacRole): 
     checklistTemplateItems: db.checklistTemplateItems,
     checklistInstances: db.checklistInstances,
     checklistTasks: db.checklistTasks,
+    approvalRequests: db.approvalRequests,
+    approvalSteps: db.approvalSteps,
+    approvalEvents: db.approvalEvents,
+    assetAssignments: db.assetAssignments,
+    employeeAccounts: db.employeeAccounts,
     assets: db.assets,
     shadowIts: db.shadowIts,
     scanRules: db.scanRules,

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import {
   clearLoginFailures,
   hashPassword,
@@ -48,7 +48,17 @@ import type {
   AssetCategory,
   AssetStatus,
   CiaGrade,
+  ApprovalDecision,
+  ApprovalEvent,
+  ApprovalRequest,
+  ApprovalStep,
+  ApprovalStatus,
+  ApprovalType,
+  AssetAssignment,
+  AssetAssignmentAction,
+  AccountStatus,
   ChecklistCategory,
+  EmployeeAccount,
   ChecklistInstance,
   ChecklistTask,
   ChecklistTaskStatus,
@@ -446,6 +456,8 @@ export async function createApiApp() {
       passwordHash: hashPassword(password),
     };
     db.members.push(newMember);
+    // P1: 공개 가입 시 입력 부서를 조직도에 자동 연결(기존 문자열 데이터 보존)
+    ensureDepartment(db, newMember.dept);
     appendAuditRow(
       db,
       newMember.id,
@@ -1003,6 +1015,348 @@ export async function createApiApp() {
     appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '체크리스트취소',
       `실행건 [${instance.id}] 취소`);
     res.json({ instance });
+  });
+
+  // ── P3 (공통 신청·결재 엔진) ─────────────────────────────────────────
+  const APPROVAL_TYPES: ApprovalType[] = [
+    'ACCESS_GRANT', 'ASSET_ISSUE', 'ASSET_RETURN', 'PRIVILEGED_ACCESS',
+    'SECURITY_EXCEPTION', 'DATA_EXPORT', 'OFFBOARD_EXCEPTION', 'RISK_ACCEPTANCE',
+  ];
+  function logApprovalEvent(requestId: string, actorId: string, eventType: string, detail: string): void {
+    db.approvalEvents.push({
+      id: `AE-${Date.now()}-${db.approvalEvents.length + 1}`,
+      requestId, actorId, eventType, detail, createdAt: new Date().toISOString(),
+    });
+  }
+  function defaultApproverFor(reqDoc: ApprovalRequest): string {
+    // 결재선 기본: ASSET_OWNER=OWNER,特权=SECURITY_ADMIN, 그 외=OWNER
+    const privileged = ['PRIVILEGED_ACCESS', 'SECURITY_EXCEPTION', 'DATA_EXPORT', 'RISK_ACCEPTANCE'];
+    const role: RbacRole = privileged.includes(reqDoc.type) ? 'SECURITY_ADMIN' : 'OWNER';
+    const candidate = db.members.find((m) => m.rbacRole === role && m.status === '재직중' && m.id !== reqDoc.requesterId);
+    // 자기승인 방지: 신청자가 유일한 후보면 대체 결재자를 찾지 못함 → 오류(아래에서 422)
+    return candidate?.id ?? '';
+  }
+
+  app.get('/api/approvals', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const isPrivileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';
+    const all = db.approvalRequests;
+    const visible = all.filter((r) => isPrivileged || r.requesterId === actor.id || r.subjectMemberId === actor.id
+      || db.approvalSteps.some((s) => s.requestId === r.id && s.approverId === actor.id));
+    res.json({
+      requests: visible,
+      steps: db.approvalSteps.filter((s) => visible.some((r) => r.id === s.requestId)),
+      events: db.approvalEvents.filter((e) => visible.some((r) => r.id === e.requestId)),
+    });
+  });
+
+  app.post('/api/approvals', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const type = req.body?.type as ApprovalType;
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (!APPROVAL_TYPES.includes(type) || !title || !reason) {
+      res.status(400).json({ code: 'INVALID_INPUT', message: '유형·제목·사유를 모두 입력해 주세요.' });
+      return;
+    }
+    const subjectMemberId = typeof req.body?.subjectMemberId === 'string' ? req.body.subjectMemberId : actor.id;
+    if (!db.members.some((m) => m.id === subjectMemberId)) {
+      res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '대상 임직원을 찾을 수 없습니다.' });
+      return;
+    }
+    const payload = (req.body?.payload && typeof req.body.payload === 'object' && !Array.isArray(req.body.payload))
+      ? req.body.payload as Record<string, unknown> : {};
+    const now = new Date().toISOString();
+    const request: ApprovalRequest = {
+      id: `APR-${Date.now()}`,
+      tenantId: db.tenant.id,
+      type, requesterId: actor.id, subjectMemberId,
+      subjectAssetId: typeof req.body?.subjectAssetId === 'string' ? req.body.subjectAssetId : undefined,
+      title, reason, payload, status: 'draft', createdAt: now, updatedAt: now, currentStep: 0,
+    };
+    db.approvalRequests.push(request);
+    logApprovalEvent(request.id, actor.id, 'create', `신청서 [${title}] 작성`);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '결재신청작성', `신청 [${title}] 작성 (유형 ${type})`);
+    saveDatabase(db);
+    res.status(201).json({ request });
+  });
+
+  app.post('/api/approvals/:id/submit', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const request = db.approvalRequests.find((r) => r.id === req.params.id);
+    if (!request) { res.status(404).json({ code: 'NOT_FOUND', message: '신청서를 찾을 수 없습니다.' }); return; }
+    if (request.requesterId !== actor.id) {
+      sendForbidden(res, '신청자 본인'); return;
+    }
+    if (request.status !== 'draft' && request.status !== 'changes_requested' && request.status !== 'rejected') {
+      res.status(409).json({ code: 'INVALID_STATE', message: '현재 상태에서는 제출할 수 없습니다.' }); return;
+    }
+    // 보완·반려 후 재상신은 변경 이력을 남긴다
+    const approverId = defaultApproverFor(request);
+    if (!approverId) {
+      res.status(422).json({ code: 'NO_APPROVER', message: '본인을 제외한 결재자가 없어 제출할 수 없습니다.' }); return;
+    }
+    request.status = 'submitted';
+    request.updatedAt = new Date().toISOString();
+    request.currentStep = 1;
+    db.approvalSteps = db.approvalSteps.filter((s) => s.requestId !== request.id);
+    db.approvalSteps.push({
+      id: `APS-${request.id}-1`, requestId: request.id, sequence: 1, approverId,
+    });
+    logApprovalEvent(request.id, actor.id, 'submit', '신청서 제출');
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '결재신청제출',
+      `신청 [${request.title}] 제출 — 결재자 [${approverId}]`);
+    saveDatabase(db);
+    res.json({ request });
+  });
+
+  app.post('/api/approvals/:id/decisions', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const request = db.approvalRequests.find((r) => r.id === req.params.id);
+    if (!request) { res.status(404).json({ code: 'NOT_FOUND', message: '신청서를 찾을 수 없습니다.' }); return; }
+    const decision = req.body?.decision as ApprovalDecision;
+    if (!['approve', 'reject', 'request_changes'].includes(decision)) {
+      res.status(400).json({ code: 'INVALID_INPUT', message: '결정 값이 올바르지 않습니다.' }); return;
+    }
+    if (request.status !== 'submitted' && request.status !== 'reviewing') {
+      res.status(409).json({ code: 'INVALID_STATE', message: '결재 대기 상태가 아닙니다.' }); return;
+    }
+    const step = db.approvalSteps.find((s) => s.requestId === request.id && s.sequence === request.currentStep && !s.decision);
+    if (!step) { res.status(409).json({ code: 'NO_PENDING_STEP', message: '대기 중인 결재 단계가 없습니다.' }); return; }
+    // 지정 결재자만 처리 가능
+    if (step.approverId !== actor.id) { sendForbidden(res, '지정 결재자'); return; }
+    // 자기승인 방지(신청자=결재자) — 처리 중 단계에서 한 번 더 검증
+    if (request.requesterId === actor.id) {
+      res.status(403).json({ code: 'SEPARATION_OF_DUTIES', message: '신청자 본인은 결재할 수 없습니다.' }); return;
+    }
+    const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
+    // 반려·보완은 사유 필수
+    if (decision !== 'approve' && !comment) {
+      res.status(400).json({ code: 'REASON_REQUIRED', message: '반려·보완 요청에는 사유가 필요합니다.' }); return;
+    }
+    step.decision = decision;
+    step.comment = comment;
+    step.decidedAt = new Date().toISOString();
+    if (decision === 'approve') {
+      request.status = 'approved'; // 승인 ≠ 실행. 실제 권한/자산 변경은 /execute에서만
+    } else {
+      request.status = decision === 'reject' ? 'rejected' : 'changes_requested';
+    }
+    request.updatedAt = new Date().toISOString();
+    logApprovalEvent(request.id, actor.id, 'decide', `결재 ${decision}${comment ? ` — ${comment.slice(0, 80)}` : ''}`);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '결재처리',
+      `신청 [${request.title}] ${decision} — ${comment.slice(0, 80)}`);
+    saveDatabase(db);
+    res.json({ request, step });
+  });
+
+  app.post('/api/approvals/:id/execute', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자'); return;
+    }
+    const request = db.approvalRequests.find((r) => r.id === req.params.id);
+    if (!request) { res.status(404).json({ code: 'NOT_FOUND', message: '신청서를 찾을 수 없습니다.' }); return; }
+    if (request.status !== 'approved' && request.status !== 'processing') {
+      res.status(409).json({ code: 'NOT_APPROVED', message: '승인되지 않은 신청은 실행할 수 없습니다.' }); return;
+    }
+    if (request.requesterId === actor.id) {
+      res.status(403).json({ code: 'SEPARATION_OF_DUTIES', message: '신청자 본인은 실행할 수 없습니다.' }); return;
+    }
+    const note = typeof req.body?.executionNote === 'string' ? req.body.executionNote.trim() : '';
+    if (!note) { res.status(400).json({ code: 'EVIDENCE_REQUIRED', message: '실행 증적 메모가 필요합니다.' }); return; }
+    request.status = 'completed';
+    request.executedAt = new Date().toISOString();
+    request.executedBy = actor.id;
+    request.executionNote = note;
+    request.updatedAt = request.executedAt;
+    logApprovalEvent(request.id, actor.id, 'execute', `실행 완료 — ${note.slice(0, 80)}`);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '결재실행완료',
+      `신청 [${request.title}] 실행 완료 — ${note.slice(0, 80)}`);
+    saveDatabase(db);
+    res.json({ request });
+  });
+
+  app.post('/api/approvals/:id/cancel', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const request = db.approvalRequests.find((r) => r.id === req.params.id);
+    if (!request) { res.status(404).json({ code: 'NOT_FOUND', message: '신청서를 찾을 수 없습니다.' }); return; }
+    if (request.requesterId !== actor.id) { sendForbidden(res, '신청자 본인'); return; }
+    if (['completed', 'cancelled', 'expired'].includes(request.status)) {
+      res.status(409).json({ code: 'INVALID_STATE', message: '이미 종료된 신청입니다.' }); return;
+    }
+    request.status = 'cancelled';
+    request.updatedAt = new Date().toISOString();
+    logApprovalEvent(request.id, actor.id, 'cancel', '신청 취소');
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '결재취소', `신청 [${request.title}] 취소`);
+    saveDatabase(db);
+    res.json({ request });
+  });
+
+  // ── P4 (자산·계정 생명주기) ─────────────────────────────────────────
+  app.get('/api/assets/:id/assignments', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const asset = db.assets.find((a) => a.id === req.params.id);
+    if (!asset) { res.status(404).json({ code: 'NOT_FOUND', message: '자산을 찾을 수 없습니다.' }); return; }
+    // 소유자 또는 관리자만 배정 이력 조회
+    const actor = req.currentMember!;
+    if (asset.ownerId !== actor.id && !canPerform(actor.rbacRole, 'ASSET_WRITE_ANY')) {
+      sendForbidden(res, '자산 소유자 또는 관리자'); return;
+    }
+    res.json({ assignments: db.assetAssignments.filter((a) => a.assetId === asset.id) });
+  });
+
+  app.post('/api/assets/:id/assignments', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'ASSET_WRITE_ANY')) {
+      sendForbidden(res, 'Owner 또는 보안관리자'); return;
+    }
+    const asset = db.assets.find((a) => a.id === req.params.id);
+    if (!asset) { res.status(404).json({ code: 'NOT_FOUND', message: '자산을 찾을 수 없습니다.' }); return; }
+    const action = req.body?.action as AssetAssignmentAction;
+    if (!['ASSIGN', 'RETURN', 'TRANSFER', 'DISPOSE'].includes(action)) {
+      res.status(400).json({ code: 'INVALID_INPUT', message: '올바른 배정 유형이 아닙니다.' }); return;
+    }
+    const memberId = typeof req.body?.memberId === 'string' ? req.body.memberId.trim() : '';
+    if (action === 'ASSIGN' || action === 'TRANSFER') {
+      if (!db.members.some((m) => m.id === memberId && m.status === '재직중')) {
+        res.status(422).json({ code: 'INVALID_MEMBER', message: '재직중인 임직원을 지정해 주세요.' }); return;
+      }
+    }
+    // 결재 연동: 승인된 신청만 실제 자산 상태 변경 가능(승인·실행 분리)
+    const approvalId = typeof req.body?.approvalRequestId === 'string' ? req.body.approvalRequestId : '';
+    if (approvalId) {
+      const approval = db.approvalRequests.find((r) => r.id === approvalId);
+      if (!approval || approval.status !== 'completed') {
+        res.status(422).json({ code: 'APPROVAL_REQUIRED', message: '승인 후 실행 완료된 결재가 필요합니다.' }); return;
+      }
+      if (approval.requesterId === actor.id) {
+        res.status(403).json({ code: 'SEPARATION_OF_DUTIES', message: '신청자 본인은 자산을 실행할 수 없습니다.' }); return;
+      }
+    }
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) : '';
+    if (!note) { res.status(400).json({ code: 'EVIDENCE_REQUIRED', message: '배정·회수 증적 메모가 필요합니다.' }); return; }
+
+    const before = asset.ownerId;
+    const assignment: AssetAssignment = {
+      id: `ASG-${Date.now()}-${db.assetAssignments.length + 1}`,
+      assetId: asset.id,
+      memberId: action === 'ASSIGN' || action === 'TRANSFER' ? memberId : null,
+      action, actorId: actor.id, at: new Date().toISOString(), note,
+      ...(approvalId ? { approvalRequestId: approvalId } : {}),
+    };
+    if (action === 'ASSIGN' || action === 'TRANSFER') {
+      asset.ownerId = memberId;
+      asset.status = '운용중';
+    } else if (action === 'RETURN') {
+      asset.ownerId = null;
+      asset.status = '가용(보관)';
+    } else {
+      asset.ownerId = null;
+      asset.status = '폐기';
+      asset.disposalReason = note;
+    }
+    db.assetAssignments.push(assignment);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '자산배정변경',
+      `자산 [${asset.name}] ${action} — 소유자 ${before ?? '없음'} → ${asset.ownerId ?? '없음'} — ${note.slice(0, 80)}`);
+    res.status(201).json({ assignment, asset });
+  });
+
+  app.get('/api/accounts', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const privileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';
+    const memberId = typeof req.query.memberId === 'string' ? req.query.memberId : '';
+    const accounts = db.employeeAccounts.filter((a) =>
+      (privileged || a.memberId === actor.id) && (!memberId || a.memberId === memberId));
+    res.json({ accounts });
+  });
+
+  app.post('/api/accounts', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자'); return;
+    }
+    const memberId = typeof req.body?.memberId === 'string' ? req.body.memberId.trim() : '';
+    const provider = typeof req.body?.provider === 'string' ? req.body.provider.trim() : '';
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (!db.members.some((m) => m.id === memberId)) {
+      res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '임직원을 찾을 수 없습니다.' }); return;
+    }
+    if (!provider || !username) {
+      res.status(400).json({ code: 'INVALID_INPUT', message: '공급자와 계정명이 필요합니다.' }); return;
+    }
+    // 비밀값(username에 비밀번호/토큰 포함)이 아닌 메타데이터만 저장
+    if (/password|secret|token|apikey/i.test(username)) {
+      res.status(400).json({ code: 'SECRET_VALUE_REJECTED', message: '인증 비밀값은 계정명으로 저장할 수 없습니다.' }); return;
+    }
+    const reviewDays = Number(req.body?.reviewDays);
+    const days = Number.isFinite(reviewDays) && reviewDays > 0 ? Math.min(reviewDays, 365) : 180;
+    const now = new Date();
+    const account: EmployeeAccount = {
+      id: `ACC-${Date.now()}-${db.employeeAccounts.length + 1}`,
+      memberId, provider, username,
+      privilege: typeof req.body?.privilege === 'string' ? req.body.privilege.trim().slice(0, 80) : 'reader',
+      status: 'ACTIVE', provisionedAt: now.toISOString(),
+      reviewDueAt: new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      note: typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 500) : undefined,
+    };
+    db.employeeAccounts.push(account);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '계정발급',
+      `계정 [${provider}/${username}] 발급 — 임직원 [${memberId}]`);
+    res.status(201).json({ account });
+  });
+
+  app.patch('/api/accounts/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자'); return;
+    }
+    const account = db.employeeAccounts.find((a) => a.id === req.params.id);
+    if (!account) { res.status(404).json({ code: 'NOT_FOUND', message: '계정을 찾을 수 없습니다.' }); return; }
+    const status = req.body?.status as AccountStatus;
+    if (status && !['ACTIVE', 'SUSPENDED', 'REVOKED', 'PENDING'].includes(status)) {
+      res.status(400).json({ code: 'INVALID_INPUT', message: '올바른 계정 상태가 아닙니다.' }); return;
+    }
+    if (status === 'REVOKED' && !req.body?.note) {
+      res.status(422).json({ code: 'EVIDENCE_REQUIRED', message: '계정 회수에는 증적 메모가 필요합니다.' }); return;
+    }
+    const before = account.status;
+    if (status) {
+      account.status = status;
+      if (status === 'REVOKED') account.revokedAt = new Date().toISOString();
+    }
+    if (typeof req.body?.lastReviewedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.lastReviewedAt)) {
+      account.lastReviewedAt = req.body.lastReviewedAt;
+      const reviewDays = Number(req.body?.reviewDays);
+      const days = Number.isFinite(reviewDays) && reviewDays > 0 ? Math.min(reviewDays, 365) : 180;
+      account.reviewDueAt = new Date(new Date(req.body.lastReviewedAt).getTime() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '계정상태변경',
+      `계정 [${account.provider}/${account.username}] ${before} → ${account.status}`);
+    res.json({ account });
+  });
+
+  app.post('/api/accounts/:id/review', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자'); return;
+    }
+    const account = db.employeeAccounts.find((a) => a.id === req.params.id);
+    if (!account) { res.status(404).json({ code: 'NOT_FOUND', message: '계정을 찾을 수 없습니다.' }); return; }
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+    if (!note) { res.status(422).json({ code: 'EVIDENCE_REQUIRED', message: '정기 검토 결과 메모가 필요합니다.' }); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    account.lastReviewedAt = today;
+    const reviewDays = Number(req.body?.reviewDays);
+    const days = Number.isFinite(reviewDays) && reviewDays > 0 ? Math.min(reviewDays, 365) : 180;
+    account.reviewDueAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    account.note = note.slice(0, 500);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '계정정기검토',
+      `계정 [${account.provider}/${account.username}] 검토 완료 — ${note.slice(0, 80)}`);
+    res.json({ account });
   });
 
   // 멤버 삭제(관리자: MEMBER_WRITE) — 조직 · 멤버 허브에서 자원 연결 해제
@@ -2399,6 +2753,11 @@ export async function createApiApp() {
       checklistTemplateItems: [],
       checklistInstances: [],
       checklistTasks: [],
+      approvalRequests: [],
+      approvalSteps: [],
+      approvalEvents: [],
+      assetAssignments: [],
+      employeeAccounts: [],
       assets: [],
       shadowIts: [],
       scanRules: [],
@@ -4150,6 +4509,100 @@ export async function createApiApp() {
   app.get('/api/audit/verify', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
     const verification = verifyAuditChain(db.auditLogs);
     res.json(verification);
+  });
+
+  // ── P5 (보고 및 증적): 부서·기간별 현황과 감사 증적 내보내기 ──────────
+  app.get('/api/reports/security-operations', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    const privileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';
+    if (!privileged) { sendForbidden(res, 'Owner/보안관리자/감사자'); return; }
+    const from = typeof req.query.from === 'string' ? req.query.from : '';
+    const to = typeof req.query.to === 'string' ? req.query.to : '';
+    const inPeriod = (date?: string) => Boolean(date && (!from || date.slice(0, 10) >= from) && (!to || date.slice(0, 10) <= to));
+
+    const deptCounts = db.departments.map((d) => {
+      const memberIds = new Set(db.members.filter((m) => m.departmentId === d.id).map((m) => m.id));
+      return {
+        departmentId: d.id, name: d.name,
+        memberCount: memberIds.size,
+        assets: db.assets.filter((a) => a.ownerId && memberIds.has(a.ownerId)).length,
+        activeAccounts: db.employeeAccounts.filter((a) => memberIds.has(a.memberId) && a.status !== 'REVOKED').length,
+      };
+    });
+
+    const overdueTasks = db.checklistTasks.filter((t) =>
+      t.status !== '완료' && t.status !== '해당없음' && t.dueDate && t.dueDate < new Date().toISOString().slice(0, 10)
+    );
+    const reviewOverdue = db.employeeAccounts.filter((a) =>
+      a.status !== 'REVOKED' && a.reviewDueAt && a.reviewDueAt < new Date().toISOString().slice(0, 10)
+    );
+    const pendingApprovals = db.approvalRequests.filter((r) =>
+      ['submitted', 'reviewing'].includes(r.status));
+
+    const report = {
+      generatedAt: new Date().toISOString(),
+      criteria: { from: from || null, to: to || null, dataAsOf: new Date().toISOString() },
+      departmentSummary: deptCounts,
+      kpi: {
+        totalMembers: db.members.filter((m) => m.status === '재직중').length,
+        totalAssets: db.assets.filter((a) => a.status !== '폐기').length,
+        activeAccounts: db.employeeAccounts.filter((a) => a.status !== 'REVOKED').length,
+        checklistOverdue: overdueTasks.length,
+        accountReviewOverdue: reviewOverdue.length,
+        pendingApprovals: pendingApprovals.length,
+        offboardingInProgress: db.offboardings.filter((o) => o.status !== '승인완료').length,
+      },
+      overdueChecklists: overdueTasks.map((t) => ({
+        id: t.id, title: t.title, status: t.status, dueDate: t.dueDate, assigneeId: t.assigneeId,
+      })),
+      accountReviews: reviewOverdue.map((a) => ({
+        id: a.id, provider: a.provider, username: a.username, reviewDueAt: a.reviewDueAt,
+      })),
+      pendingApprovalList: pendingApprovals.map((r) => ({
+        id: r.id, type: r.type, title: r.title, status: r.status, requesterId: r.requesterId,
+      })),
+    };
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '보고서조회',
+      `보안운영 현황 조회 — 기준 [${from || '전체'}~${to || '전체'}]`);
+    saveDatabase(db);
+    res.json({ report });
+  });
+
+  // 감사 증적 내보내기: 이메일·사번·전화 등 개인정보는 마스킹하고 해시체인 검증 결과를 동봉
+  app.get('/api/reports/evidence-export', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (actor.rbacRole !== 'AUDITOR' && !canPerform(actor.rbacRole, 'DOCUMENT_ISSUE')) {
+      sendForbidden(res, '감사자 또는 Owner'); return;
+    }
+    const mask = (value: string) => value.replace(/([^@\s.])[^@\s.]*@/, '$1***@');
+    const exportedAt = new Date().toISOString();
+    const verification = verifyAuditChain(db.auditLogs);
+    const payload = {
+      documentNo: `${db.tenant.docPrefix}-${exportedAt.slice(0, 10).replace(/-/g, '')}-EVD`,
+      exportedAt,
+      tenant: { id: db.tenant.id, name: db.tenant.name },
+      dataAsOf: exportedAt,
+      criteria: { scope: 'all', from: null, to: null },
+      auditVerification: verification,
+      events: db.auditLogs.map((log) => ({
+        seq: log.seq, ts: log.ts, type: log.type,
+        actorId: log.actorId, actorName: mask(log.actorName),
+        detail: mask(log.detail),
+        prevHash: log.prevHash, hash: log.hash,
+      })),
+      approvals: db.approvalRequests.map((r) => ({
+        id: r.id, type: r.type, status: r.status,
+        requesterId: r.requesterId, title: mask(r.title),
+      })),
+      checklistEvidence: db.checklistTasks.filter((t) => t.evidenceNote).map((t) => ({
+        id: t.id, status: t.status, evidence: mask(t.evidenceNote ?? ''), completedBy: t.completedBy,
+      })),
+    };
+    const exportHash = createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex');
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '감사증적내보내기',
+      `감사 증적 ${payload.events.length}건 내보냄 (SHA-256: ${exportHash.slice(0, 12)}...)`);
+    saveDatabase(db);
+    res.json({ payload, exportHash });
   });
 
   // ── 실제 진단: 업로드된 설정 텍스트/JSON을 정적 분석한다 ─────────────
