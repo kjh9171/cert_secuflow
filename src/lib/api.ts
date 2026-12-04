@@ -134,6 +134,17 @@ export async function impersonate(memberId: string) {
   return res;
 }
 
+// 로그아웃: 서버 세션을 종료하고 클라이언트에 보관 중인 토큰을 즉시 제거함
+export async function logout(): Promise<void> {
+  // 서버 호출이 실패하더라도 화면의 토큰은 반드시 지워야 공용 PC 세션이 남지 않게 함
+  try {
+    await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+  } finally {
+    // 메모리에 보관 중인 Bearer 토큰을 비워 이후 요청이 인증 없이 나가게 함
+    setAuthToken(null);
+  }
+}
+
 // 본인 비밀번호 변경
 export function changePassword(oldPassword: string, newPassword: string) {
   return request<{ ok: boolean }>('/api/auth/password', {

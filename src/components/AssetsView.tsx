@@ -198,18 +198,18 @@ export function AssetsView({
       {/* Table */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse min-w-[720px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
-                <th className="py-3 px-4">자산번호</th>
-                <th className="py-3 px-4">분류</th>
-                <th className="py-3 px-4">자산명 / 도입일</th>
-                <th className="py-3 px-4">시리얼</th>
-                <th className="py-3 px-4">장소 / 부서</th>
-                <th className="py-3 px-4">책임자 (사용자)</th>
-                <th className="py-3 px-4">CIA</th>
-                <th className="py-3 px-4">상태</th>
-                <th className="py-3 px-4 text-right">관리</th>
+                <th className="py-3 px-4 whitespace-nowrap">자산번호</th>
+                <th className="py-3 px-4 whitespace-nowrap">분류</th>
+                <th className="py-3 px-4 whitespace-nowrap">자산명 / 도입일</th>
+                <th className="py-3 px-4 whitespace-nowrap">시리얼</th>
+                <th className="py-3 px-4 whitespace-nowrap">장소 / 부서</th>
+                <th className="py-3 px-4 whitespace-nowrap">책임자 (사용자)</th>
+                <th className="py-3 px-4 whitespace-nowrap">CIA</th>
+                <th className="py-3 px-4 whitespace-nowrap">상태</th>
+                <th className="py-3 px-4 whitespace-nowrap text-right">관리</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">

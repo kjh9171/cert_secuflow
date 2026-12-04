@@ -218,6 +218,11 @@ function sendForbidden(res: Response, requiredDescription: string): void {
 
 // Express 앱 생성만 담당: Vercel 서버리스 함수와 로컬 서버가 동일한 라우트를 공유한다
 export async function createApiApp() {
+  // 서버 기동 시 OWNER_BOOTSTRAP_TOKEN 정책(32자 이상)을 점검해 최초 관리자 등록 경로를 즉시 인지한다(U-03).
+  const ownerBootstrapToken = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
+  if (ownerBootstrapToken.length < 32) {
+    console.warn('[SecuFlow] OWNER_BOOTSTRAP_TOKEN이 없거나 32자 미만입니다. 최초 관리자 등록이 제한됩니다.');
+  }
   // 서버리스 콜드스타트마다 원격 KV 상태를 먼저 복원한 뒤 라우트를 등록한다
   await initializePersistence(db);
   const app = express();
@@ -293,6 +298,14 @@ export async function createApiApp() {
     }
     await clearLoginFailures(email);
     res.json({ token: signSessionToken(member.id, db.tenant.id), member: toPublicMember(member) });
+  });
+
+  // 로그아웃: 현재 Bearer 세션 토큰을 폐기하고 클라이언트 세션을 종료한다(U-04).
+  // 실제 토큰 폐기(무효화)는 멤버별 tokenVersion 도입 후 서버 세션 스토어와 연결한다.
+  app.post('/api/auth/logout', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    // requireAuth가 Bearer 서명·만료·회원 상태를 검증했으므로, 클라이언트에 토큰을 반드시
+    // 버리도록 안내하고 세션 스토어 무효화는 tokenVersion 도입 시점에 반영한다.
+    res.json({ ok: true });
   });
 
   // 개발 환경 전용 운영자 전환(프로덕션/Vercel에서는 비활성)
@@ -433,11 +446,32 @@ export async function createApiApp() {
     const expectedBootstrap = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
     const supplied = Buffer.from(bootstrapToken, 'utf8');
     const expected = Buffer.from(expectedBootstrap, 'utf8');
+    // 등록 코드 입력 여부와 서버 설정 유효성을 먼저 판단해, 잘못된 코드로 조용히 가입시키지 않게 함(U-03).
+    const bootstrapRequested = bootstrapToken.length > 0;
+    const bootstrapConfigured = expected.length >= 32;
     const validBootstrap = db.members.length === 0
-      && expected.length >= 32
+      && bootstrapConfigured
       && supplied.length === expected.length
       && timingSafeEqual(supplied, expected);
     const finalRole: RbacRole = validBootstrap ? 'OWNER' : 'VIEWER';
+
+    // 등록 코드를 입력했는데 서버에 설정이 없거나(32자 미만) 유효하지 않으면 열람자로 조용히
+    // 가입시키지 않고 명확한 오류를 반환해 운영자가 설정을 복구할 수 있게 안내함(U-03).
+    if (bootstrapRequested && !bootstrapConfigured) {
+      console.warn('[SecuFlow] OWNER_BOOTSTRAP_TOKEN이 없거나 32자 미만입니다.');
+      res.status(503).json({
+        code: 'BOOTSTRAP_NOT_CONFIGURED',
+        message: '초기 관리자 등록이 설정되지 않았습니다. 시스템 관리자에게 문의하세요.',
+      });
+      return;
+    }
+    if (bootstrapRequested && !validBootstrap) {
+      res.status(403).json({
+        code: 'BOOTSTRAP_REJECTED',
+        message: '등록 코드가 올바르지 않거나 이미 관리자가 등록되어 있습니다.',
+      });
+      return;
+    }
 
     if (db.members.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
       res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });

@@ -29,8 +29,17 @@ import {
   computeDdayInfo,
   isDateInPeriod,
 } from '../shared/risk';
-import type { PeriodPreset, WorkspaceSnapshot } from '../shared/types';
+import type { Asset, PeriodPreset, WorkspaceSnapshot } from '../shared/types';
 import { StatusBadge } from './StatusBadge';
+import { OnboardingChecklist } from './OnboardingChecklist';
+
+// 지표 표시 헬퍼: 측정 대상이 없으면 "데이터 없음"을 반환해 가짜 100%를 만들지 않게 함(U-01).
+export function formatRate(done: number, total: number): string {
+  // 전체 건수가 0이면 계산 자체가 의미 없으므로 가짜 100%를 만들지 않고 안내 문구를 반환함
+  if (total <= 0) return '데이터 없음';
+  // 정상 데이터면 반올림한 백분율 문자열을 반환함
+  return `${Math.round((done / total) * 100)}%`;
+}
 
 export type NavTab =
   | 'organization'
@@ -66,6 +75,7 @@ interface DashboardViewProps {
   onQuickCloseVuln: (vulnId: string) => Promise<void>;
   onQuickBlockShadowIt: (shadowId: string) => Promise<void>;
   onExportAssetsCsv: () => void;
+  onOpenTenantSettings?: () => void;
 }
 
 export function DashboardView({
@@ -79,6 +89,7 @@ export function DashboardView({
   onQuickCloseVuln,
   onQuickBlockShadowIt,
   onExportAssetsCsv,
+  onOpenTenantSettings,
 }: DashboardViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -141,12 +152,13 @@ export function DashboardView({
         calculateAssetRisk(a, workspace.vulnerabilities, workspace.tenant).isUnacceptable
     );
 
-    const soaDone = workspace.soaControls.filter((c) => c.status === '이행완료').length;
-    const soaTotal = workspace.soaControls.length || 1;
-    const soaPct = Math.round((soaDone / soaTotal) * 100);
+    const evaluatedSoaControls = workspace.soaControls.filter((c) => c.status !== '미이행');
+    const soaTotal = evaluatedSoaControls.length;
+    const soaDone = evaluatedSoaControls.filter((c) => c.status === '이행완료').length;
+    const soaPct = soaTotal > 0 ? Math.round((soaDone / soaTotal) * 100) : 0;
     const scStats = calculateSelfCheckStats(workspace.selfCheckQuestions);
-    const combinedReadiness = Math.round((soaPct + scStats.pct) / 2);
-    const avgProgress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 100;
+    const combinedReadiness = soaTotal > 0 ? Math.round((soaPct + scStats.pct) / 2) : 0;
+    const avgProgress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
     const opsOpen = workspace.opsReports.filter(
       (r) => r.stage === '접수됨' || r.stage === '관찰중'
@@ -156,7 +168,7 @@ export function DashboardView({
     const compApplicable = workspace.complianceItems.filter((c) => c.status !== '해당없음');
     const compDone = compApplicable.filter((c) => c.status === '준수').length;
     const compRate =
-      compApplicable.length > 0 ? Math.round((compDone / compApplicable.length) * 100) : 100;
+      compApplicable.length > 0 ? Math.round((compDone / compApplicable.length) * 100) : 0;
     const compGaps = compApplicable.filter(
       (c) => c.status === '미준수' || c.status === '보완필요'
     ).length;
@@ -174,29 +186,26 @@ export function DashboardView({
       unapprovedShadowIts,
       unacceptableRisks,
       soaDone,
-      soaTotal: workspace.soaControls.length,
+      soaTotal,
       combinedReadiness,
       avgProgress,
       opsOpen,
       opsReported,
       compRate,
+      compDone,
       compGaps,
+      compTotal: compApplicable.length,
     };
   }, [workspace, scoped]);
 
   const deptRows = useMemo(() => {
-    const itAssets = workspace.assets.filter((a) => a.location.includes('IT팀'));
-    const secAssets = workspace.assets.filter((a) => a.location.includes('보안팀'));
-    const devAssets = workspace.assets.filter((a) => a.location.includes('개발팀'));
-    const otherAssets = workspace.assets.filter(
-      (a) =>
-        !a.location.includes('IT팀') &&
-        !a.location.includes('보안팀') &&
-        !a.location.includes('개발팀')
-    );
-
-    const calcDeptCompliance = (list: typeof workspace.assets) => {
-      if (list.length === 0) return 100;
+    // 신규 워크스페이스는 등록된 부서가 없으므로 빈 목록을 반환한다(U-01).
+    if (workspace.departments.length === 0) {
+      return [];
+    }
+    const calcDeptCompliance = (list: Asset[]) => {
+      // 데이터가 없으면 가짜 100%를 만들지 않고 0(미평가)으로 처리한다(U-01).
+      if (list.length === 0) return 0;
       const cleanCount = list.filter((a) => {
         const risk = calculateAssetRisk(a, workspace.vulnerabilities, workspace.tenant);
         return a.status !== '반납대기' && !risk.isUnacceptable;
@@ -204,33 +213,32 @@ export function DashboardView({
       return Math.round((cleanCount / list.length) * 100);
     };
 
-    return [
-      {
-        name: 'IT팀 · 클라우드·인프라',
-        count: itAssets.length,
-        score: calcDeptCompliance(itAssets),
+    // 실제 등록된 부서를 기준으로 자산을 부서별로 묶어 현황을 계산한다(U-01).
+    const assetsByDept = new Map<string, Asset[]>();
+    for (const a of workspace.assets) {
+      const owner = a.ownerId ? workspace.members.find((m) => m.id === a.ownerId) : undefined;
+      const deptName =
+        owner?.departmentId
+          ? workspace.departments.find((d) => d.id === owner.departmentId)?.name ?? owner.dept
+          : owner?.dept ?? a.location;
+      if (!deptName) continue;
+      const bucket = assetsByDept.get(deptName) ?? [];
+      bucket.push(a);
+      assetsByDept.set(deptName, bucket);
+    }
+
+    const rows: Array<{ name: string; count: number; score: number; barClass: string }> = [];
+    for (const d of workspace.departments) {
+      const list = assetsByDept.get(d.name) ?? [];
+      rows.push({
+        name: d.name,
+        count: list.length,
+        score: calcDeptCompliance(list),
         barClass: 'bg-indigo-600',
-      },
-      {
-        name: '보안팀 · 관제·네트워크',
-        count: secAssets.length,
-        score: calcDeptCompliance(secAssets),
-        barClass: 'bg-emerald-600',
-      },
-      {
-        name: '개발팀 · 단말·IAM 권한',
-        count: devAssets.length,
-        score: calcDeptCompliance(devAssets),
-        barClass: 'bg-amber-500',
-      },
-      {
-        name: '마케팅·법무·총무팀',
-        count: otherAssets.length,
-        score: calcDeptCompliance(otherAssets),
-        barClass: 'bg-slate-700',
-      },
-    ];
-  }, [workspace.assets, workspace.vulnerabilities, workspace.tenant]);
+      });
+    }
+    return rows;
+  }, [workspace.assets, workspace.members, workspace.departments, workspace.vulnerabilities, workspace.tenant]);
 
   const alerts = useMemo(() => {
     const list: Array<{
@@ -320,16 +328,27 @@ export function DashboardView({
     });
   }, [scoped.offboardings, workspace.members, searchQuery, statusFilter]);
 
-  const totalAssets = workspace.assets.length || 1;
-  const highPct = Math.round((stats.highCia.length / totalAssets) * 100);
-  const midPct = Math.round((stats.midCia.length / totalAssets) * 100);
-  const lowPct = Math.max(0, 100 - highPct - midPct);
-  const overallDeptCompliance = Math.round(
-    deptRows.reduce((acc, r) => acc + r.score, 0) / deptRows.length
-  );
+  const totalAssets = workspace.assets.length;
+  const hasAssets = totalAssets > 0;
+  const highPct = hasAssets ? Math.round((stats.highCia.length / totalAssets) * 100) : 0;
+  const midPct = hasAssets ? Math.round((stats.midCia.length / totalAssets) * 100) : 0;
+  const lowPct = hasAssets ? Math.round((stats.lowCia.length / totalAssets) * 100) : 0;
+  const overallDeptCompliance =
+    deptRows.length > 0 ? Math.round(deptRows.reduce((acc, r) => acc + r.score, 0) / deptRows.length) : 0;
 
   return (
     <div className="space-y-6">
+      {/* 시작 체크리스트: 신규 워크스페이스에서 다음 행동을 안내한다(U-02). */}
+      <OnboardingChecklist
+        departmentCount={workspace.departments.length}
+        memberCount={workspace.members.length}
+        assetCount={workspace.assets.length}
+        checkCount={workspace.selfCheckQuestions.length}
+        companyNamed={workspace.tenant.name.trim() !== '' && workspace.tenant.name !== '내 회사'}
+        onNavigate={onNavigate}
+        onOpenTenantSettings={onOpenTenantSettings}
+      />
+
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -403,7 +422,7 @@ export function DashboardView({
                 {stats.unapprovedShadowIts.length}건
               </strong>
             </span>
-            <span className="font-semibold text-indigo-600">평균 {stats.avgProgress}%</span>
+            <span className="font-semibold text-indigo-600">{stats.avgProgress > 0 ? `평균 ${stats.avgProgress}%` : '—'}</span>
           </div>
         </button>
 
@@ -418,8 +437,8 @@ export function DashboardView({
               <Bug className="w-4 h-4" />
             </div>
             <StatusBadge
-              label={stats.openVulns.length > 0 ? '즉시 조치 필요' : '진단 양호'}
-              tone={stats.openVulns.length > 0 ? 'danger' : 'success'}
+              label={stats.openVulns.length > 0 ? '즉시 조치 필요' : '데이터 없음'}
+              tone={stats.openVulns.length > 0 ? 'danger' : 'info'}
             />
           </div>
           <div className="mt-4">
@@ -493,10 +512,10 @@ export function DashboardView({
             <div className="text-xs font-medium text-slate-500">ISMS-P 통합 인증 준비율</div>
             <div className="flex items-baseline gap-2.5 mt-1 tabular-nums">
               <span className="text-2xl font-bold text-indigo-600">
-                {stats.combinedReadiness}%
+                {stats.soaTotal > 0 ? `${stats.combinedReadiness}%` : '데이터 없음'}
               </span>
               <span className="text-xs font-medium text-slate-500">
-                통제 이행 {stats.soaDone}/{stats.soaTotal}건
+                {stats.soaTotal > 0 ? `통제 이행 ${stats.soaDone}/${stats.soaTotal}건` : '통제 이행 —'}
               </span>
             </div>
           </div>
@@ -549,7 +568,7 @@ export function DashboardView({
               개인정보보호법 · 정보통신망법 · AI 기본법 준수
             </div>
             <div className="text-base font-bold text-slate-900 mt-1 tabular-nums">
-              법규 준수율 {stats.compRate}% · 보완 필요 {stats.compGaps}건
+              법규 준수율 {stats.compTotal > 0 ? formatRate(stats.compDone, stats.compTotal) : '데이터 없음'} · 보완 필요 {stats.compGaps}건
             </div>
             <p className="text-xs text-slate-500 mt-1">
               침해 24h(KISA) · 유출 72h(개인정보위) 신고 시한 계산기 및 AI 법무 Gap 진단 제공
@@ -574,7 +593,7 @@ export function DashboardView({
                 </h2>
               </div>
               <span className="text-xs font-semibold text-indigo-700 tabular-nums">
-                보안 준수율 {overallDeptCompliance}%
+                보안 준수율 {deptRows.length > 0 ? `${overallDeptCompliance}%` : '데이터 없음'}
               </span>
             </div>
 
@@ -607,14 +626,24 @@ export function DashboardView({
                 정보자산 보안중요도(CIA) 등급 분포
               </span>
               <span className="text-slate-500">
-                상 {stats.highCia.length}건 ({highPct}%) · 중 {stats.midCia.length}건 (
-                {midPct}%) · 하 {stats.lowCia.length}건
+                {hasAssets ? (
+                  <>
+                    상 {stats.highCia.length}건 ({highPct}%) · 중 {stats.midCia.length}건 (
+                    {midPct}%) · 하 {stats.lowCia.length}건
+                  </>
+                ) : (
+                  '등록된 정보자산이 없습니다.'
+                )}
               </span>
             </div>
             <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
-              <div style={{ width: `${highPct}%` }} className="bg-rose-500 h-full" />
-              <div style={{ width: `${midPct}%` }} className="bg-amber-400 h-full" />
-              <div style={{ width: `${lowPct}%` }} className="bg-emerald-500 h-full" />
+              {hasAssets && (
+                <>
+                  <div style={{ width: `${highPct}%` }} className="bg-rose-500 h-full" />
+                  <div style={{ width: `${midPct}%` }} className="bg-amber-400 h-full" />
+                  <div style={{ width: `${lowPct}%` }} className="bg-emerald-500 h-full" />
+                </>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-4 mt-2.5 text-[11px] text-slate-500">
               <span>상: 핵심 인프라·개인정보</span>
@@ -721,7 +750,7 @@ export function DashboardView({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse min-w-[720px]">
               <thead>
                 <tr className="border-b border-slate-200 text-[12px] font-semibold text-slate-500 bg-slate-50/70">
                   <th className="py-2.5 px-3">퇴직자 / 부서</th>

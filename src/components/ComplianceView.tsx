@@ -141,11 +141,11 @@ export function ComplianceView({
     const applicable = workspace.complianceItems.filter((c) => c.status !== '해당없음');
     const compliant = applicable.filter((c) => c.status === '준수').length;
     const gaps = applicable.filter((c) => c.status === '미준수' || c.status === '보완필요').length;
-    const rate = applicable.length > 0 ? Math.round((compliant / applicable.length) * 100) : 100;
+    const rate = applicable.length > 0 ? Math.round((compliant / applicable.length) * 100) : 0;
     const aiShadowCount = workspace.shadowIts.filter(
       (s) => s.category === '생성형 AI' && (s.status === '미승인(탐지)' || s.status === '검토중')
     ).length;
-    return { total: workspace.complianceItems.length, compliant, gaps, rate, aiShadowCount };
+    return { total: workspace.complianceItems.length, compliant, gaps, rate, aiShadowCount, applicable: applicable.length };
   }, [workspace.complianceItems, workspace.shadowIts]);
 
   const filteredItems = useMemo(() => {
@@ -229,10 +229,10 @@ export function ComplianceView({
             <Scale className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
-            {summary.rate}%
+            {summary.applicable > 0 ? `${summary.rate}%` : '데이터 없음'}
           </div>
           <div className="mt-1 text-xs text-slate-500 tabular-nums">
-            {summary.compliant}건 준수 / 총 {summary.total}건
+            {summary.applicable > 0 ? `${summary.compliant}건 준수 / 총 ${summary.total}건` : '등록된 법규 평가가 없습니다.'}
           </div>
         </div>
 

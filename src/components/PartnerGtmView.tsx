@@ -1096,7 +1096,7 @@ export function PartnerGtmView({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse min-w-[720px]">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[12px] font-semibold text-slate-600">
                     <th className="py-3 px-4">티어</th>
@@ -1250,7 +1250,7 @@ export function PartnerGtmView({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse min-w-[720px]">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-[12px] font-semibold text-slate-600">
                     <th className="py-3 px-4">구분</th>
