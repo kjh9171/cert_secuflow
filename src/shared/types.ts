@@ -2,14 +2,35 @@ export type RbacRole = 'OWNER' | 'SECURITY_ADMIN' | 'ASSET_OWNER' | 'VIEWER' | '
 
 export type MemberStatus = '재직중' | '퇴직진행' | '퇴직완료';
 
+// P1 (조직·임직원 관리): 조직도 노드. parentId로 상하위 부서를 구성한다(1단계 이상 지원).
+export interface Department {
+  id: string;
+  name: string;
+  parentId?: string | null;
+}
+
+// P1 (조직·임직원 관리): 임직원 이력 이벤트. 입사/부서이동/권한변경/재직상태 변경을
+// 추가(append-only)로 기록하여 이력 추적을 제공한다.
+export type EmployeeEventKind = 'onboard' | 'transfer' | 'role_change' | 'status_change';
+export interface EmployeeEvent {
+  kind: EmployeeEventKind;
+  at: number; // epoch ms
+  from?: string;
+  to: string;
+}
+
 export interface Member {
   id: string;
   name: string;
   email: string;
-  dept: string;
+  dept: string; // 하위 호환용 부서명(문자열). departmentId가 조직도 기준이다
   roleTitle: string;
   rbacRole: RbacRole;
   status: MemberStatus;
+  // P1: 조직도(Department) 연결. 기존 데이터는 로드 시 reconcileDepartments로 자동 보정
+  departmentId?: string;
+  // P1: 입사·부서이동·권한변경·상태 변경 이력(추가 전용)
+  history?: EmployeeEvent[];
   // 서버 내부에만 저장되는 scrypt 해시. API 응답에서는 제거됨
   passwordHash?: string;
 }
@@ -39,6 +60,35 @@ export interface Asset {
   treatment: RiskTreatmentStrategy;
   mappedControl: string;
   disposalReason?: string;
+}
+
+// P4 (자산·계정 생명주기): 지급·반납·이동 이력. 자산의 현재 ownerId와 별개로 추가 전용 기록
+export type AssetAssignmentAction = 'ASSIGN' | 'RETURN' | 'TRANSFER' | 'DISPOSE';
+export interface AssetAssignment {
+  id: string;
+  assetId: string;
+  memberId: string | null; // RETURN/DISPOSE 시 null 가능
+  action: AssetAssignmentAction;
+  actorId: string;
+  at: string;
+  note?: string;
+  approvalRequestId?: string; // P3 결재와 연결(승인 후 실행 증적)
+}
+
+// P4: 임직원 연결 계정/시스템 권한과 정기 재검토 상태
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'REVOKED' | 'PENDING';
+export interface EmployeeAccount {
+  id: string;
+  memberId: string;
+  provider: string; // SSO, Google Workspace, AWS, CRM ...
+  username: string;
+  privilege: string; // reader, admin ...
+  status: AccountStatus;
+  provisionedAt?: string;
+  revokedAt?: string;
+  lastReviewedAt?: string;
+  reviewDueAt?: string; // 정기 검토 기한(만료 시 대시보드 위험 노출)
+  note?: string;
 }
 
 export type ShadowItCategory =
@@ -100,6 +150,100 @@ export interface Vulnerability {
   evidenceNote?: string;
   exceptionReason?: string;
   exceptionExpiresAt?: string;
+}
+
+// P3 (신청·결재 엔진): 설계서 §4.2 상태 모델
+export type ApprovalStatus =
+  | 'draft' | 'submitted' | 'reviewing'
+  | 'approved' | 'rejected' | 'changes_requested'
+  | 'processing' | 'completed' | 'cancelled' | 'expired';
+export type ApprovalType =
+  | 'ACCESS_GRANT' | 'ASSET_ISSUE' | 'ASSET_RETURN' | 'PRIVILEGED_ACCESS'
+  | 'SECURITY_EXCEPTION' | 'DATA_EXPORT' | 'OFFBOARD_EXCEPTION' | 'RISK_ACCEPTANCE';
+export type ApprovalDecision = 'approve' | 'reject' | 'request_changes';
+
+export interface ApprovalRequest {
+  id: string;
+  tenantId: string;
+  type: ApprovalType;
+  requesterId: string;
+  subjectMemberId?: string; // 신청 대상 임직원(본인 신청은 requesterId와 동일)
+  subjectAssetId?: string;
+  title: string;
+  reason: string;
+  payload: Record<string, unknown>; // 유형별 상세(권한 레벨, 자산 ID 등)
+  status: ApprovalStatus;
+  createdAt: string;
+  updatedAt: string;
+  currentStep: number;
+  executedAt?: string;
+  executedBy?: string;
+  executionNote?: string;
+}
+
+export interface ApprovalStep {
+  id: string;
+  requestId: string;
+  sequence: number;
+  approverId: string; // 지정 결재자(역할 기반은 서버에서 해석)
+  decision?: ApprovalDecision;
+  comment?: string;
+  decidedAt?: string;
+}
+
+export interface ApprovalEvent {
+  id: string;
+  requestId: string;
+  actorId: string;
+  eventType: string; // submit, decide, execute, cancel, reopen ...
+  detail: string;
+  createdAt: string;
+}
+
+// P2 (보안 체크리스트): 템플릿 → 인스턴스 → 태스크 3계층 모델.
+// 기존 Offboarding/OffboardingTask는 퇴사 전용으로 유지하고, 입사·이동·정기점검은 이 모델을 사용한다.
+export type ChecklistCategory = 'ONBOARD' | 'TRANSFER' | 'PERIODIC' | 'OFFBOARD';
+export type ChecklistTaskStatus = '미착수' | '진행중' | '완료' | '해당없음' | '예외승인';
+
+export interface ChecklistTemplate {
+  id: string;
+  category: ChecklistCategory;
+  name: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface ChecklistTemplateItem {
+  id: string;
+  templateId: string;
+  title: string;
+  description: string;
+  required: boolean;
+  defaultAssigneeRole: RbacRole;
+  dueDays: number; // 인스턴스 생성 시 기한 = 생성일 + dueDays
+}
+
+export interface ChecklistInstance {
+  id: string;
+  templateId: string;
+  memberId: string;
+  status: '진행중' | '완료' | '취소';
+  createdBy: string;
+  createdAt: string;
+  dueDate?: string;
+}
+
+export interface ChecklistTask {
+  id: string;
+  instanceId: string;
+  templateItemId: string;
+  title: string;
+  status: ChecklistTaskStatus;
+  assigneeId?: string;
+  dueDate?: string;
+  evidenceNote?: string; // 증적 메모(완료·예외승인 시 필수)
+  completedAt?: string;
+  completedBy?: string;
 }
 
 export type TaskType = 'ACCOUNT_REVOKE' | 'ASSET_RETURN' | 'HANDOVER' | 'NDA_SIGN';
@@ -302,6 +446,9 @@ export interface TenantConfig {
   defaultThreat: 1 | 2 | 3;
   highVulnCount: number;
   allowOwnerSelfApprove: boolean;
+  // P0 (직무분리): 관리자가 '본인 승인 허용'을 명시적으로 켰다는 마커.
+  // 없으면 시드 테넌트는 서버 재시작 시에도 차단이 유지된다(안전 기본값).
+  selfApproveExplicitlyEnabled?: boolean;
   // 운영사 내부 워크스페이스 여부
   isInternal?: boolean;
   // 요금제 및 사용량 한도
@@ -453,6 +600,16 @@ export interface AiPartnerCalibrationResponse {
 export interface WorkspaceSnapshot {
   tenant: TenantConfig;
   members: Member[];
+  departments: Department[];
+  checklistTemplates: ChecklistTemplate[];
+  checklistTemplateItems: ChecklistTemplateItem[];
+  checklistInstances: ChecklistInstance[];
+  checklistTasks: ChecklistTask[];
+  approvalRequests: ApprovalRequest[];
+  approvalSteps: ApprovalStep[];
+  approvalEvents: ApprovalEvent[];
+  assetAssignments: AssetAssignment[];
+  employeeAccounts: EmployeeAccount[];
   assets: Asset[];
   shadowIts: ShadowItItem[];
   scanRules: ScanRule[];

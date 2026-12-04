@@ -8,7 +8,17 @@ import type {
   AuditLogEntry,
   AuditVerificationResult,
   BusinessPlanState,
+  ChecklistInstance,
+  ChecklistTask,
+  ChecklistTemplate,
+  ChecklistTemplateItem,
+  ApprovalEvent,
+  ApprovalRequest,
+  ApprovalStep,
+  AssetAssignment,
+  EmployeeAccount,
   ComplianceItem,
+  Department,
   DesignPartner,
   DocumentType,
   FinancialYearProjection,
@@ -31,9 +41,12 @@ import type {
 } from '../src/shared/types.ts';
 
 // Vercel 서버리스는 파일시스템이 읽기 전용이므로 /tmp만 쓸 수 있다
-const DATA_DIR = process.env.VERCEL
-  ? path.resolve('/tmp', 'secuflow-data')
-  : path.resolve(process.cwd(), 'data');
+// SECUFLOW_DATA_DIR은 테스트 격리와 운영 배포 위치를 위해 명시적 재정의가 가능하다
+const DATA_DIR = process.env.SECUFLOW_DATA_DIR
+  ? path.resolve(process.env.SECUFLOW_DATA_DIR)
+  : process.env.VERCEL
+    ? path.resolve('/tmp', 'secuflow-data')
+    : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.resolve(DATA_DIR, 'secuflow-db.json');
 
 export function createInitialScanRules(): ScanRule[] {
@@ -179,9 +192,90 @@ export function createInitialOffboardingTemplates(): OffboardingTemplateItem[] {
   ];
 }
 
+// P2: 설계서 §3.3의 입사·부서이동·정기점검 체크리스트를 템플릿/항목으로 시드한다.
+export function createInitialChecklistSeeds(): {
+  templates: ChecklistTemplate[];
+  items: ChecklistTemplateItem[];
+} {
+  const defs: Array<{
+    id: string;
+    category: ChecklistTemplate['category'];
+    name: string;
+    description: string;
+    items: Array<{ title: string; description: string; role: RbacRole; dueDays: number; required?: boolean }>;
+  }> = [
+    {
+      id: 'TPL-ONBOARD', category: 'ONBOARD', name: '입사 보안체크리스트',
+      description: '신규 임직원 계정·권한·장비 지급 및 보안서약·교육 이수 확인',
+      items: [
+        { title: '임직원 기본정보 등록 및 소속·직무 확인', description: '인사 마스터에 입사일·부서·직무 등록', role: 'OWNER', dueDays: 0 },
+        { title: '계정 생성 요청 및 승인', description: 'SSO/메일 계정 발급 신청·승인', role: 'SECURITY_ADMIN', dueDays: 1 },
+        { title: '직무 기반 권한 부여', description: '최소권한 원칙에 따른 시스템 접근권한 부여', role: 'SECURITY_ADMIN', dueDays: 2 },
+        { title: '단말 지급 및 자산번호 연결', description: '노트북·모바일 지급 후 자산 대장에 임직원 연결', role: 'ASSET_OWNER', dueDays: 2 },
+        { title: '보안서약·개인정보보호 서약 체결', description: '서약서 징구 및 증적 첨부', role: 'OWNER', dueDays: 3 },
+        { title: '보안·개인정보 교육 이수', description: '입사 교육 완료 증적 등록', role: 'SECURITY_ADMIN', dueDays: 7 },
+        { title: '보안정책·업무규정 고지 확인', description: '정책 고지 및 수령 확인', role: 'SECURITY_ADMIN', dueDays: 3 },
+        { title: '외부 SaaS·원격접속 사용 기준 안내', description: '섀도우 IT 방지 기준 고지', role: 'SECURITY_ADMIN', dueDays: 5 },
+        { title: '보안 담당자 최종 확인', description: '전체 항목 증적 확인 후 최종 검토', role: 'SECURITY_ADMIN', dueDays: 10 },
+      ],
+    },
+    {
+      id: 'TPL-TRANSFER', category: 'TRANSFER', name: '부서·직무 변경 체크리스트',
+      description: '기존 권한 회수 및 신규 직무 권한 승인 확인',
+      items: [
+        { title: '기존 부서·직무 권한 회수 확인', description: '이전 직무 접근권한 회수 증적', role: 'SECURITY_ADMIN', dueDays: 2 },
+        { title: '신규 직무 권한 승인 및 부여', description: '결재 완료 후 신규 권한 부여', role: 'SECURITY_ADMIN', dueDays: 3 },
+        { title: '보유 자산 소유자 확인 및 이관', description: '자산 대장 소유부서 갱신', role: 'ASSET_OWNER', dueDays: 3 },
+        { title: '변경 사유·인사 이력 기록', description: 'EmployeeEvent에 부서이동 이력 기록', role: 'OWNER', dueDays: 1 },
+      ],
+    },
+    {
+      id: 'TPL-PERIODIC', category: 'PERIODIC', name: '재직 중 정기 보안점검',
+      description: '반기별 교육·자산 실사·계정·특권 권한 재검토',
+      items: [
+        { title: '보안교육·서약 갱신', description: '정기 교육 이수 및 서약 갱신 증적', role: 'SECURITY_ADMIN', dueDays: 14 },
+        { title: '자산 실사 및 사용자 확인', description: '배정 자산 실사 후 사용자 확인', role: 'ASSET_OWNER', dueDays: 14 },
+        { title: '계정·권한 정기 검토', description: '미사용 계정·권한 회수 여부 검토', role: 'SECURITY_ADMIN', dueDays: 14 },
+        { title: '특권 계정 검토', description: '관리자·특권 계정 목록 재검증', role: 'OWNER', dueDays: 14 },
+      ],
+    },
+  ];
+
+  const templates: ChecklistTemplate[] = [];
+  const items: ChecklistTemplateItem[] = [];
+  for (const def of defs) {
+    templates.push({
+      id: def.id, category: def.category, name: def.name,
+      description: def.description, enabled: true,
+    });
+    def.items.forEach((item, idx) => {
+      items.push({
+        id: `${def.id}-I${String(idx + 1).padStart(2, '0')}`,
+        templateId: def.id,
+        title: item.title,
+        description: item.description,
+        required: item.required !== false,
+        defaultAssigneeRole: item.role,
+        dueDays: item.dueDays,
+      });
+    });
+  }
+  return { templates, items };
+}
+
 export interface PersistedDatabase {
   tenant: TenantConfig;
   members: Member[];
+  departments: Department[];
+  checklistTemplates: ChecklistTemplate[];
+  checklistTemplateItems: ChecklistTemplateItem[];
+  checklistInstances: ChecklistInstance[];
+  checklistTasks: ChecklistTask[];
+  approvalRequests: ApprovalRequest[];
+  approvalSteps: ApprovalStep[];
+  approvalEvents: ApprovalEvent[];
+  assetAssignments: AssetAssignment[];
+  employeeAccounts: EmployeeAccount[];
   assets: Asset[];
   shadowIts: ShadowItItem[];
   scanRules: ScanRule[];
@@ -971,7 +1065,7 @@ export function createInitialBusinessPlan(partners: DesignPartner[]): BusinessPl
   return calibrateBusinessPlanFromPartners(basePlan, partners);
 }
 
-function createInitialSeedDatabase(): PersistedDatabase {
+export function createInitialSeedDatabase(): PersistedDatabase {
   const initialPartners = createInitialDesignPartners();
   const db: PersistedDatabase = {
     tenant: {
@@ -984,6 +1078,16 @@ function createInitialSeedDatabase(): PersistedDatabase {
       allowOwnerSelfApprove: true,
     },
     members: [],
+    departments: [],
+    checklistTemplates: createInitialChecklistSeeds().templates,
+    checklistTemplateItems: createInitialChecklistSeeds().items,
+    checklistInstances: [],
+    checklistTasks: [],
+    approvalRequests: [],
+    approvalSteps: [],
+    approvalEvents: [],
+    assetAssignments: [],
+    employeeAccounts: [],
     assets: [],
     shadowIts: [],
     scanRules: createInitialScanRules(),
@@ -1270,7 +1374,8 @@ export function loadDatabase(): PersistedDatabase {
 
     // Safe migration if loading a DB created before Shadow IT & PeriodStats were added
     const migrated: PersistedDatabase = {
-      tenant: parsed.tenant ?? seed.tenant,
+      // 이전 운영 DB(tenant.id 없음)는 시드 테넌트로 정규화해야 P0 세션 바인딩 검증이 동작한다.
+      tenant: parsed.tenant ? { ...seed.tenant, ...parsed.tenant, id: parsed.tenant.id ?? seed.tenant.id } : seed.tenant,
       members: parsed.members ?? seed.members,
       assets: parsed.assets ?? seed.assets,
       shadowIts: parsed.shadowIts ?? seed.shadowIts,
@@ -1284,6 +1389,16 @@ export function loadDatabase(): PersistedDatabase {
         ...o,
         blockedAttempts: o.blockedAttempts ?? 0,
       })),
+      departments: parsed.departments ?? seed.departments,
+      checklistTemplates: parsed.checklistTemplates ?? seed.checklistTemplates,
+      checklistTemplateItems: parsed.checklistTemplateItems ?? seed.checklistTemplateItems,
+      checklistInstances: parsed.checklistInstances ?? [],
+      checklistTasks: parsed.checklistTasks ?? [],
+      approvalRequests: parsed.approvalRequests ?? [],
+      approvalSteps: parsed.approvalSteps ?? [],
+      approvalEvents: parsed.approvalEvents ?? [],
+      assetAssignments: parsed.assetAssignments ?? [],
+      employeeAccounts: parsed.employeeAccounts ?? [],
       soaControls: parsed.soaControls ?? seed.soaControls,
       selfCheckQuestions: parsed.selfCheckQuestions ?? seed.selfCheckQuestions,
       opsReports: parsed.opsReports ?? seed.opsReports,
@@ -1296,6 +1411,22 @@ export function loadDatabase(): PersistedDatabase {
         ? recalculateBusinessFinancials(parsed.businessPlan)
         : seed.businessPlan,
     };
+
+    // P0 (S5, 직무분리 BR-13): 시드 테넌트의 '등록자 본인 승인'은 명시적 관리자 선택이 아닌 한 차단이 기본이다.
+    // 기존 운영 데이터에 true가 저장되어 있을 수 있어 로드 시 강제 보정(안전 기본값).
+    // 관리자가 /api/tenant으로 명시적으로 허용한 경우(selfApproveExplicitlyEnabled)만 존중한다.
+    if (
+      migrated.tenant.id === 'secuflow' &&
+      migrated.tenant.allowOwnerSelfApprove !== false &&
+      !migrated.tenant.selfApproveExplicitlyEnabled
+    ) {
+      migrated.tenant.allowOwnerSelfApprove = false;
+    }
+
+    // P1 (조직·임직원 관리): 이전 운영 데이터(부서 문자열만 있는 멤버)는 부서 엔티티를
+    // 자동 유추해 연결한다. 데이터 손실 없이 구조만 업그레이드(레이지 마이그레이션).
+    reconcileDepartments(migrated);
+
     return migrated;
   } catch {
     const seed = createInitialSeedDatabase();
@@ -1359,9 +1490,12 @@ export function saveDatabase(db: PersistedDatabase): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
+  // (S4) 비시드 테넌트는 전용 파일에 저장해 단일 DB_FILE이 서로의 데이터를 덮어쓰는 것을 방지한다.
+  // 시드(기본 운영) 테넌트는 기존 DB_FILE 경로를 그대로 유지해 데이터 보존을 보장한다.
+  const targetFile = isRegisteredNonSeedTenant(db) ? tenantDbFile(db.tenant.id) : DB_FILE;
   const tmpFile = path.resolve(DATA_DIR, `secuflow-db.${process.pid}.tmp.json`);
   fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmpFile, DB_FILE);
+  fs.renameSync(tmpFile, targetFile);
 
   // 원격 쓰기는 표시만 해 두고 응답 직전 flush에서 커밋(동기 호출부 수정 불필요)
   if (isDatabaseEnabled()) {
@@ -1370,9 +1504,19 @@ export function saveDatabase(db: PersistedDatabase): void {
   }
 }
 
-// ── 멀티테넌트: 고객별 상태 맵 ─────────────────────────────────────────
+// ── 멀티테넌트: 고객별 상태 맵 + 영속 레지스트리 ────────────────────────
 const tenantStates = new Map<string, PersistedDatabase>();
 let activeTenantId = 'secuflow';
+
+const TENANT_REGISTRY_FILE = path.resolve(DATA_DIR, 'secuflow-tenants.json');
+
+export function tenantDbFile(id: string): string {
+  return path.resolve(DATA_DIR, `secuflow-db.${id}.json`);
+}
+
+export function isRegisteredNonSeedTenant(db: PersistedDatabase): boolean {
+  return Boolean(db.tenant?.id && db.tenant.id !== 'secuflow' && tenantStates.has(db.tenant.id));
+}
 
 export function getActiveTenantId(): string {
   return activeTenantId;
@@ -1390,8 +1534,55 @@ export function getAllTenantStates(): Record<string, PersistedDatabase> {
   return result;
 }
 
+// 등록된(비시드) 테넌트 하나를 전용 파일 + 레지스트리에 쓴다. 기존 데이터는 보존된다.
+export function persistTenantState(state: PersistedDatabase): void {
+  if (state.tenant.id === 'secuflow') return; // 시드는 saveDatabase로 관리
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  const tmpFile = path.resolve(DATA_DIR, `secuflow-db.${state.tenant.id}.${process.pid}.tmp.json`);
+  fs.writeFileSync(tmpFile, JSON.stringify(state, null, 2), 'utf8');
+  fs.renameSync(tmpFile, tenantDbFile(state.tenant.id));
+
+  const registry = loadTenantRegistry();
+  if (!registry.some((r) => r.id === state.tenant.id)) {
+    registry.push({ id: state.tenant.id, name: state.tenant.name });
+  } else {
+    const entry = registry.find((r) => r.id === state.tenant.id)!;
+    entry.name = state.tenant.name;
+  }
+  fs.writeFileSync(TENANT_REGISTRY_FILE, JSON.stringify(registry, null, 2), 'utf8');
+}
+
+export function loadTenantRegistry(): Array<{ id: string; name: string }> {
+  if (!fs.existsSync(TENANT_REGISTRY_FILE)) return [];
+  try {
+    const raw = fs.readFileSync(TENANT_REGISTRY_FILE, 'utf8');
+    return JSON.parse(raw) as Array<{ id: string; name: string }>;
+  } catch {
+    return [];
+  }
+}
+
+// 서버 기동 시 레지스트리에 등록된 테넌트 상태를 전용 파일에서 다시 불러온다(재기동 소실 방지).
+export function hydrateTenantStates(): void {
+  for (const entry of loadTenantRegistry()) {
+    const file = tenantDbFile(entry.id);
+    if (!fs.existsSync(file)) continue;
+    try {
+      const state = JSON.parse(fs.readFileSync(file, 'utf8')) as PersistedDatabase;
+      // P1: 이전 형식(부서 없음) 고객 데이터는 부서 엔티티로 자동 보정해 재기동에도 보존
+      reconcileDepartments(state);
+      tenantStates.set(entry.id, state);
+    } catch {
+      // 파일 손상 시 건너뛰기(로그는 운영자 확인용)
+    }
+  }
+}
+
 export function registerTenantState(id: string, state: PersistedDatabase, activate = false): void {
   tenantStates.set(id, state);
+  persistTenantState(state); // (S4) 등록 즉시 영속화해 재기동 시에도 유지된다
   if (activate) {
     activeTenantId = id;
   }
@@ -1401,6 +1592,7 @@ export function activateTenant(id: string): PersistedDatabase | null {
   const state = tenantStates.get(id);
   if (!state) return null;
   activeTenantId = id;
+  persistTenantState(state); // 활성화 상태도 영속화
   return state;
 }
 
@@ -1408,16 +1600,102 @@ export function deleteTenantState(id: string): PersistedDatabase | null {
   const state = tenantStates.get(id);
   if (!state) return null;
   tenantStates.delete(id);
+
+  // 레지스트리에서 제거하고 전용 파일도 정리한다. 시드 데이터(DB_FILE)에는 손대지 않는다.
+  const registry = loadTenantRegistry().filter((r) => r.id !== id);
+  fs.writeFileSync(TENANT_REGISTRY_FILE, JSON.stringify(registry, null, 2), 'utf8');
+  try {
+    if (fs.existsSync(tenantDbFile(id))) fs.unlinkSync(tenantDbFile(id));
+  } catch {
+    // 파일 삭제 실패는 무시(데이터 보존 우선)
+  }
   return state;
 }
 
-export function buildWorkspaceSnapshot(db: PersistedDatabase): WorkspaceSnapshot {
+// P0 (S7) 역할 기반 데이터 범위(ABAC): 운영자 전용 파트너·재무 시뮬레이터는
+// 비-OWNER에게는 노출하지 않는다. role 전달 없이 호출하면(기존 동작) 전체를 반환한다.
+function redactedBusinessPlan(plan: PersistedDatabase['businessPlan']): PersistedDatabase['businessPlan'] {
+  return {
+    pricingTiers: plan.pricingTiers,
+    financialYears: (plan.financialYears ?? []).map((y) => ({
+      ...y,
+      customers: { starter: 0, growth: 0, business: 0, enterprise: 0 },
+      annualCostManwon: 0,
+      baselineMrrManwon: 0,
+      baselineArrManwon: 0,
+      calibratedMrrManwon: 0,
+      calibratedArrManwon: 0,
+      calibratedNetProfitManwon: 0,
+    })),
+    monthlyChurnPct: plan.monthlyChurnPct,
+    targetPilotConversionPct: plan.targetPilotConversionPct,
+    lastCalibratedAt: '',
+    calibrationSourceNote: '비권한 범위 — 집계값만 노출',
+  };
+}
+
+// P1 (조직·임직원 관리): 부서 엔티티와 멤버의 dept 문자열 정합성 보장.
+// - 등록된 부서에 없는 부서명이 있는 멤버가 있으면 부서 엔티티를 자동 생성(DEPT-<n>)
+// - departmentId가 없는 멤버는 이름 일치로 기존 부서에 연결(이전 운영 데이터 보존)
+export function reconcileDepartments(db: PersistedDatabase): void {
+  if (!Array.isArray(db.departments)) db.departments = [];
+  for (const member of db.members) {
+    const deptName = member.dept.trim();
+    if (!deptName) continue;
+    let dept = db.departments.find((d) => d.name.toLowerCase() === deptName.toLowerCase());
+    if (!dept) {
+      const nextNum = String(nextDepartmentSeq(db.departments)).padStart(2, '0');
+      dept = { id: `DEPT-${nextNum}`, name: member.dept };
+      db.departments.push(dept);
+    }
+    if (member.departmentId !== dept.id) {
+      member.departmentId = dept.id;
+    }
+  }
+}
+
+// 부서 ID 연속번호: 기존 최대 번호 + 1(삭제 후 재사용 방지)
+function nextDepartmentSeq(departments: Department[]): number {
+  return departments.reduce((max, d) => {
+    const n = Number.parseInt(d.id.replace(/\D/g, ''), 10);
+    return Number.isFinite(n) && n > max ? n : max;
+  }, 0) + 1;
+}
+
+// P1: 부서명을 기준으로 엔티티를 조회하거나 생성(대소문자 무시)해 반환한다.
+export function ensureDepartment(db: PersistedDatabase, name: string): Department {
+  if (!Array.isArray(db.departments)) db.departments = [];
+  const trimmed = name.trim();
+  let dept = db.departments.find((d) => d.name.toLowerCase() === trimmed.toLowerCase());
+  if (!dept) {
+    const nextNum = String(nextDepartmentSeq(db.departments)).padStart(2, '0');
+    dept = { id: `DEPT-${nextNum}`, name: trimmed };
+    db.departments.push(dept);
+  }
+  return dept;
+}
+
+export function buildWorkspaceSnapshot(db: PersistedDatabase, role?: RbacRole): WorkspaceSnapshot {
   hydrateCurrentHalfPeriod(db);
   const auditVerification = verifyAuditChain(db.auditLogs);
+  // P0 (S7): 미인증·역할 누락 요청은 OWNER 전용 데이터를 못 보는 '닫혀 있는 쪽으로 실패'가 기본이다.
+  const operatorOnlyVisible = role !== 'OWNER';
   return {
     tenant: db.tenant,
     // 비밀번호 해시는 어떤 응답에도 포함하지 않음(T-09)
     members: db.members.map(toPublicMember),
+    // P1 (조직·임직원 관리): 조직도 데이터. 부서명은 민감정보가 아니므로 전 역할 노출
+    departments: db.departments,
+    // P2 (보안 체크리스트): 템플릿·실행건·태스크를 프런트엔드에 제공
+    checklistTemplates: db.checklistTemplates,
+    checklistTemplateItems: db.checklistTemplateItems,
+    checklistInstances: db.checklistInstances,
+    checklistTasks: db.checklistTasks,
+    approvalRequests: db.approvalRequests,
+    approvalSteps: db.approvalSteps,
+    approvalEvents: db.approvalEvents,
+    assetAssignments: db.assetAssignments,
+    employeeAccounts: db.employeeAccounts,
     assets: db.assets,
     shadowIts: db.shadowIts,
     scanRules: db.scanRules,
@@ -1435,8 +1713,10 @@ export function buildWorkspaceSnapshot(db: PersistedDatabase): WorkspaceSnapshot
       b.issuedAt.localeCompare(a.issuedAt)
     ),
     periodRecords: db.periodRecords,
-    designPartners: db.designPartners,
-    businessPlan: recalculateBusinessFinancials(db.businessPlan),
+    designPartners: operatorOnlyVisible ? [] : db.designPartners,
+    businessPlan: operatorOnlyVisible
+      ? redactedBusinessPlan(db.businessPlan)
+      : recalculateBusinessFinancials(db.businessPlan),
     auditVerification,
   };
 }

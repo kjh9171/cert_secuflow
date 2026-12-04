@@ -110,3 +110,25 @@ test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () =
     else process.env.SESSION_SECRET = original;
   }
 });
+
+
+test('공개 회원가입은 요청한 특권 역할과 무관하게 열람자 권한으로 제한된다', async () => {
+  // 공개 가입은 기본 VIEWER이며, 멤버가 0명이고 일회성 부트스트랩 코드가 맞을 때만 OWNER를 허용한다.
+  const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
+  assert.match(source, /const finalRole: RbacRole = validBootstrap \? 'OWNER' : 'VIEWER'/);
+  assert.match(source, /db\.members\.length === 0/);
+  assert.match(source, /OWNER_BOOTSTRAP_TOKEN/);
+  assert.doesNotMatch(source, /!db\.members\.some\(\(m\) => m\.passwordHash\)/);
+});
+
+test('퇴직완료 계정은 비밀번호가 맞아도 로그인과 기존 세션 사용이 차단된다', async () => {
+  const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
+  assert.match(source, /member\.status === '퇴직완료'/);
+  assert.match(source, /code: 'SESSION_REVOKED'/);
+});
+
+test('관리자 임직원 생성 응답은 공개 멤버 객체를 사용한다', async () => {
+  const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
+  // P0 (S7): 스냅샷 호출은 인증된 직원의 역할을 전달해야 한다(역할 누락 시 마스킹 미적용)
+  assert.match(source, /res\.status\(201\)\.json\(\{ member: toPublicMember\(newMember\), workspace: buildWorkspaceSnapshot\(db, actor\.rbacRole\) \}\)/);
+});

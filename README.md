@@ -104,6 +104,7 @@ cert_secuflow/
 |---|:-:|---|---|
 | `DATABASE_URL` | 필수 | Neon Postgres 연결 문자열. 없으면 서버 기동/요청이 실패(휘발성 저장 금지) | — |
 | `SESSION_SECRET` | 필수 | 세션 HMAC 서명 키(32자 이상). 없거나 공개 데모 값이면 기동 거부(fail-closed) | — |
+| `OWNER_BOOTSTRAP_TOKEN` | 최초 Owner 생성 시 선택 | 32자 이상 일회성 초기 관리자 등록 코드. 최초 멤버가 0명일 때만 Owner 생성에 사용 | — |
 | `GEMINI_API_KEY` | AI 기능만 | Gemini API 키 | 미설정 시 AI 엔드포인트 503 |
 | `PORT` | 선택 | 로컬 서버 포트 | `3000` |
 | `DISABLE_HMR` | 선택 | `true`면 Vite HMR/감시 비활성 | `false` |
@@ -119,6 +120,7 @@ npm run lint              # 타입 검사
 PORT=3001 npm run dev     # http://localhost:3001
 ```
 - 로그인은 **이메일 + 비밀번호**로만 가능합니다(자동 Owner 로그인 제거). 실제 계정은 **회원가입**(`/api/auth/signup` 또는 로그인 화면의 회원가입)으로 생성하며, 로그인 후 `/api/auth/password`로 변경하세요(새 비밀번호 12자 이상).
+- 공개 회원가입은 기본 `VIEWER` 권한입니다. 최초 Owner를 만들려면 Vercel 환경변수 `OWNER_BOOTSTRAP_TOKEN`에 32자 이상 임의 값을 설정하고, 최초 가입 화면에 같은 값을 입력하세요. 최초 멤버 생성 후 해당 환경변수를 제거하거나 회전하세요. 이후 특권 역할은 인증된 Owner가 임직원 관리 화면에서 부여합니다.
 - "운영자 전환"은 개발 빌드에서만 노출되며 Vercel 프로덕션에서는 비활성입니다.
 - `DATABASE_URL`을 설정하면 로컬도 Neon 상태를 그대로 사용하므로 **운영 데이터와 공유**됩니다. 실험 시에는 미설정 상태에서 로컬 DB를 쓰세요.
 - `PORT` 기본값 3000이 다른 앱(Docker 등)과 충돌하면 `PORT=3001`로 지정합니다.
