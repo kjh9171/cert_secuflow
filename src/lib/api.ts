@@ -1,4 +1,5 @@
 import type {
+  AccountStatus,
   AiComplianceReviewResponse,
   AiCopilotResponse,
   AiExecutiveReportResponse,
@@ -7,10 +8,23 @@ import type {
   Asset,
   AssetCategory,
   AssetStatus,
+  AssetAssignmentAction,
+  ApprovalDecision,
+  ApprovalRequest,
+  ApprovalStatus,
+  ApprovalType,
   AuditVerificationResult,
   BusinessPlanState,
+  ChecklistCategory,
+  ChecklistInstance,
+  ChecklistTask,
+  ChecklistTaskStatus,
+  ChecklistTemplate,
+  ChecklistTemplateItem,
   CiaGrade,
   ComplianceItem,
+  Department,
+  EmployeeAccount,
   ComplianceLaw,
   ComplianceStatus,
   CoreSprintVerificationResult,
@@ -924,4 +938,160 @@ export function aiPartnerCalibration() {
   return request<AiPartnerCalibrationResponse>('/api/ai/partner-calibration', {
     method: 'POST',
   });
+}
+
+// ── P1 조직·임직원 관리 ──────────────────────────────────────────────
+export function fetchDepartments() {
+  return request<{ departments: Department[] }>('/api/departments');
+}
+
+export function createDepartment(payload: { name: string; parentId?: string | null }) {
+  return request<{ department: Department }>('/api/departments', {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+}
+
+export function updateDepartment(id: string, payload: { name?: string; parentId?: string | null }) {
+  return request<{ department: Department }>(`/api/departments/${encodeURIComponent(id)}`, {
+    method: 'PUT', body: JSON.stringify(payload),
+  });
+}
+
+export function deleteDepartment(id: string) {
+  return request<{ ok: boolean }>(`/api/departments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+// ── P2 보안 체크리스트 ──────────────────────────────────────────────
+export function fetchChecklistTemplates() {
+  return request<{ templates: ChecklistTemplate[]; items: ChecklistTemplateItem[] }>('/api/checklists/templates');
+}
+
+export function createChecklistInstance(payload: { templateId: string; memberId: string; assignees?: Record<string, string> }) {
+  return request<{ instance: ChecklistInstance; tasks: ChecklistTask[] }>('/api/checklists/instances', {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+}
+
+export function fetchChecklistInstances(memberId?: string) {
+  const query = memberId ? `?memberId=${encodeURIComponent(memberId)}` : '';
+  return request<{ instances: ChecklistInstance[]; tasks: ChecklistTask[] }>(`/api/checklists/instances${query}`);
+}
+
+export function updateChecklistTask(id: string, payload: {
+  status?: ChecklistTaskStatus; assigneeId?: string; dueDate?: string; evidenceNote?: string;
+}) {
+  return request<{ task: ChecklistTask }>(`/api/checklists/tasks/${encodeURIComponent(id)}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  });
+}
+
+export function cancelChecklistInstance(id: string) {
+  return request<{ instance: ChecklistInstance }>(`/api/checklists/instances/${encodeURIComponent(id)}/cancel`, {
+    method: 'POST', body: JSON.stringify({}),
+  });
+}
+
+// ── P3 신청·결재 ────────────────────────────────────────────────────
+export function fetchApprovals() {
+  return request<{
+    requests: ApprovalRequest[];
+    steps: Array<{ id: string; requestId: string; sequence: number; approverId: string; decision?: ApprovalDecision; comment?: string }>;
+    events: Array<{ id: string; requestId: string; actorId: string; eventType: string; detail: string; createdAt: string }>;
+  }>('/api/approvals');
+}
+
+export function createApproval(payload: {
+  type: ApprovalType; title: string; reason: string; subjectMemberId?: string; subjectAssetId?: string; payload?: Record<string, unknown>;
+}) {
+  return request<{ request: ApprovalRequest }>('/api/approvals', {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+}
+
+export function submitApproval(id: string) {
+  return request<{ request: ApprovalRequest }>(`/api/approvals/${encodeURIComponent(id)}/submit`, {
+    method: 'POST', body: JSON.stringify({}),
+  });
+}
+
+export function decideApproval(id: string, decision: ApprovalDecision, comment: string) {
+  return request<{ request: ApprovalRequest }>(`/api/approvals/${encodeURIComponent(id)}/decisions`, {
+    method: 'POST', body: JSON.stringify({ decision, comment }),
+  });
+}
+
+export function executeApproval(id: string, executionNote: string) {
+  return request<{ request: ApprovalRequest }>(`/api/approvals/${encodeURIComponent(id)}/execute`, {
+    method: 'POST', body: JSON.stringify({ executionNote }),
+  });
+}
+
+export function cancelApproval(id: string) {
+  return request<{ request: ApprovalRequest }>(`/api/approvals/${encodeURIComponent(id)}/cancel`, {
+    method: 'POST', body: JSON.stringify({}),
+  });
+}
+
+// ── P4 자산·계정 생명주기 ───────────────────────────────────────────
+export function fetchAssetAssignments(assetId: string) {
+  return request<{ assignments: Array<{
+    id: string; assetId: string; memberId: string | null; action: AssetAssignmentAction;
+    actorId: string; at: string; note?: string; approvalRequestId?: string;
+  }> }>(`/api/assets/${encodeURIComponent(assetId)}/assignments`);
+}
+
+export function createAssetAssignment(assetId: string, payload: {
+  action: AssetAssignmentAction; memberId?: string; note: string; approvalRequestId?: string;
+}) {
+  return request<{ assignment: unknown; asset: Asset }>(`/api/assets/${encodeURIComponent(assetId)}/assignments`, {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+}
+
+export function fetchAccounts(memberId?: string) {
+  const query = memberId ? `?memberId=${encodeURIComponent(memberId)}` : '';
+  return request<{ accounts: EmployeeAccount[] }>(`/api/accounts${query}`);
+}
+
+export function createAccount(payload: {
+  memberId: string; provider: string; username: string; privilege?: string; reviewDays?: number; note?: string;
+}) {
+  return request<{ account: EmployeeAccount }>('/api/accounts', {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+}
+
+export function updateAccountStatus(id: string, status: AccountStatus, note?: string) {
+  return request<{ account: EmployeeAccount }>(`/api/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH', body: JSON.stringify({ status, note }),
+  });
+}
+
+export function reviewAccount(id: string, note: string, reviewDays?: number) {
+  return request<{ account: EmployeeAccount }>(`/api/accounts/${encodeURIComponent(id)}/review`, {
+    method: 'POST', body: JSON.stringify({ note, reviewDays }),
+  });
+}
+
+// ── P5 보고·증적 ────────────────────────────────────────────────────
+export interface SecurityOperationsReport {
+  generatedAt: string;
+  criteria: { from: string | null; to: string | null; dataAsOf: string };
+  departmentSummary: Array<{ departmentId: string; name: string; memberCount: number; assets: number; activeAccounts: number }>;
+  kpi: Record<string, number>;
+  overdueChecklists: Array<{ id: string; title: string; status: string; dueDate?: string; assigneeId?: string }>;
+  accountReviews: Array<{ id: string; provider: string; username: string; reviewDueAt?: string }>;
+  pendingApprovalList: Array<{ id: string; type: ApprovalType; title: string; status: ApprovalStatus; requesterId: string }>;
+}
+
+export function fetchSecurityOperationsReport(from?: string, to?: string) {
+  const params = new URLSearchParams();
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  const query = params.toString() ? `?${params}` : '';
+  return request<{ report: SecurityOperationsReport }>(`/api/reports/security-operations${query}`);
+}
+
+export function fetchEvidenceExport() {
+  return request<{ payload: Record<string, unknown>; exportHash: string }>('/api/reports/evidence-export');
 }

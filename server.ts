@@ -292,7 +292,7 @@ export async function createApiApp() {
       return;
     }
     await clearLoginFailures(email);
-    res.json({ token: signSessionToken(member.id), member: toPublicMember(member) });
+    res.json({ token: signSessionToken(member.id, db.tenant.id), member: toPublicMember(member) });
   });
 
   // 개발 환경 전용 운영자 전환(프로덕션/Vercel에서는 비활성)
@@ -306,7 +306,7 @@ export async function createApiApp() {
       res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '멤버를 찾을 수 없습니다.' });
       return;
     }
-    res.json({ token: signSessionToken(member.id), member: toPublicMember(member) });
+    res.json({ token: signSessionToken(member.id, db.tenant.id), member: toPublicMember(member) });
   });
 
   // 본인 비밀번호 변경(실제 계정 대상 — 새 비밀번호는 12자 이상)
@@ -466,7 +466,7 @@ export async function createApiApp() {
       `신규 임직원 ${newMember.name}(${newMember.dept}) 가입 — 권한 등급 [${finalRole}]`
     );
     saveDatabase(db);
-    res.status(201).json({ token: signSessionToken(newMember.id), member: toPublicMember(newMember) });
+    res.status(201).json({ token: signSessionToken(newMember.id, db.tenant.id), member: toPublicMember(newMember) });
   });
 
   app.get('/api/workspace', requireAuth, (req: AuthenticatedRequest, res: Response) => {

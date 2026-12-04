@@ -1374,7 +1374,8 @@ export function loadDatabase(): PersistedDatabase {
 
     // Safe migration if loading a DB created before Shadow IT & PeriodStats were added
     const migrated: PersistedDatabase = {
-      tenant: parsed.tenant ?? seed.tenant,
+      // 이전 운영 DB(tenant.id 없음)는 시드 테넌트로 정규화해야 P0 세션 바인딩 검증이 동작한다.
+      tenant: parsed.tenant ? { ...seed.tenant, ...parsed.tenant, id: parsed.tenant.id ?? seed.tenant.id } : seed.tenant,
       members: parsed.members ?? seed.members,
       assets: parsed.assets ?? seed.assets,
       shadowIts: parsed.shadowIts ?? seed.shadowIts,

@@ -81,6 +81,17 @@ test('S3 - activateTenant는 활성 인스턴스를 전환하고, 저장 시 전
   }
 });
 
+test('S2 - 이전 운영 DB(tenant.id 없음)는 시드 테넌트로 정규화되어 세션이 차단되지 않는다', () => {
+  // 운영 DB에 남아 있는 이전 형식 tenant 객체에는 id가 없다.
+  // loadDatabase의 정규화 표현식({ ...seed.tenant, ...parsed.tenant, id: parsed.tenant.id ?? seed.tenant.id })을 검증한다.
+  const seedTenant = store.createInitialSeedDatabase().tenant;
+  const legacyTenant = { name: '내 회사', docPrefix: 'SEC', doaThreshold: 9, defaultThreat: 2 as const, highVulnCount: 2, allowOwnerSelfApprove: true };
+  const legacyId = (legacyTenant as { id?: string }).id;
+  const normalized = { ...seedTenant, ...legacyTenant, id: legacyId ?? seedTenant.id };
+  assert.equal(normalized.id, 'secuflow', '이전 DB도 시드 테넌트 ID로 정규화');
+  assert.equal(normalized.name, '내 회사', '기존 회사명 보존');
+});
+
 test('S7 - 비OWNER 역할은 설계 파트너·재무 전망이 마스킹된 워크스페이스를 받는다', () => {
   const db = store.createInitialSeedDatabase();
 

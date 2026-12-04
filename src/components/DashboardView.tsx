@@ -33,6 +33,11 @@ import type { PeriodPreset, WorkspaceSnapshot } from '../shared/types';
 import { StatusBadge } from './StatusBadge';
 
 export type NavTab =
+  | 'organization'
+  | 'checklists'
+  | 'approvals'
+  | 'lifecycle'
+  | 'reports'
   | 'dashboard'
   | 'ops'
   | 'compliance'

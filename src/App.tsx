@@ -30,11 +30,14 @@ import {
   X,
 } from 'lucide-react';
 import { AiCopilotDrawer } from './components/AiCopilotDrawer';
+import { ApprovalsView } from './components/ApprovalsView';
 import { AssetsView } from './components/AssetsView';
 import { AuditLogView, MembersView } from './components/AuditAndMembersView';
 import { ChecklistAdminView } from './components/ChecklistAdminView';
+import { ChecklistsView } from './components/ChecklistsView';
 import type { AdminCatalogTab } from './components/ChecklistAdminView';
 import { ComplianceView } from './components/ComplianceView';
+import { LifecycleView } from './components/LifecycleView';
 import { DashboardView } from './components/DashboardView';
 import type { NavTab } from './components/DashboardView';
 import {
@@ -43,11 +46,13 @@ import {
   TenantSettingsModal,
 } from './components/Modals';
 import { OffboardingDrawer } from './components/OffboardingDrawer';
+import { OrganizationView } from './components/OrganizationView';
 import { OffboardingView } from './components/OffboardingView';
 import { OpsCenterView } from './components/OpsCenterView';
 import { PartnerGtmView } from './components/PartnerGtmView';
 import { PeriodStatsView } from './components/PeriodStatsView';
 import { PrintView } from './components/PrintView';
+import { ReportsView } from './components/ReportsView';
 import { RiskView } from './components/RiskView';
 import { SelfCheckView } from './components/SelfCheckView';
 import { ShadowItView } from './components/ShadowItView';
@@ -140,6 +145,11 @@ import type {
 } from './shared/types';
 
 const TAB_LABELS: Record<NavTab, string> = {
+  organization: '조직 · 임직원',
+  checklists: '보안 체크리스트',
+  approvals: '신청 · 결재함',
+  lifecycle: '자산 · 계정 생명주기',
+  reports: '보고 · 감사 증적',
   dashboard: '통합 대시보드',
   ops: '운영현황 보고 센터',
   compliance: '법규 · 컴플라이언스',
@@ -223,6 +233,11 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // P1~P5 화면 공통: 서버 상태 재조회 후 워크스페이스 동기화
+  const fetchWorkspaceAndSet = useCallback(async () => {
+    setWorkspace(await fetchWorkspace());
   }, []);
 
   const addToast = useCallback(
@@ -1060,6 +1075,25 @@ export default function App() {
           {/* Navigation */}
           <nav className="p-3 space-y-1">
             <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-slate-400">
+              조직 · 업무 관리
+            </div>
+            <button type="button" onClick={() => navigate('organization')} className={navBtnClass('organization')}>
+              <Building2 className="w-4 h-4" /> 조직 · 임직원
+            </button>
+            <button type="button" onClick={() => navigate('checklists')} className={navBtnClass('checklists')}>
+              <ClipboardList className="w-4 h-4" /> 보안 체크리스트
+            </button>
+            <button type="button" onClick={() => navigate('approvals')} className={navBtnClass('approvals')}>
+              <Send className="w-4 h-4" /> 신청 · 결재함
+            </button>
+            <button type="button" onClick={() => navigate('lifecycle')} className={navBtnClass('lifecycle')}>
+              <Server className="w-4 h-4" /> 자산 · 계정 생명주기
+            </button>
+            <button type="button" onClick={() => navigate('reports')} className={navBtnClass('reports')}>
+              <BarChart3 className="w-4 h-4" /> 보고 · 감사 증적
+            </button>
+
+            <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-slate-400">
               통합 보안 관제
             </div>
             <button
@@ -1547,6 +1581,48 @@ export default function App() {
         {/* Scrollable Workspace */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="max-w-[1380px] mx-auto">
+            {activeTab === 'organization' && workspace && (
+              <OrganizationView
+                workspace={workspace}
+                canManage={isAdmin}
+                onToast={addToast}
+                onRefresh={fetchWorkspaceAndSet}
+              />
+            )}
+            {activeTab === 'checklists' && workspace && (
+              <ChecklistsView
+                workspace={workspace}
+                currentMemberId={currentMember.id}
+                canManage={isAdmin}
+                onToast={addToast}
+                onRefresh={fetchWorkspaceAndSet}
+              />
+            )}
+            {activeTab === 'approvals' && workspace && (
+              <ApprovalsView
+                workspace={workspace}
+                currentMemberId={currentMember.id}
+                canManage={isAdmin}
+                onToast={addToast}
+                onRefresh={fetchWorkspaceAndSet}
+              />
+            )}
+            {activeTab === 'lifecycle' && workspace && (
+              <LifecycleView
+                workspace={workspace}
+                canManage={isAdmin}
+                onToast={addToast}
+                onRefresh={fetchWorkspaceAndSet}
+              />
+            )}
+            {activeTab === 'reports' && workspace && (
+              <ReportsView
+                workspace={workspace}
+                canManage={isAdmin}
+                onToast={addToast}
+                onRefresh={fetchWorkspaceAndSet}
+              />
+            )}
             {activeTab === 'dashboard' && (
               <DashboardView
                 workspace={workspace}
