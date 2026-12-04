@@ -29,6 +29,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { AccountMenu } from './components/AccountMenu';
 import { AiCopilotDrawer } from './components/AiCopilotDrawer';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AssetsView } from './components/AssetsView';
@@ -85,6 +86,7 @@ import {
   findAccount,
   impersonate,
   loginWithPassword,
+  logout,
   createShadowIt,
   createSoaControl,
   createVulnerability,
@@ -294,6 +296,20 @@ export default function App() {
       setSigningUp(false);
     }
   }, [signupName, signupEmail, signupPassword, signupDept, signupBootstrapToken]);
+
+  // 로그아웃: 서버 세션을 종료하고 클라이언트 인증 상태를 로그인 화면으로 되돌린다(U-04).
+  const handleLogout = useCallback(async () => {
+    try {
+      // 서버에 세션 폐기를 알리고, 화면의 인증 정보를 항상 지운다.
+      await logout();
+    } catch {
+      // 토큰 제거는 logout() 내부(finally)에서 보장되므로 실패와 무관하게 상태만 정리한다.
+    }
+    setCurrentMember(null);
+    setWorkspace(null);
+    setAuthMode('login');
+    setLoadError(null);
+  }, []);
 
   // 본인 비밀번호 변경: 현재 비밀번호 확인 후 새 비밀번호(12자 이상)로 교체
   const handlePasswordChange = useCallback(
@@ -1026,6 +1042,9 @@ export default function App() {
   const isAdmin =
     currentMember.rbacRole === 'OWNER' || currentMember.rbacRole === 'SECURITY_ADMIN';
 
+  // 운영사(플랫폼 사업자) 내부 워크스페이스 여부: 설계 파트너 등 운영사 전용 메뉴 노출 여부를 판단한다(U-07).
+  const isOperatorWorkspace = workspace.tenant.isInternal === true;
+
   const navBtnClass = (tab: NavTab) =>
     `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
       activeTab === tab
@@ -1075,26 +1094,7 @@ export default function App() {
           {/* Navigation */}
           <nav className="p-3 space-y-1">
             <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-slate-400">
-              조직 · 업무 관리
-            </div>
-            <button type="button" onClick={() => navigate('organization')} className={navBtnClass('organization')}>
-              <Building2 className="w-4 h-4" /> 조직 · 임직원
-            </button>
-            <button type="button" onClick={() => navigate('checklists')} className={navBtnClass('checklists')}>
-              <ClipboardList className="w-4 h-4" /> 보안 체크리스트
-            </button>
-            <button type="button" onClick={() => navigate('approvals')} className={navBtnClass('approvals')}>
-              <Send className="w-4 h-4" /> 신청 · 결재함
-            </button>
-            <button type="button" onClick={() => navigate('lifecycle')} className={navBtnClass('lifecycle')}>
-              <Server className="w-4 h-4" /> 자산 · 계정 생명주기
-            </button>
-            <button type="button" onClick={() => navigate('reports')} className={navBtnClass('reports')}>
-              <BarChart3 className="w-4 h-4" /> 보고 · 감사 증적
-            </button>
-
-            <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-slate-400">
-              통합 보안 관제
+              개요
             </div>
             <button
               type="button"
@@ -1106,18 +1106,27 @@ export default function App() {
                 통합 대시보드
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('ops')}
-              className={navBtnClass('ops')}
-            >
+
+            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
+              조직 · 업무 관리
+            </div>
+            <button type="button" onClick={() => navigate('organization')} className={navBtnClass('organization')}>
+              <Building2 className="w-4 h-4" /> 조직 · 임직원
+            </button>
+            <button type="button" onClick={() => navigate('members')} className={navBtnClass('members')}>
               <span className="flex items-center gap-2.5">
-                <Send className="w-4 h-4" />
-                운영현황 보고 센터
+                <Users className="w-4 h-4" />
+                조직 · 멤버 허브
               </span>
-              <span className="text-[11px] font-semibold tabular-nums opacity-85">
-                {badges.ops}
-              </span>
+            </button>
+            <button type="button" onClick={() => navigate('checklists')} className={navBtnClass('checklists')}>
+              <ClipboardList className="w-4 h-4" /> 보안 체크리스트
+            </button>
+            <button type="button" onClick={() => navigate('approvals')} className={navBtnClass('approvals')}>
+              <Send className="w-4 h-4" /> 신청 · 결재함
+            </button>
+            <button type="button" onClick={() => navigate('lifecycle')} className={navBtnClass('lifecycle')}>
+              <Server className="w-4 h-4" /> 자산 · 계정 생명주기
             </button>
             <button
               type="button"
@@ -1132,6 +1141,13 @@ export default function App() {
                 {badges.offboarding}
               </span>
             </button>
+            <button type="button" onClick={() => navigate('reports')} className={navBtnClass('reports')}>
+              <BarChart3 className="w-4 h-4" /> 보고 · 감사 증적
+            </button>
+
+            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
+              보안 · 위험 관리
+            </div>
             <button
               type="button"
               onClick={() => navigate('assets')}
@@ -1158,10 +1174,6 @@ export default function App() {
                 {badges.shadowit}
               </span>
             </button>
-
-            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
-              보안 진단 · 위험 관리
-            </div>
             <button
               type="button"
               onClick={() => navigate('vuln')}
@@ -1188,9 +1200,22 @@ export default function App() {
                 {badges.risk}
               </span>
             </button>
+            <button
+              type="button"
+              onClick={() => navigate('ops')}
+              className={navBtnClass('ops')}
+            >
+              <span className="flex items-center gap-2.5">
+                <Send className="w-4 h-4" />
+                운영현황 보고 센터
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums opacity-85">
+                {badges.ops}
+              </span>
+            </button>
 
             <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
-              컴플라이언스 · ISMS-P
+              법규 · ISMS-P
             </div>
             <button
               type="button"
@@ -1268,51 +1293,40 @@ export default function App() {
                 감사 로그 (무결성 체인)
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('members')}
-              className={navBtnClass('members')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Users className="w-4 h-4" />
-                조직 · 멤버 허브
-              </span>
-            </button>
 
-            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
-              파일럿 · C5/C9 사업화
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('partners')}
-              className={navBtnClass('partners')}
-            >
-              <span className="flex items-center gap-2.5">
-                <TrendingUp className="w-4 h-4" />
-                설계 파트너 · C5/C9 재무
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums text-emerald-300">
-                {workspace.designPartners.length}
-              </span>
-            </button>
+            {/* 운영사(플랫폼 사업자) 내부 전용 메뉴: 운영사 내부 워크스페이스에서만 노출한다(U-07). */}
+            {isOperatorWorkspace && (
+              <>
+                <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
+                  파일럿 · C5/C9 사업화
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('partners')}
+                  className={navBtnClass('partners')}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <TrendingUp className="w-4 h-4" />
+                    설계 파트너 · C5/C9 재무
+                  </span>
+                  <span className="text-[11px] font-semibold tabular-nums text-emerald-300">
+                    {workspace.designPartners.length}
+                  </span>
+                </button>
+              </>
+            )}
           </nav>
         </div>
 
-        {/* Footer: Real Chain Integrity + Operator Switcher */}
+        {/* Footer: 내 계정 메뉴 + Real Chain Integrity */}
         <div className="p-3 space-y-2.5 border-t border-slate-800">
-          <button
-            type="button"
-            onClick={() => setPasswordModalOpen(true)}
-            className="w-full text-left p-3 rounded-lg border border-slate-700 bg-slate-900/60 hover:bg-slate-800 transition-colors"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="text-slate-200">비밀번호 변경</span>
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1">
-              현재 비밀번호 확인 후 새 비밀번호로 변경 (12자 이상)
-            </div>
-          </button>
+          {/* 내 계정 메뉴: 비밀번호 변경·로그아웃을 제공해 공용 PC 세션 종료를 지원한다(U-04) */}
+          <AccountMenu
+            name={currentMember.name}
+            roleLabel={`${currentMember.rbacRole} · ${currentMember.dept}`}
+            onChangePassword={() => setPasswordModalOpen(true)}
+            onLogout={() => void handleLogout()}
+          />
 
           <button
             type="button"
@@ -1631,6 +1645,7 @@ export default function App() {
                 onOpenNewAsset={() => setAssetModalOpen(true)}
                 onOpenCopilot={() => setCopilotOpen(true)}
                 onOpenOffboardingDrawer={(id) => setDrawerOffboardingId(id)}
+                onOpenTenantSettings={() => setTenantModalOpen(true)}
                 onQuickCompleteTask={async (offId, taskId) => {
                   try {
                     const res = await toggleOffboardingTask(offId, taskId, true);
@@ -2294,7 +2309,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'partners' && (
+            {activeTab === 'partners' && isOperatorWorkspace && (
               <PartnerGtmView
                 workspace={workspace}
                 isAdmin={isAdmin}
