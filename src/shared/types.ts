@@ -2,14 +2,35 @@ export type RbacRole = 'OWNER' | 'SECURITY_ADMIN' | 'ASSET_OWNER' | 'VIEWER' | '
 
 export type MemberStatus = '재직중' | '퇴직진행' | '퇴직완료';
 
+// P1 (조직·임직원 관리): 조직도 노드. parentId로 상하위 부서를 구성한다(1단계 이상 지원).
+export interface Department {
+  id: string;
+  name: string;
+  parentId?: string | null;
+}
+
+// P1 (조직·임직원 관리): 임직원 이력 이벤트. 입사/부서이동/권한변경/재직상태 변경을
+// 추가(append-only)로 기록하여 이력 추적을 제공한다.
+export type EmployeeEventKind = 'onboard' | 'transfer' | 'role_change' | 'status_change';
+export interface EmployeeEvent {
+  kind: EmployeeEventKind;
+  at: number; // epoch ms
+  from?: string;
+  to: string;
+}
+
 export interface Member {
   id: string;
   name: string;
   email: string;
-  dept: string;
+  dept: string; // 하위 호환용 부서명(문자열). departmentId가 조직도 기준이다
   roleTitle: string;
   rbacRole: RbacRole;
   status: MemberStatus;
+  // P1: 조직도(Department) 연결. 기존 데이터는 로드 시 reconcileDepartments로 자동 보정
+  departmentId?: string;
+  // P1: 입사·부서이동·권한변경·상태 변경 이력(추가 전용)
+  history?: EmployeeEvent[];
   // 서버 내부에만 저장되는 scrypt 해시. API 응답에서는 제거됨
   passwordHash?: string;
 }
@@ -100,6 +121,52 @@ export interface Vulnerability {
   evidenceNote?: string;
   exceptionReason?: string;
   exceptionExpiresAt?: string;
+}
+
+// P2 (보안 체크리스트): 템플릿 → 인스턴스 → 태스크 3계층 모델.
+// 기존 Offboarding/OffboardingTask는 퇴사 전용으로 유지하고, 입사·이동·정기점검은 이 모델을 사용한다.
+export type ChecklistCategory = 'ONBOARD' | 'TRANSFER' | 'PERIODIC' | 'OFFBOARD';
+export type ChecklistTaskStatus = '미착수' | '진행중' | '완료' | '해당없음' | '예외승인';
+
+export interface ChecklistTemplate {
+  id: string;
+  category: ChecklistCategory;
+  name: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface ChecklistTemplateItem {
+  id: string;
+  templateId: string;
+  title: string;
+  description: string;
+  required: boolean;
+  defaultAssigneeRole: RbacRole;
+  dueDays: number; // 인스턴스 생성 시 기한 = 생성일 + dueDays
+}
+
+export interface ChecklistInstance {
+  id: string;
+  templateId: string;
+  memberId: string;
+  status: '진행중' | '완료' | '취소';
+  createdBy: string;
+  createdAt: string;
+  dueDate?: string;
+}
+
+export interface ChecklistTask {
+  id: string;
+  instanceId: string;
+  templateItemId: string;
+  title: string;
+  status: ChecklistTaskStatus;
+  assigneeId?: string;
+  dueDate?: string;
+  evidenceNote?: string; // 증적 메모(완료·예외승인 시 필수)
+  completedAt?: string;
+  completedBy?: string;
 }
 
 export type TaskType = 'ACCOUNT_REVOKE' | 'ASSET_RETURN' | 'HANDOVER' | 'NDA_SIGN';
@@ -456,6 +523,11 @@ export interface AiPartnerCalibrationResponse {
 export interface WorkspaceSnapshot {
   tenant: TenantConfig;
   members: Member[];
+  departments: Department[];
+  checklistTemplates: ChecklistTemplate[];
+  checklistTemplateItems: ChecklistTemplateItem[];
+  checklistInstances: ChecklistInstance[];
+  checklistTasks: ChecklistTask[];
   assets: Asset[];
   shadowIts: ShadowItItem[];
   scanRules: ScanRule[];
