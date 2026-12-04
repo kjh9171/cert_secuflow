@@ -27,6 +27,8 @@ import {
   getAllTenantStates,
   registerTenantState,
   activateTenant,
+  hydrateTenantStates,
+  persistTenantState,
   getTenantState,
   deleteTenantState,
 } from './server/store.ts';
@@ -80,17 +82,21 @@ interface SessionPayload {
   memberId: string;
   iat: number;
   exp: number;
+  // P0 (S2) 세션-테넌트 바인딩: 토큰을 발급한 테넌트를 명시해
+  // 다른 활성 인스턴스(다른 고객)에서 재사용되는 것을 차단한다.
+  tenantId?: string;
 }
 
 interface AuthenticatedRequest extends Request {
   currentMember?: Member;
 }
 
-function signSessionToken(memberId: string): string {
+function signSessionToken(memberId: string, tenantId?: string): string {
   const payload: SessionPayload = {
     memberId,
     iat: Date.now(),
     exp: Date.now() + 1000 * 60 * 60 * 12,
+    ...(tenantId ? { tenantId } : {}),
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = createHmac('sha256', SESSION_SECRET)
@@ -127,6 +133,10 @@ function verifySessionToken(token: string): SessionPayload | null {
 
 let db: PersistedDatabase = loadDatabase();
 
+// P0 (S4) 멀티테넌트 영속 복원: 레지스트리에 등록된 고객 테넌트를 전용 파일에서
+// 다시 로드해 재기동 시에도 데이터가 소실되지 않도록 한다.
+hydrateTenantStates();
+
 function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
@@ -146,6 +156,25 @@ function requireAuth(
     res.status(401).json({
       code: 'INVALID_TOKEN',
       message: '세션 토큰이 유효하지 않거나 만료되었습니다.',
+    });
+    return;
+  }
+  // P0 (S2) 세션-테넌트 바인딩 검증:
+  // - 토큰이 특정 테넌트에 발급된 경우, 활성 인스턴스가 아닌 해당 테넌트에서는 거부
+  // - 레거시(테넌트 미표기) 토큰은 시드 인스턴스에서만 유효. 고객 인스턴스에서
+  //   멤버 ID 우연 일치로 인증을 우회하는 것을 차단한다.
+  if (payload.tenantId) {
+    if (payload.tenantId !== db.tenant.id) {
+      res.status(401).json({
+        code: 'TENANT_MISMATCH',
+        message: '이 세션은 다른 테넌트에서 발급되었습니다. 해당 테넌트로 로그인해 주세요.',
+      });
+      return;
+    }
+  } else if (db.tenant.id !== 'secuflow') {
+    res.status(401).json({
+      code: 'TENANT_MISMATCH',
+      message: '세션이 활성 테넌트와 일치하지 않습니다. 다시 로그인해 주세요.',
     });
     return;
   }
@@ -294,8 +323,9 @@ export async function createApiApp() {
       const { generateResetToken, storeResetToken } = await import('./server/auth.ts');
       const token = generateResetToken();
       await storeResetToken(token, email);
-      // 실제 운영에서는 이메일로 토큰 링크 발송
-      console.log(`[Password Reset] ${email} -> token: ${token}`);
+      // 실제 운영에서는 이메일로 토큰 링크 발송.
+      // P0 (S9) 민감정보 로그 노출 금지: 토큰 전체가 아니라 앞 6자만 마스킹해 남긴다.
+      console.log(`[Password Reset] ${email} -> token: ${token.slice(0, 6)}… (마스킹)`);
       // 개발 전용: 프로덕션/Vercel에서는 토큰을 응답에 포함하지 않음(이메일 발송 시뮬레이션)
       if (!process.env.VERCEL && process.env.NODE_ENV !== 'production') {
         devToken = token;
@@ -418,8 +448,9 @@ export async function createApiApp() {
     res.status(201).json({ token: signSessionToken(newMember.id), member: toPublicMember(newMember) });
   });
 
-  app.get('/api/workspace', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
-    res.json(buildWorkspaceSnapshot(db));
+  app.get('/api/workspace', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+    // P0 (S7): 인증된 직원의 역할로 스냅샷을 만들어, 비OWNER는 재무·파트너 데이터가 마스킹된다.
+    res.json(buildWorkspaceSnapshot(db, req.currentMember!.rbacRole));
   });
 
   // Members
@@ -490,7 +521,7 @@ export async function createApiApp() {
       `신규 임직원 ${newMember.name}(${newMember.dept}) 등록 — 권한 등급 [${newMember.rbacRole}]`
     );
     saveDatabase(db);
-    res.status(201).json({ member: toPublicMember(newMember), workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ member: toPublicMember(newMember), workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   // 멤버 정보 수정(관리자: MEMBER_WRITE) — 권한 등급·연락처·초기 비밀번호 변경 가능
@@ -567,7 +598,7 @@ export async function createApiApp() {
       '멤버수정',
       `임직원 ${target.name}(${target.dept}) 정보 수정 — 권한 등급 [${target.rbacRole}]`
     );
-    res.json({ member: toPublicMember(target), workspace: buildWorkspaceSnapshot(db) });
+    res.json({ member: toPublicMember(target), workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   // 멤버 삭제(관리자: MEMBER_WRITE) — 조직 · 멤버 허브에서 자원 연결 해제
@@ -594,7 +625,7 @@ export async function createApiApp() {
       `임직원 ${removed.name}(${removed.dept}) 등록 삭제`
     );
     saveDatabase(db);
-    res.json({ ok: true, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ ok: true, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   // Assets
@@ -675,7 +706,7 @@ export async function createApiApp() {
       `${asset.id} (${asset.name}) 등록 완료 — CIA [${asset.cia}], 책임자 [${ownerName}]`
     );
     saveDatabase(db);
-    res.status(201).json({ asset, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ asset, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch('/api/assets/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -757,7 +788,7 @@ export async function createApiApp() {
       `${asset.id} (${asset.name}) 변경: ${changes.join(', ') || '속성 갱신'}`
     );
     saveDatabase(db);
-    res.json({ asset, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ asset, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   // Shadow IT Discovery & Governance
@@ -851,7 +882,7 @@ export async function createApiApp() {
       `비인가 서비스 [${item.id}] ${item.appName} 탐지 등록 (사용자: ${user.name}/${user.dept})`
     );
     saveDatabase(db);
-    res.status(201).json({ item, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ item, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch(
@@ -973,7 +1004,7 @@ export async function createApiApp() {
       }
 
       saveDatabase(db);
-      res.json({ item, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ item, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -1073,7 +1104,7 @@ export async function createApiApp() {
       `${targetMember.name}(${targetMember.dept}) 퇴직 프로세스 생성 — 보유 자산 ${ownedAssets.length}건 · 섀도우 IT ${activeShadowIts.length}건 자동 연동`
     );
     saveDatabase(db);
-    res.status(201).json({ offboarding: newOff, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ offboarding: newOff, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch(
@@ -1157,7 +1188,7 @@ export async function createApiApp() {
       }
 
       saveDatabase(db);
-      res.json({ offboarding: off, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ offboarding: off, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -1222,7 +1253,7 @@ export async function createApiApp() {
         `${off.id} 체크리스트 항목 추가: [${newTask.title}]`
       );
       saveDatabase(db);
-      res.status(201).json({ task: newTask, workspace: buildWorkspaceSnapshot(db) });
+      res.status(201).json({ task: newTask, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -1279,7 +1310,7 @@ export async function createApiApp() {
         `${off.id} 체크리스트 항목 수정 → [${task.title}]`
       );
       saveDatabase(db);
-      res.json({ task, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ task, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -1342,7 +1373,7 @@ export async function createApiApp() {
         `${off.id} 체크리스트 항목 삭제: [${removed.title}]`
       );
       saveDatabase(db);
-      res.json({ workspace: buildWorkspaceSnapshot(db) });
+      res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -1392,7 +1423,7 @@ export async function createApiApp() {
           code: 'APPROVAL_BLOCKED',
           message: `보안 승인 차단: 미완료 통제 항목이 ${incomplete.length}건 남아있습니다. (차단 이력이 감사 체인에 기록되었습니다)`,
           blockedAttempts: off.blockedAttempts,
-          workspace: buildWorkspaceSnapshot(db),
+          workspace: buildWorkspaceSnapshot(db, actor.rbacRole),
         });
         return;
       }
@@ -1410,7 +1441,7 @@ export async function createApiApp() {
         `${emp?.name ?? off.memberId}(${emp?.dept ?? '-'}) 모든 자산·계정 회수 서버 검증 완료 및 최종 퇴직 승인`
       );
       saveDatabase(db);
-      res.json({ offboarding: off, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ offboarding: off, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -1482,7 +1513,7 @@ export async function createApiApp() {
         vulnerability: vuln,
         prevScore,
         nextScore,
-        workspace: buildWorkspaceSnapshot(db),
+        workspace: buildWorkspaceSnapshot(db, actor.rbacRole),
       });
     }
   );
@@ -1542,7 +1573,7 @@ export async function createApiApp() {
       `[${newVuln.id}] ${newVuln.assetId} 수동 점검항목 추가 (${newVuln.severity}): ${newVuln.title}`
     );
     saveDatabase(db);
-    res.status(201).json({ vulnerability: newVuln, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ vulnerability: newVuln, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.put('/api/vulnerabilities/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1583,7 +1614,7 @@ export async function createApiApp() {
       `[${vuln.id}] 점검항목 수정 (${vuln.domain} · ${vuln.severity}): ${vuln.title}`
     );
     saveDatabase(db);
-    res.json({ vulnerability: vuln, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ vulnerability: vuln, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.delete('/api/vulnerabilities/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1608,7 +1639,7 @@ export async function createApiApp() {
       `[${removed.id}] ${removed.assetId} 진단 항목 삭제: ${removed.title}`
     );
     saveDatabase(db);
-    res.json({ workspace: buildWorkspaceSnapshot(db) });
+    res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.post(
@@ -1651,7 +1682,7 @@ export async function createApiApp() {
           detected: null,
           clean: true,
           checkedRulesCount: candidateRules.length,
-          workspace: buildWorkspaceSnapshot(db),
+          workspace: buildWorkspaceSnapshot(db, actor.rbacRole),
         });
         return;
       }
@@ -1683,7 +1714,7 @@ export async function createApiApp() {
         detected: newVuln,
         clean: false,
         checkedRulesCount: candidateRules.length,
-        workspace: buildWorkspaceSnapshot(db),
+        workspace: buildWorkspaceSnapshot(db, actor.rbacRole),
       });
     }
   );
@@ -1738,7 +1769,7 @@ export async function createApiApp() {
       );
     }
     saveDatabase(db);
-    res.json({ tenant: db.tenant, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ tenant: db.tenant, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch(
@@ -1792,7 +1823,7 @@ export async function createApiApp() {
         `${asset.id} (${asset.name}) 위험관리 업데이트: ${details.join(', ')}`
       );
       saveDatabase(db);
-      res.json({ asset, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ asset, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -1845,7 +1876,7 @@ export async function createApiApp() {
       `ISMS-P 통제항목 [${ctrl.code} ${ctrl.title}] 추가`
     );
     saveDatabase(db);
-    res.status(201).json({ control: ctrl, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ control: ctrl, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch('/api/soa/:code', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1893,7 +1924,7 @@ export async function createApiApp() {
       `ISMS-P [${ctrl.code} ${ctrl.title}] 상태 [${ctrl.status}] 업데이트`
     );
     saveDatabase(db);
-    res.json({ control: ctrl, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ control: ctrl, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.delete('/api/admin/soa/:code', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -1918,7 +1949,7 @@ export async function createApiApp() {
       `ISMS-P 통제항목 [${removed.code} ${removed.title}] 삭제`
     );
     saveDatabase(db);
-    res.json({ workspace: buildWorkspaceSnapshot(db) });
+    res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   // ── 멀티테넌트: 고객 관리 API ──────────────────────────────────────
@@ -1950,7 +1981,9 @@ export async function createApiApp() {
         doaThreshold: 9,
         defaultThreat: 2,
         highVulnCount: 2,
-        allowOwnerSelfApprove: true,
+        // P0 (S5) 직무분리(자기승인 방지): 신규 테넌트도 '등록자 본인 승인'은 차단이 기본값이다.
+        // 운영자가 필요 시 명시적으로 허용하도록 한다(시드와 동일한 안전 기본값).
+        allowOwnerSelfApprove: false,
         plan: plan as 'starter' | 'growth' | 'business' | 'enterprise' | undefined,
         assetLimit,
         memberLimit,
@@ -1995,6 +2028,18 @@ export async function createApiApp() {
       res.status(404).json({ code: 'TENANT_NOT_FOUND', message: '테넌트를 찾을 수 없습니다.' });
       return;
     }
+    // P0 (S3) 활성 인스턴스 바인딩: 모듈 레벨 db를 고객 테넌트 상태로 재바인드한다.
+    // 이후 모든 라우트가 이 인스턴스의 데이터를 취급하며, 세션 토큰은 tenantId로 바인드되어
+    // 다른 테넌트 인스턴스에서 재사용될 수 없다(S2). 전환 사실은 감사 로그에 기록된다.
+    appendAuditRow(
+      db,
+      actor.id,
+      `${actor.name} (${actor.dept})`,
+      '테넌트활성전환',
+      `활성 인스턴스를 테넌트 [${state.tenant.id} ${state.tenant.name}]로 전환`
+    );
+    saveDatabase(db);
+    db = state;
     res.json({ id: state.tenant.id, activated: true });
   });
 
@@ -2010,11 +2055,22 @@ export async function createApiApp() {
       return;
     }
     const { name, plan, assetLimit, memberLimit, isInternal } = req.body ?? {};
-    if (name !== undefined) state.tenant.name = name;
-    if (plan !== undefined) state.tenant.plan = plan as 'starter' | 'growth' | 'business' | 'enterprise';
-    if (assetLimit !== undefined) state.tenant.assetLimit = assetLimit;
-    if (memberLimit !== undefined) state.tenant.memberLimit = memberLimit;
-    if (typeof isInternal === 'boolean') state.tenant.isInternal = isInternal;
+    const changed: string[] = [];
+    if (name !== undefined) { state.tenant.name = name; changed.push('이름'); }
+    if (plan !== undefined) { state.tenant.plan = plan as 'starter' | 'growth' | 'business' | 'enterprise'; changed.push('플랜'); }
+    if (assetLimit !== undefined) { state.tenant.assetLimit = assetLimit; changed.push('자산한도'); }
+    if (memberLimit !== undefined) { state.tenant.memberLimit = memberLimit; changed.push('멤버한도'); }
+    if (typeof isInternal === 'boolean') { state.tenant.isInternal = isInternal; changed.push('내부플래그'); }
+    if (changed.length > 0) {
+      appendAuditRow(
+        db,
+        actor.id,
+        `${actor.name} (${actor.dept})`,
+        '테넌트설정변경',
+        `테넌트 [${state.tenant.id}] 설정 변경: ${changed.join(', ')}`
+      );
+      persistTenantState(state); // (S4) 변경 사항 영속화 — 재기동에도 유지된다
+    }
     res.json({ id: state.tenant.id, name: state.tenant.name, plan: state.tenant.plan });
   });
 
@@ -2030,13 +2086,21 @@ export async function createApiApp() {
       return;
     }
     const { password } = req.body ?? {};
-    if (!password) {
-      res.status(400).json({ code: 'MISSING_PASSWORD', message: '비밀번호가 필요합니다.' });
+    if (!password || typeof password !== 'string' || password.length < 12) {
+      res.status(400).json({ code: 'WEAK_PASSWORD', message: '12자 이상의 비밀번호를 입력해 주세요.' });
       return;
     }
     for (const m of state.members) {
       m.passwordHash = hashPassword(password);
     }
+    // (S1·S6) 일괄 비밀번호 변경은 민감 작업 — 누가·언제·몇 명에게 했는지 감사 로그에 기록한다.
+    appendAuditRow(
+      db,
+      actor.id,
+      `${actor.name} (${actor.dept})`,
+      '일괄비밀번호변경',
+      `테넌트 [${state.tenant.id}] 전체 멤버(${state.members.length}명) 비밀번호 일괄 변경`
+    );
     saveDatabase(state);
     res.json({ id: state.tenant.id, message: '회원 비밀번호가 일괄 변경되었습니다.' });
   });
@@ -2074,7 +2138,7 @@ export async function createApiApp() {
         'ISMS-P 사전 자가진단 응답 전체 초기화'
       );
       saveDatabase(db);
-      res.json({ workspace: buildWorkspaceSnapshot(db) });
+      res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
       return;
     }
 
@@ -2088,7 +2152,7 @@ export async function createApiApp() {
     }
     q.answer = answer;
     saveDatabase(db);
-    res.json({ question: q, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ question: q, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.post('/api/selfcheck/apply', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -2130,7 +2194,7 @@ export async function createApiApp() {
     res.json({
       updatedCodes,
       stats,
-      workspace: buildWorkspaceSnapshot(db),
+      workspace: buildWorkspaceSnapshot(db, actor.rbacRole),
     });
   });
 
@@ -2213,7 +2277,7 @@ export async function createApiApp() {
       `진단 규칙 [${rule.id} / ${rule.codePrefix}] 추가 (${rule.scriptLanguage}): ${rule.title}`
     );
     saveDatabase(db);
-    res.status(201).json({ rule, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ rule, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.put('/api/admin/scan-rules/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -2282,7 +2346,7 @@ export async function createApiApp() {
       `진단 규칙 [${rule.id}] 수정 (${rule.enabled ? '활성' : '비활성'}): ${rule.title}`
     );
     saveDatabase(db);
-    res.json({ rule, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ rule, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.delete('/api/admin/scan-rules/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -2307,7 +2371,7 @@ export async function createApiApp() {
       `진단 규칙 [${removed.id} / ${removed.codePrefix}] 삭제: ${removed.title}`
     );
     saveDatabase(db);
-    res.json({ workspace: buildWorkspaceSnapshot(db) });
+    res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   // Admin CRUD: Self-Check Checklist Questions
@@ -2356,7 +2420,7 @@ export async function createApiApp() {
         `자가진단 점검항목 [${item.id}] 추가 (${item.domain}): ${item.question}`
       );
       saveDatabase(db);
-      res.status(201).json({ question: item, workspace: buildWorkspaceSnapshot(db) });
+      res.status(201).json({ question: item, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2397,7 +2461,7 @@ export async function createApiApp() {
         `자가진단 점검항목 [${item.id}] 수정: ${item.question}`
       );
       saveDatabase(db);
-      res.json({ question: item, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ question: item, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2426,7 +2490,7 @@ export async function createApiApp() {
         `자가진단 점검항목 [${removed.id}] 삭제: ${removed.question}`
       );
       saveDatabase(db);
-      res.json({ workspace: buildWorkspaceSnapshot(db) });
+      res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2482,7 +2546,7 @@ export async function createApiApp() {
         `퇴직 기본 체크리스트 [${tpl.id}] 추가: ${tpl.title}`
       );
       saveDatabase(db);
-      res.status(201).json({ template: tpl, workspace: buildWorkspaceSnapshot(db) });
+      res.status(201).json({ template: tpl, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2529,7 +2593,7 @@ export async function createApiApp() {
         `퇴직 기본 체크리스트 [${tpl.id}] 수정 (${tpl.enabled ? '활성' : '비활성'}): ${tpl.title}`
       );
       saveDatabase(db);
-      res.json({ template: tpl, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ template: tpl, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2558,7 +2622,7 @@ export async function createApiApp() {
         `퇴직 기본 체크리스트 [${removed.id}] 삭제: ${removed.title}`
       );
       saveDatabase(db);
-      res.json({ workspace: buildWorkspaceSnapshot(db) });
+      res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2621,7 +2685,7 @@ export async function createApiApp() {
         }`
       );
       saveDatabase(db);
-      res.json({ record, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ record, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2732,7 +2796,7 @@ export async function createApiApp() {
       `[${report.id}] ${report.category} · ${report.stage} (${report.severity}): ${report.title}`
     );
     saveDatabase(db);
-    res.status(201).json({ report, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ report, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch(
@@ -2827,7 +2891,7 @@ export async function createApiApp() {
         `[${report.id}] 상태=${report.stage}, 심각도=${report.severity}: ${report.title}`
       );
       saveDatabase(db);
-      res.json({ report, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ report, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2855,7 +2919,7 @@ export async function createApiApp() {
         `[${target.id}] 운영현황 항목 삭제: ${target.title}`
       );
       saveDatabase(db);
-      res.json({ workspace: buildWorkspaceSnapshot(db) });
+      res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -2938,7 +3002,7 @@ export async function createApiApp() {
       `[${item.id}] ${item.law} (${item.article}) 추가: ${item.title}`
     );
     saveDatabase(db);
-    res.status(201).json({ item, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ item, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch(
@@ -2983,7 +3047,7 @@ export async function createApiApp() {
         `[${item.id}] ${item.law} 상태=${item.status}: ${item.title}`
       );
       saveDatabase(db);
-      res.json({ item, workspace: buildWorkspaceSnapshot(db) });
+      res.json({ item, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -3014,7 +3078,7 @@ export async function createApiApp() {
         : [];
 
       try {
-        const snapshot = buildWorkspaceSnapshot(db);
+        const snapshot = buildWorkspaceSnapshot(db, actor.rbacRole);
         const result = await runAiCopilot(snapshot, question, history);
         res.json(result);
       } catch (err) {
@@ -3052,7 +3116,7 @@ export async function createApiApp() {
         typeof req.body?.titleHint === 'string' ? req.body.titleHint.trim() : undefined;
 
       try {
-        const snapshot = buildWorkspaceSnapshot(db);
+        const snapshot = buildWorkspaceSnapshot(db, actor.rbacRole);
         const result = await runAiTriageOps(snapshot, rawText, titleHint);
         res.json(result);
       } catch (err) {
@@ -3085,7 +3149,7 @@ export async function createApiApp() {
         typeof req.body?.focusNotes === 'string' ? req.body.focusNotes.trim() : undefined;
 
       try {
-        const snapshot = buildWorkspaceSnapshot(db);
+        const snapshot = buildWorkspaceSnapshot(db, actor.rbacRole);
         const result = await runAiExecutiveReport(snapshot, periodLabel, focusNotes);
         res.json(result);
       } catch (err) {
@@ -3121,7 +3185,7 @@ export async function createApiApp() {
         typeof req.body?.scenarioNote === 'string' ? req.body.scenarioNote.trim() : undefined;
 
       try {
-        const snapshot = buildWorkspaceSnapshot(db);
+        const snapshot = buildWorkspaceSnapshot(db, actor.rbacRole);
         const result = await runAiComplianceReview(snapshot, item, scenarioNote);
         res.json(result);
       } catch (err) {
@@ -3269,7 +3333,7 @@ export async function createApiApp() {
       allPassed: checks.every((c) => c.passed),
       verifiedAt: now,
       checks,
-      workspace: buildWorkspaceSnapshot(db),
+      workspace: buildWorkspaceSnapshot(db, actor.rbacRole),
     });
   });
 
@@ -3381,7 +3445,7 @@ export async function createApiApp() {
       `[${partner.id}] ${partner.companyName} (${partner.stage} · WTP 월 ${partner.wtpMonthlyManwon}만 원) 등록`
     );
     saveDatabase(db);
-    res.status(201).json({ partner, workspace: buildWorkspaceSnapshot(db) });
+    res.status(201).json({ partner, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.patch('/api/partners/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -3454,7 +3518,7 @@ export async function createApiApp() {
       `[${partner.id}] ${partner.companyName} 상태=${partner.stage}, 차단실증=${partner.approvalBlocksTriggered}회, WTP=${partner.wtpMonthlyManwon}만 원`
     );
     saveDatabase(db);
-    res.json({ partner, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ partner, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.delete('/api/partners/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -3479,7 +3543,7 @@ export async function createApiApp() {
       `[${removed.id}] ${removed.companyName} 파트너 기록 삭제`
     );
     saveDatabase(db);
-    res.json({ workspace: buildWorkspaceSnapshot(db) });
+    res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.put('/api/business/pricing', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -3518,7 +3582,7 @@ export async function createApiApp() {
         .join(', ')}`
     );
     saveDatabase(db);
-    res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.put('/api/business/financials', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -3571,7 +3635,7 @@ export async function createApiApp() {
       `C9 재무 가정 갱신 (월 이탈률 ${db.businessPlan.monthlyChurnPct}%, 3년차 예상 ARR ${y3?.calibratedArrManwon.toLocaleString()}만 원)`
     );
     saveDatabase(db);
-    res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.post('/api/business/calibrate', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -3601,7 +3665,7 @@ export async function createApiApp() {
       `설계 파트너 ${db.designPartners.length}곳 WTP 평균으로 C5 요금제 및 C9 재무표 자동 교정 (1년차 ARR ${y1?.calibratedArrManwon.toLocaleString()}만 원, 3년차 ARR ${y3?.calibratedArrManwon.toLocaleString()}만 원)`
     );
     saveDatabase(db);
-    res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   app.post(
@@ -3614,7 +3678,7 @@ export async function createApiApp() {
         return;
       }
       try {
-        const snapshot = buildWorkspaceSnapshot(db);
+        const snapshot = buildWorkspaceSnapshot(db, actor.rbacRole);
         const result = await runAiPartnerCalibration(snapshot);
         res.json(result);
       } catch (err) {
@@ -3670,7 +3734,7 @@ export async function createApiApp() {
         `${issued.title} [${issued.docNo}] 스냅샷 발행 (SHA-256: ${issued.sha256.slice(0, 12)}...)`
       );
       saveDatabase(db);
-      res.status(201).json({ issued, workspace: buildWorkspaceSnapshot(db) });
+      res.status(201).json({ issued, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
     }
   );
 
@@ -3733,7 +3797,7 @@ export async function createApiApp() {
       }]`
     );
     saveDatabase(db);
-    res.json({ tenant: db.tenant, workspace: buildWorkspaceSnapshot(db) });
+    res.json({ tenant: db.tenant, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
   return app;

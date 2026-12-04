@@ -129,5 +129,6 @@ test('퇴직완료 계정은 비밀번호가 맞아도 로그인과 기존 세�
 
 test('관리자 임직원 생성 응답은 공개 멤버 객체를 사용한다', async () => {
   const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
-  assert.match(source, /res\.status\(201\)\.json\(\{ member: toPublicMember\(newMember\), workspace: buildWorkspaceSnapshot\(db\) \}\)/);
+  // P0 (S7): 스냅샷 호출은 인증된 직원의 역할을 전달해야 한다(역할 누락 시 마스킹 미적용)
+  assert.match(source, /res\.status\(201\)\.json\(\{ member: toPublicMember\(newMember\), workspace: buildWorkspaceSnapshot\(db, actor\.rbacRole\) \}\)/);
 });

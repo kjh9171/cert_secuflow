@@ -302,6 +302,9 @@ export interface TenantConfig {
   defaultThreat: 1 | 2 | 3;
   highVulnCount: number;
   allowOwnerSelfApprove: boolean;
+  // P0 (직무분리): 관리자가 '본인 승인 허용'을 명시적으로 켰다는 마커.
+  // 없으면 시드 테넌트는 서버 재시작 시에도 차단이 유지된다(안전 기본값).
+  selfApproveExplicitlyEnabled?: boolean;
   // 운영사 내부 워크스페이스 여부
   isInternal?: boolean;
   // 요금제 및 사용량 한도
