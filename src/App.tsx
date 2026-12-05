@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronsUpDown,
   FileCheck2,
+  KeyRound,
   Menu,
   Printer,
   Scale,
@@ -14,6 +15,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  UserSearch,
   X,
 } from 'lucide-react';
 import { AiCopilotDrawer } from './components/AiCopilotDrawer';
@@ -615,17 +617,47 @@ export default function App() {
       {/* 비밀번호 찾기 모달 */}
       {showForgotPassword && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/60 backdrop-blur-[1px]">
-          <div className="w-full max-w-sm bg-card rounded-xl border border-default shadow-xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-brand" />
-              <h2 className="text-base font-bold text-strong">비밀번호 찾기</h2>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forgot-password-title"
+            className="w-full max-w-md bg-surface rounded-xl border border-line shadow-2xl p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-brand-soft text-brand flex items-center justify-center shrink-0">
+                  <KeyRound className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 id="forgot-password-title" className="text-sm font-bold text-ink">
+                    비밀번호 재설정
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-body">
+                    본인 확인 후 관리자가 초기 비밀번호를 전달합니다.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeForgotModal}
+                aria-label="비밀번호 재설정 창 닫기"
+                className="p-1.5 rounded-md text-muted hover:text-ink hover:bg-line-soft transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             {resetDone ? (
-              <div className="space-y-3">
-                <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-                  비밀번호가 재설정되었습니다. 새 비밀번호로 로그인하세요.
-                </p>
+              <div className="space-y-4 py-1 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-ink">비밀번호가 재설정되었습니다</p>
+                  <p className="mt-1 text-xs leading-relaxed text-body">
+                    새 비밀번호로 로그인한 뒤 내설정에서 한 번 더 변경해 주세요.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -633,19 +665,20 @@ export default function App() {
                     setAuthMode('login');
                     setLoadError(null);
                   }}
-                  className="w-full py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold"
+                  className="w-full py-2.5 px-3 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold"
                 >
                   새 비밀번호로 로그인
                 </button>
               </div>
             ) : resetToken ? (
               <>
-                <p className="text-xs text-body">
-                  발급된 토큰으로 새 비밀번호를 설정하세요. (개발 환경: 토큰은 이메일 대신 여기에 표시됩니다)
+                <p className="text-xs leading-relaxed text-body">
+                  발급된 재설정 코드로 새 비밀번호를 설정하세요. 개발 환경에서는 코드가 이메일 대신
+                  화면에 표시됩니다.
                 </p>
                 <form onSubmit={(e) => void handleConfirmReset(e)} className="space-y-3">
                   <label className="block text-xs font-semibold text-body-strong">
-                    재설정 토큰
+                    재설정 코드
                     <input
                       type="text"
                       required
@@ -691,7 +724,7 @@ export default function App() {
                       disabled={sendingReset}
                       className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
                     >
-                      {sendingReset ? '설정 중...' : '비밀번호 설정'}
+                      {sendingReset ? '설정 중...' : '새 비밀번호 저장'}
                     </button>
                     <button
                       type="button"
@@ -705,11 +738,11 @@ export default function App() {
               </>
             ) : (
               <>
-                <p className="text-xs text-body leading-relaxed">
-                  가입된 이메일을 입력하시면 관리자에게 비밀번호 재설정 요청이 접수됩니다.
-                  관리자가 텔레그램으로 연락해 본인 확인 후 새(초기) 비밀번호를 전달해 드립니다.
-                  로그인 후에는 <strong className="text-body-strong">내설정</strong>에서 비밀번호 변경이 필요합니다.
-                </p>
+                <div className="rounded-lg border border-line-soft bg-canvas px-3.5 py-3 text-[11px] leading-relaxed text-body">
+                  가입한 이메일을 입력하면 관리자에게 재설정 요청이 접수됩니다. 관리자가 본인 확인 후
+                  초기 비밀번호를 전달하며, 로그인 후{' '}
+                  <strong className="text-body-strong">내설정</strong>에서 새 비밀번호로 변경해야 합니다.
+                </div>
                 <form onSubmit={(e) => void handleRequestPasswordReset(e)} className="space-y-3">
                   <label className="block text-xs font-semibold text-body-strong">
                     이메일
@@ -734,7 +767,7 @@ export default function App() {
                       disabled={sendingReset}
                       className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
                     >
-                      {sendingReset ? '발송 중...' : '재설정 안내 발송'}
+                      {sendingReset ? '요청 중...' : '재설정 요청'}
                     </button>
                     <button
                       type="button"
@@ -754,15 +787,44 @@ export default function App() {
       {/* 계정 찾기 모달 */}
       {showFindAccount && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/60 backdrop-blur-[1px]">
-          <div className="w-full max-w-sm bg-card rounded-xl border border-default shadow-xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <Search className="w-5 h-5 text-brand" />
-              <h2 className="text-base font-bold text-strong">계정 찾기</h2>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="find-account-title"
+            className="w-full max-w-md bg-surface rounded-xl border border-line shadow-2xl p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-brand-soft text-brand flex items-center justify-center shrink-0">
+                  <UserSearch className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 id="find-account-title" className="text-sm font-bold text-ink">
+                    계정 찾기
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-body">
+                    본인 확인 후 관리자가 계정 정보를 전달합니다.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowFindAccount(false);
+                  setFoundAccount(null);
+                  setFindEmail('');
+                  setFindError(null);
+                }}
+                aria-label="계정 찾기 창 닫기"
+                className="p-1.5 rounded-md text-muted hover:text-ink hover:bg-line-soft transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <p className="text-xs text-body leading-relaxed">
-              가입된 이메일을 입력하시면 관리자에게 계정 조회 요청이 접수됩니다.
-              관리자가 텔레그램으로 연락해 본인 확인 후 계정 정보를 전달해 드립니다.
-            </p>
+            <div className="rounded-lg border border-line-soft bg-canvas px-3.5 py-3 text-[11px] leading-relaxed text-body">
+              가입한 이메일을 입력하면 관리자에게 계정 조회 요청이 접수됩니다. 보안을 위해 화면에는
+              계정 정보가 표시되지 않습니다.
+            </div>
             <form onSubmit={(e) => void handleFindAccount(e)} className="space-y-3">
               <label className="block text-xs font-semibold text-body-strong">
                 이메일
@@ -782,12 +844,16 @@ export default function App() {
                 </p>
               )}
               {foundAccount && (
-                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
-                  <p className="text-xs font-semibold text-emerald-800">요청 접수 완료</p>
-                  <p className="mt-1 text-xs text-emerald-700 leading-relaxed">{foundAccount.message}</p>
-                  <p className="mt-2 text-[11px] text-emerald-700/80 leading-relaxed">
-                    계정 상세 정보는 본인 확인 후 관리자가 텔레그램으로 전달합니다. 보안을 위해
-                    이메일만으로 계정 정보를 화면에 표시하지 않습니다.
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> 요청 접수 완료
+                  </p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-emerald-700">
+                    {foundAccount.message}
+                  </p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-emerald-700/80">
+                    계정 상세 정보는 본인 확인 후 관리자가 전달합니다. 보안을 위해 화면에는 표시하지
+                    않습니다.
                   </p>
                 </div>
               )}
@@ -797,7 +863,7 @@ export default function App() {
                   disabled={findingAccount}
                   className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand/90 text-white text-xs font-semibold disabled:opacity-60"
                 >
-                  {findingAccount ? '조회 중...' : '계정 찾기'}
+                  {findingAccount ? '요청 중...' : '계정 정보 요청'}
                 </button>
                 <button
                   type="button"
@@ -1002,7 +1068,7 @@ export default function App() {
                   className="text-brand hover:underline"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowForgotPassword(true); }}
                 >
-                  비밀번호 찾기
+                  비밀번호 재설정
                 </button>
                 <button
                   type="button"

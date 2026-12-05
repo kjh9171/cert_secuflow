@@ -585,7 +585,7 @@ export async function createApiApp() {
     }
     const body: { ok: boolean; message: string; token?: string } = {
       ok: true,
-      message: '관리자에게 비밀번호 재설정 요청이 접수되었습니다. 관리자가 텔레그램으로 연락해 본인 확인 후 새(초기) 비밀번호를 전달해 드립니다.',
+      message: '관리자에게 비밀번호 재설정 요청이 접수되었습니다. 관리자가 본인 확인 후 새(초기) 비밀번호를 전달해 드립니다.',
     };
     if (devToken) body.token = devToken;
     res.json(body);
@@ -633,7 +633,7 @@ export async function createApiApp() {
           return;
         }
         appendAuditRow(db, record.id, `${record.name} (${record.dept})`, '비밀번호재설정', '비밀번호 재설정 토큰으로 비밀번호 변경');
-        res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 새 비밀번호로 변경해 주세요.' });
+        res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 한 번 더 변경해 주세요.' });
         return;
       }
     }
@@ -663,7 +663,7 @@ export async function createApiApp() {
     member.tokenVersion = (member.tokenVersion ?? 0) + 1; // 이전에 발급된 모든 세션을 폐기한다
     saveDatabase(db);
     appendAuditRow(db, member.id, `${member.name} (${member.dept})`, '비밀번호재설정', '비밀번호 재설정 토큰으로 비밀번호 변경');
-    res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 새 비밀번호로 변경해 주세요.' });
+    res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 한 번 더 변경해 주세요.' });
   });
 
   // 계정 찾기: 이메일로 가입된 계정이 있으면 관리자에게 텔레그램으로 상세 정보 전달.
@@ -707,7 +707,7 @@ export async function createApiApp() {
     }
     res.json({
       ok: true,
-      message: '관리자에게 계정 조회 요청이 접수되었습니다. 관리자가 텔레그램으로 연락해 본인 확인 후 계정 정보를 전달해 드립니다.',
+      message: '관리자에게 계정 조회 요청이 접수되었습니다. 관리자가 본인 확인 후 계정 정보를 전달해 드립니다.',
     });
   });
 
