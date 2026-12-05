@@ -1,32 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
-  BarChart3,
   Bell,
   Building2,
-  Bug,
   Calendar,
   CheckCircle2,
   ChevronsUpDown,
-  ClipboardList,
-  EyeOff,
   FileCheck2,
-  Layers,
-  LayoutDashboard,
   Menu,
   Printer,
   Scale,
   Search,
-  Send,
-  Server,
   Settings,
-  Settings2,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
-  UserMinus,
-  Users,
   X,
 } from 'lucide-react';
 import { AccountMenu } from './components/AccountMenu';
@@ -40,7 +27,7 @@ import type { AdminCatalogTab } from './components/ChecklistAdminView';
 import { ComplianceView } from './components/ComplianceView';
 import { LifecycleView } from './components/LifecycleView';
 import { DashboardView } from './components/DashboardView';
-import type { NavTab } from './components/DashboardView';
+import type { NavTab, BadgeCounts } from './components/DashboardView';
 import {
   NewAssetModal,
   NewOffboardingModal,
@@ -58,6 +45,7 @@ import { RiskView } from './components/RiskView';
 import { SelfCheckView } from './components/SelfCheckView';
 import { ShadowItView } from './components/ShadowItView';
 import { SoaView } from './components/SoaView';
+import { Sidebar } from './components/Sidebar';
 import type { ToastMessage } from './components/StatusBadge';
 import { VulnView } from './components/VulnView';
 import {
@@ -432,7 +420,7 @@ export default function App() {
     [addToast]
   );
 
-  const badges = useMemo(() => {
+  const badges = useMemo<BadgeCounts>(() => {
     if (!workspace) {
       return {
         offboarding: 0,
@@ -1045,366 +1033,19 @@ export default function App() {
   // 운영사(플랫폼 사업자) 내부 워크스페이스 여부: 설계 파트너 등 운영사 전용 메뉴 노출 여부를 판단한다(U-07).
   const isOperatorWorkspace = workspace.tenant.isInternal === true;
 
-  const navBtnClass = (tab: NavTab) =>
-    `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-      activeTab === tab
-        ? 'bg-indigo-600 text-white'
-        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-    }`;
-
-  const recheckableOperators = workspace.members.filter((m) => m.status === '재직중');
-
   return (
     <div className="flex h-screen overflow-hidden bg-[#F8FAFC]">
-      {/* Mobile Backdrop */}
-      {mobileSidebarOpen && (
-        <div
-          onClick={() => setMobileSidebarOpen(false)}
-          className="fixed inset-0 z-30 bg-slate-900/60 lg:hidden no-print"
-        />
-      )}
-
-      {/* Left Sidebar */}
-      <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 w-64 bg-[#0F172A] text-slate-300 flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 lg:static shrink-0 border-r border-slate-800 ${
-          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="overflow-y-auto">
-          {/* Brand Header */}
-          <div className="h-16 flex items-center justify-between px-5 border-b border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <span className="text-white font-bold text-base tracking-tight whitespace-nowrap">
-                SecuFlow
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMobileSidebarOpen(false)}
-              aria-label="메뉴 닫기"
-              className="lg:hidden text-slate-400 hover:text-white p-1"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Navigation */}
-          <nav className="p-3 space-y-1">
-            <div className="px-3 pt-2 pb-1 text-[11px] font-semibold text-slate-400">
-              개요
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('dashboard')}
-              className={navBtnClass('dashboard')}
-            >
-              <span className="flex items-center gap-2.5">
-                <LayoutDashboard className="w-4 h-4" />
-                통합 대시보드
-              </span>
-            </button>
-
-            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
-              조직 · 업무 관리
-            </div>
-            <button type="button" onClick={() => navigate('organization')} className={navBtnClass('organization')}>
-              <Building2 className="w-4 h-4" /> 조직 · 임직원
-            </button>
-            <button type="button" onClick={() => navigate('members')} className={navBtnClass('members')}>
-              <span className="flex items-center gap-2.5">
-                <Users className="w-4 h-4" />
-                조직 · 멤버 허브
-              </span>
-            </button>
-            <button type="button" onClick={() => navigate('checklists')} className={navBtnClass('checklists')}>
-              <ClipboardList className="w-4 h-4" /> 보안 체크리스트
-            </button>
-            <button type="button" onClick={() => navigate('approvals')} className={navBtnClass('approvals')}>
-              <Send className="w-4 h-4" /> 신청 · 결재함
-            </button>
-            <button type="button" onClick={() => navigate('lifecycle')} className={navBtnClass('lifecycle')}>
-              <Server className="w-4 h-4" /> 자산 · 계정 생명주기
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('offboarding')}
-              className={navBtnClass('offboarding')}
-            >
-              <span className="flex items-center gap-2.5">
-                <UserMinus className="w-4 h-4" />
-                퇴직자 관리 · 체크리스트
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums opacity-85">
-                {badges.offboarding}
-              </span>
-            </button>
-            <button type="button" onClick={() => navigate('reports')} className={navBtnClass('reports')}>
-              <BarChart3 className="w-4 h-4" /> 보고 · 감사 증적
-            </button>
-
-            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
-              보안 · 위험 관리
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('assets')}
-              className={navBtnClass('assets')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Server className="w-4 h-4" />
-                정보자산 대장
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums opacity-85">
-                {badges.assets}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('shadowit')}
-              className={navBtnClass('shadowit')}
-            >
-              <span className="flex items-center gap-2.5">
-                <EyeOff className="w-4 h-4" />
-                섀도우 IT 통제
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums text-rose-300">
-                {badges.shadowit}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('vuln')}
-              className={navBtnClass('vuln')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Bug className="w-4 h-4" />
-                취약점 진단
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums text-rose-300">
-                {badges.vuln}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('risk')}
-              className={navBtnClass('risk')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Activity className="w-4 h-4" />
-                위험분석 (Risk)
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums text-amber-300">
-                {badges.risk}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('ops')}
-              className={navBtnClass('ops')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Send className="w-4 h-4" />
-                운영현황 보고 센터
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums opacity-85">
-                {badges.ops}
-              </span>
-            </button>
-
-            <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
-              법규 · ISMS-P
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('compliance')}
-              className={navBtnClass('compliance')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Scale className="w-4 h-4" />
-                법규 · 컴플라이언스
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums text-amber-300">
-                {badges.compliance}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('soa')}
-              className={navBtnClass('soa')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Layers className="w-4 h-4" />
-                갭분석 & 운영명세서
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('selfcheck')}
-              className={navBtnClass('selfcheck')}
-            >
-              <span className="flex items-center gap-2.5">
-                <ClipboardList className="w-4 h-4" />
-                자가진단 체크리스트
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('checklistAdmin')}
-              className={navBtnClass('checklistAdmin')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Settings2 className="w-4 h-4" />
-                점검항목 · 스크립트 관리
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums opacity-85">
-                {workspace.scanRules.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('stats')}
-              className={navBtnClass('stats')}
-            >
-              <span className="flex items-center gap-2.5">
-                <BarChart3 className="w-4 h-4" />
-                기간별 통계 (반기·연도)
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('print')}
-              className={navBtnClass('print')}
-            >
-              <span className="flex items-center gap-2.5">
-                <Printer className="w-4 h-4" />
-                인쇄 · 공식 결재 양식
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('audit')}
-              className={navBtnClass('audit')}
-            >
-              <span className="flex items-center gap-2.5">
-                <FileCheck2 className="w-4 h-4" />
-                감사 로그 (무결성 체인)
-              </span>
-            </button>
-
-            {/* 운영사(플랫폼 사업자) 내부 전용 메뉴: 운영사 내부 워크스페이스에서만 노출한다(U-07). */}
-            {isOperatorWorkspace && (
-              <>
-                <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
-                  파일럿 · C5/C9 사업화
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate('partners')}
-                  className={navBtnClass('partners')}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <TrendingUp className="w-4 h-4" />
-                    설계 파트너 · C5/C9 재무
-                  </span>
-                  <span className="text-[11px] font-semibold tabular-nums text-emerald-300">
-                    {workspace.designPartners.length}
-                  </span>
-                </button>
-              </>
-            )}
-          </nav>
-        </div>
-
-        {/* Footer: 내 계정 메뉴 + Real Chain Integrity */}
-        <div className="p-3 space-y-2.5 border-t border-slate-800">
-          {/* 내 계정 메뉴: 비밀번호 변경·로그아웃을 제공해 공용 PC 세션 종료를 지원한다(U-04) */}
-          <AccountMenu
-            name={currentMember.name}
-            roleLabel={`${currentMember.rbacRole} · ${currentMember.dept}`}
-            onChangePassword={() => setPasswordModalOpen(true)}
-            onLogout={() => void handleLogout()}
-          />
-
-          <button
-            type="button"
-            onClick={() => navigate('audit')}
-            className={`w-full text-left p-3 rounded-lg border transition-colors ${
-              workspace.auditVerification.ok
-                ? 'bg-emerald-950/50 border-emerald-500/30 text-emerald-300'
-                : 'bg-rose-950/50 border-rose-500/40 text-rose-300'
-            }`}
-          >
-            <div className="flex items-center gap-1.5 text-xs font-semibold">
-              {workspace.auditVerification.ok ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              ) : (
-                <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
-              )}
-              <span>
-                {workspace.auditVerification.ok
-                  ? '감사 체인 무결성 정상'
-                  : '감사 체인 불일치 감지'}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
-              SHA-256 · {workspace.auditVerification.totalRows}건 ·{' '}
-              {formatKoreaTime(workspace.auditVerification.verifiedAt).slice(11, 16)}
-            </div>
-          </button>
-
-          {/* Operator Switcher: 개발 빌드에서만 노출 */}
-          {import.meta.env.DEV && <div className="relative">
-            <button
-              type="button"
-              onClick={() => setOperatorMenuOpen((p) => !p)}
-              className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-800/80 transition-colors"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-xs font-bold text-white border border-slate-600 shrink-0">
-                  {currentMember.name.slice(0, 1)}
-                </div>
-                <div className="text-left min-w-0">
-                  <div className="text-xs font-semibold text-white truncate">
-                    {currentMember.name}
-                  </div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    {currentMember.rbacRole} · {currentMember.dept}
-                  </div>
-                </div>
-              </div>
-              <ChevronsUpDown className="w-4 h-4 text-slate-400 shrink-0" />
-            </button>
-
-            {operatorMenuOpen && (
-              <div className="absolute bottom-full left-0 right-0 mb-2 bg-slate-900 border border-slate-700 rounded-xl p-1.5 shadow-2xl space-y-0.5 z-50">
-                <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400">
-                  활성 세션 전환 (RBAC 테스트)
-                </div>
-                {import.meta.env.DEV && recheckableOperators.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => void handleSwitchOperator(m.id)}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between ${
-                      m.id === currentMember.id
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <span>
-                      {m.name} ({m.dept})
-                    </span>
-                    <span className="text-[10px] font-mono opacity-80">{m.rbacRole}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>}
-        </div>
-      </aside>
+      <Sidebar
+        activeTab={activeTab}
+        onNavigate={navigate}
+        workspace={workspace}
+        currentMember={currentMember}
+        badges={badges}
+        isOperatorWorkspace={isOperatorWorkspace}
+        mobileSidebarOpen={mobileSidebarOpen}
+        onCloseMobileSidebar={() => setMobileSidebarOpen(false)}
+        onOpenTenantSettings={() => setTenantModalOpen(true)}
+      />
 
       {/* 비밀번호 변경 모달 */}
       {passwordModalOpen && (
@@ -1678,6 +1319,7 @@ export default function App() {
                   }
                 }}
                 onExportAssetsCsv={handleExportAssetsCsv}
+                currentMemberId={currentMember.id}
               />
             )}
 

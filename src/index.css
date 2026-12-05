@@ -66,6 +66,22 @@
   background: #94A3B8;
 }
 
+/* Animations */
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-down {
+  animation: slide-down 0.15s ease-out;
+}
+
 /* Print Media Rules for Official Compliance Document */
 @media print {
   body {
