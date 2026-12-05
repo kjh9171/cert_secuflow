@@ -87,7 +87,7 @@
 ```mermaid
 flowchart LR
   B[브라우저 React SPA] -->|정적 자산| V[Vercel Edge / dist]
-  B -->|/api/* JSON| F[Vercel Function api/[...path].ts]
+  B -->|/api/* JSON| F["Vercel Function api/[...path].ts"]
   F --> E[Express createApiApp server.ts]
   E --> S[server/store.ts 인메모리 db + 해시체인]
   S -->|DATABASE_URL| P[(Neon Postgres secuflow_state JSONB 1행)]
