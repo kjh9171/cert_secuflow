@@ -33,6 +33,9 @@ export interface Member {
   history?: EmployeeEvent[];
   // 서버 내부에만 저장되는 scrypt 해시. API 응답에서는 제거됨
   passwordHash?: string;
+  // 초기/재설정(임시) 비밀번호로 로그인한 사용자: 내설정에서 비밀번호를 바꿀 때까지
+  // 다른 API 사용이 차단된다. 공개 멤버 객체에는 포함되어 UI가 강제 모달을 띄울 수 있게 한다.
+  mustChangePassword?: boolean;
 }
 
 export type AssetCategory =

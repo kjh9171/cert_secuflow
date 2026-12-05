@@ -241,6 +241,12 @@ export default function App() {
     []
   );
 
+  // 세션 멤버를 화면에 반영하고, 임시(초기·재설정) 비밀번호면 내설정 모달을 강제로 연다.
+  const applySessionMember = useCallback((member: Member) => {
+    setCurrentMember(member);
+    if (member.mustChangePassword) setPasswordModalOpen(true);
+  }, []);
+
   // 자동 로그인 없이 이메일+비밀번호로만 세션을 시작한다
   const handleLogin = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -248,7 +254,7 @@ export default function App() {
     setLoadError(null);
     try {
       const session = await loginWithPassword(loginEmail, loginPassword);
-      setCurrentMember(session.member);
+      applySessionMember(session.member);
       setWorkspace(await fetchWorkspace());
       setLoginPassword('');
     } catch (err) {
@@ -257,7 +263,7 @@ export default function App() {
     } finally {
       setLoggingIn(false);
     }
-  }, [loginEmail, loginPassword]);
+  }, [loginEmail, loginPassword, applySessionMember]);
 
   // 실제 회원가입: 이메일+비밀번호(+이름/부서)로 계정을 만들고 즉시 로그인한다
   const handleSignup = useCallback(async (e: React.FormEvent) => {
@@ -273,7 +279,7 @@ export default function App() {
         rbacRole: 'VIEWER',
         bootstrapToken: signupBootstrapToken || undefined,
       });
-      setCurrentMember(session.member);
+      applySessionMember(session.member);
       setWorkspace(await fetchWorkspace());
       setAuthMode('login');
       setSignupPassword('');
@@ -283,7 +289,7 @@ export default function App() {
     } finally {
       setSigningUp(false);
     }
-  }, [signupName, signupEmail, signupPassword, signupDept, signupBootstrapToken]);
+  }, [signupName, signupEmail, signupPassword, signupDept, signupBootstrapToken, applySessionMember]);
 
   // 로그아웃: 서버 세션을 종료하고 클라이언트 인증 상태를 로그인 화면으로 되돌린다(U-04).
   const handleLogout = useCallback(async () => {
@@ -309,6 +315,8 @@ export default function App() {
         const res = await changePassword(pwOld, pwNew);
         if (!res.ok) throw new Error('비밀번호 변경에 실패했습니다.');
         addToast('비밀번호가 변경되었습니다. 다음 로그인부터 새 비밀번호를 사용하세요.', 'success');
+        // 강제 변경 모달을 닫고 서버의 임시 비밀번호 플래그와 클라이언트 상태를 동기화한다.
+        setCurrentMember((prev) => (prev ? { ...prev, mustChangePassword: false } : prev));
         setPasswordModalOpen(false);
         setPwOld('');
         setPwNew('');
@@ -411,6 +419,11 @@ export default function App() {
   const handleActionError = useCallback(
     (err: unknown) => {
       if (err instanceof ApiError) {
+        // 서버가 임시 비밀번호를 감지해 막은 요청이면 변경 모달을 다시 띄운다.
+        if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
+          setPasswordModalOpen(true);
+          setCurrentMember((prev) => (prev ? { ...prev, mustChangePassword: true } : prev));
+        }
         addToast(err.message, err.status === 403 || err.status === 422 ? 'error' : 'warning');
       } else if (err instanceof Error) {
         addToast(err.message, 'error');
@@ -502,7 +515,7 @@ export default function App() {
     if (!import.meta.env.DEV) return;
     try {
       const session = await impersonate(memberId);
-      setCurrentMember(session.member);
+      applySessionMember(session.member);
       const data = await fetchWorkspace();
       setWorkspace(data);
       setOperatorMenuOpen(false);
@@ -1063,10 +1076,17 @@ export default function App() {
               <ShieldCheck className="w-5 h-5 text-indigo-600" />
               <h2 className="text-base font-bold text-strong">내설정 · 비밀번호 변경</h2>
             </div>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              관리자에게 전달받은 초기 비밀번호로 로그인했다면 지금 새 비밀번호(12자 이상)로
-              변경하세요. 사이드바 하단의 이름을 클릭하면 언제든 다시 열 수 있습니다.
-            </p>
+            {currentMember?.mustChangePassword ? (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-relaxed">
+                현재 임시(초기·재설정) 비밀번호로 로그인했습니다. 보안을 위해 새 비밀번호(12자
+                이상)로 변경하기 전에는 다른 기능을 사용할 수 없습니다.
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500 leading-relaxed">
+                관리자에게 전달받은 초기 비밀번호로 로그인했다면 지금 새 비밀번호(12자 이상)로
+                변경하세요. 사이드바 하단의 이름을 클릭하면 언제든 다시 열 수 있습니다.
+              </p>
+            )}
             <form onSubmit={(e) => void handlePasswordChange(e)} className="space-y-3">
               <label className="block text-xs font-semibold text-slate-700">
                 현재 비밀번호
@@ -1106,13 +1126,16 @@ export default function App() {
                 >
                   {changingPw ? '변경 중...' : '변경'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPasswordModalOpen(false)}
-                  className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
-                >
-                  취소
-                </button>
+                {/* 임시 비밀번호 강제 변경 중에는 취소할 수 없다(다른 기능은 서버에서 차단됨) */}
+                {!currentMember?.mustChangePassword && (
+                  <button
+                    type="button"
+                    onClick={() => setPasswordModalOpen(false)}
+                    className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                  >
+                    취소
+                  </button>
+                )}
               </div>
             </form>
           </div>

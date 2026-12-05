@@ -206,6 +206,23 @@ function requireAuth(
     });
     return;
   }
+  // P0: 임시(초기·재설정) 비밀번호로 로그인한 사용자는 비밀번호를 바꾸기 전까지
+  // 다른 데이터 접근을 차단한다. 워크스페이스 로드·비밀번호 변경·로그아웃만 예외로
+  // 허용해 화면이 정상 뜨고 내설정 모달을 띄울 수 있게 한다.
+  if (member.mustChangePassword) {
+    const path = req.path;
+    const allowed =
+      path === '/api/auth/password' ||
+      path === '/api/auth/logout' ||
+      path === '/api/workspace';
+    if (!allowed) {
+      res.status(403).json({
+        code: 'PASSWORD_CHANGE_REQUIRED',
+        message: '보안을 위해 먼저 내설정에서 비밀번호를 변경해야 합니다.',
+      });
+      return;
+    }
+  }
   req.currentMember = member;
   next();
 }
@@ -337,6 +354,8 @@ export async function createApiApp() {
       return;
     }
     actor.passwordHash = hashPassword(newPassword);
+    // 임시 비밀번호로 로그인한 경우: 변경 완료 시 강제 플래그를 해제한다.
+    actor.mustChangePassword = false;
     saveDatabase(db);
     appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '비밀번호변경', '본인 계정 비밀번호 변경');
     res.json({ ok: true });
@@ -408,9 +427,11 @@ export async function createApiApp() {
     }
     const { hashPassword } = await import('./server/auth.ts');
     member.passwordHash = hashPassword(newPassword);
+    // 재설정 토큰으로 만든 비밀번호는 임시 자격증명 — 로그인 후 내설정에서 반드시 교체하게 한다.
+    member.mustChangePassword = true;
     saveDatabase(db);
     appendAuditRow(db, member.id, `${member.name} (${member.dept})`, '비밀번호재설정', '비밀번호 재설정 토큰으로 비밀번호 변경');
-    res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 새로운 비밀번호로 로그인하세요.' });
+    res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 새 비밀번호로 변경해 주세요.' });
   });
 
   // 계정 찾기: 이메일로 가입된 계정이 있으면 관리자에게 텔레그램으로 상세 정보 전달.
@@ -674,6 +695,8 @@ export async function createApiApp() {
         return;
       }
       target.passwordHash = hashPassword(password);
+      // 관리자가 재발급한 비밀번호도 임시 자격증명이므로 변경을 강제한다.
+      target.mustChangePassword = true;
     }
 
     // P1 (임직원 이력): 수정 전 값을 먼저 확보(이벤트 기록용)
@@ -2914,6 +2937,8 @@ export async function createApiApp() {
     }
     for (const m of state.members) {
       m.passwordHash = hashPassword(password);
+      // 일괄 재발급 비밀번호도 임시 자격증명 — 각 사용자가 내설정에서 교체해야 한다.
+      m.mustChangePassword = true;
     }
     // (S1·S6) 일괄 비밀번호 변경은 민감 작업 — 누가·언제·몇 명에게 했는지 감사 로그에 기록한다.
     appendAuditRow(

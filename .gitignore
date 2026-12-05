@@ -13,3 +13,4 @@ internal-docs/
 step_1_media_1.md
 *.zip
 bun.lock
+.vercel
