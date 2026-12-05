@@ -218,10 +218,10 @@ export function Sidebar({
   const navBtnClass = (tab: NavTab, isSubMenu = false) =>
     `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
       activeTab === tab
-        ? 'bg-[#2563EB] text-white'
+        ? 'bg-brand text-white'
         : isSubMenu
-        ? 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
-        : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+        ? 'text-muted hover:bg-white/5 hover:text-surface'
+        : 'text-muted hover:bg-white/5 hover:text-surface'
     }`;
 
   return (
@@ -229,19 +229,19 @@ export function Sidebar({
       {mobileSidebarOpen && (
         <div
           onClick={onCloseMobileSidebar}
-          className="fixed inset-0 z-30 bg-slate-900/60 lg:hidden no-print"
+          className="fixed inset-0 z-30 bg-navy/60 lg:hidden no-print"
         />
       )}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-40 w-64 bg-[#0F172A] text-slate-300 flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 lg:static shrink-0 border-r border-slate-800 ${
+        className={`no-print fixed inset-y-0 left-0 z-40 w-64 bg-navy text-muted flex flex-col justify-between transition-transform duration-200 lg:translate-x-0 lg:static shrink-0 border-r border-navy-line ${
           mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="overflow-y-auto">
           {/* Brand Header */}
-          <div className="h-16 flex items-center justify-between px-5 border-b border-slate-800">
+          <div className="h-16 flex items-center justify-between px-5 border-b border-navy-line">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white">
+              <div className="w-8 h-8 rounded-lg bg-brand flex items-center justify-center text-white">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <span className="text-white font-bold text-base tracking-tight whitespace-nowrap">
@@ -252,7 +252,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobileSidebar}
               aria-label="메뉴 닫기"
-              className="lg:hidden text-slate-400 hover:text-white p-1"
+              className="lg:hidden text-muted hover:text-white p-1"
             >
               <X className="w-5 h-5" />
             </button>
@@ -275,8 +275,8 @@ export function Sidebar({
                     onClick={() => toggleMenu(menu.id)}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                       isExpanded || hasActiveChild
-                        ? 'bg-[#2563EB]/30 text-white'
-                        : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+                        ? 'bg-brand/30 text-white'
+                        : 'text-muted hover:bg-white/5 hover:text-surface'
                     }`}
                     aria-expanded={isExpanded}
                   >
@@ -286,7 +286,7 @@ export function Sidebar({
                     </span>
                     <span className="flex items-center gap-2">
                       {badgeCount > 0 && (
-                        <span className="text-[11px] font-semibold tabular-nums opacity-85 bg-indigo-900/50 px-1.5 py-0.5 rounded">
+                        <span className="text-[11px] font-semibold tabular-nums opacity-85 bg-brand/20 px-1.5 py-0.5 rounded">
                           {badgeCount}
                         </span>
                       )}
@@ -360,7 +360,7 @@ export function Sidebar({
                         <button
                           type="button"
                           onClick={onOpenTenantSettings}
-                          className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors text-slate-400 hover:text-white"
+                          className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors text-muted hover:text-white"
                         >
                           <span className="flex items-center gap-2.5">
                             <Settings className="w-4 h-4" />
@@ -377,7 +377,7 @@ export function Sidebar({
             {/* 운영사 내부 전용 메뉴 */}
             {isOperatorWorkspace && (
               <>
-                <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-slate-400">
+                <div className="px-3 pt-4 pb-1 text-[11px] font-semibold text-muted">
                   파일럿 · C5/C9 사업화
                 </div>
                 <button
@@ -399,7 +399,7 @@ export function Sidebar({
         </div>
 
         {/* Footer: 내설정(비밀번호 변경)·회사 설정·로그아웃 메뉴 + Real Chain Integrity */}
-        <div className="p-3 space-y-2.5 border-t border-slate-800">
+        <div className="p-3 space-y-2.5 border-t border-navy-line">
           <AccountMenu
             name={currentMember?.name ?? ''}
             roleLabel={`${currentMember?.rbacRole ?? ''} · ${currentMember?.dept ?? ''}`}
@@ -429,7 +429,7 @@ export function Sidebar({
                   : '감사 체인 불일치 감지'}
               </span>
             </div>
-            <div className="text-[11px] text-slate-400 mt-1 font-mono tabular-nums">
+            <div className="text-[11px] text-muted mt-1 font-mono tabular-nums">
               SHA-256 · {workspace?.auditVerification.totalRows ?? 0}건 ·{' '}
               {workspace?.auditVerification.verifiedAt
                 ? new Date(workspace.auditVerification.verifiedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
@@ -480,14 +480,14 @@ function AccountMenuSummary({
       className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg hover:bg-white/5 transition-colors"
       aria-label="내 계정 및 설정"
     >
-      <div className="w-8 h-8 rounded-full bg-[#2563EB] flex items-center justify-center text-xs font-bold text-white border border-white/10 shrink-0">
+      <div className="w-8 h-8 rounded-full bg-brand flex items-center justify-center text-xs font-bold text-white border border-white/10 shrink-0">
         {name.slice(0, 1)}
       </div>
       <div className="text-left min-w-0 flex-1">
         <div className="text-xs font-semibold text-white truncate">{name}</div>
-        <div className="text-[11px] text-slate-400 truncate">{roleLabel}</div>
+        <div className="text-[11px] text-muted truncate">{roleLabel}</div>
       </div>
-      <Settings className="w-4 h-4 text-slate-400 shrink-0" />
+      <Settings className="w-4 h-4 text-muted shrink-0" />
     </button>
   );
 }

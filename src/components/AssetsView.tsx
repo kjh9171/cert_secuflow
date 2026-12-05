@@ -90,8 +90,8 @@ export function AssetsView({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">정보자산 대장</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">정보자산 대장</h1>
+          <p className="text-xs text-body mt-0.5">
             조직의 정보자산을 식별·분류하고 책임자 지정, 섀도우 IT 편입 및 퇴직자 반납 상태를 실시간으로 통제합니다.
           </p>
         </div>
@@ -100,7 +100,7 @@ export function AssetsView({
             <button
               type="button"
               onClick={onNavigateShadowIt}
-              className="px-3.5 py-2 rounded-lg bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 rounded-lg bg-surface border border-rose-200 hover:bg-rose-50 text-rose-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <EyeOff className="w-3.5 h-3.5" />
               섀도우 IT 점검
@@ -112,7 +112,7 @@ export function AssetsView({
           <button
             type="button"
             onClick={onExportAssetsCsv}
-            className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 rounded-lg bg-surface border border-line hover:bg-canvas text-body-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             CSV 내보내기
@@ -120,7 +120,7 @@ export function AssetsView({
           <button
             type="button"
             onClick={onOpenNewAsset}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             새 자산 등록
@@ -129,22 +129,22 @@ export function AssetsView({
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-3">
+      <div className="bg-surface rounded-xl p-4 border border-line space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="자산명, 자산번호(SEC-0001), 책임자, 시리얼 검색..."
-              className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-indigo-500"
+              className="w-full pl-10 pr-4 py-2 rounded-lg border border-line text-xs focus:outline-none focus:border-brand"
             />
           </div>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600 whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 rounded-lg border border-line hover:bg-canvas text-xs font-semibold text-body whitespace-nowrap shrink-0"
           >
             필터 초기화
           </button>
@@ -153,7 +153,7 @@ export function AssetsView({
           <select
             value={catFilter}
             onChange={(e) => setCatFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white"
+            className="px-3 py-2 rounded-lg border border-line text-xs text-body-strong bg-surface"
           >
             <option value="ALL">전체 분류</option>
             <option value="하드웨어">하드웨어</option>
@@ -165,7 +165,7 @@ export function AssetsView({
           <select
             value={ciaFilter}
             onChange={(e) => setCiaFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white"
+            className="px-3 py-2 rounded-lg border border-line text-xs text-body-strong bg-surface"
           >
             <option value="ALL">전체 중요도 (CIA)</option>
             <option value="상">중요도: 상</option>
@@ -175,7 +175,7 @@ export function AssetsView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white"
+            className="px-3 py-2 rounded-lg border border-line text-xs text-body-strong bg-surface"
           >
             <option value="ALL">전체 운영상태</option>
             <option value="운용중">운용중</option>
@@ -183,12 +183,12 @@ export function AssetsView({
             <option value="가용(보관)">가용(보관)</option>
             <option value="폐기">폐기</option>
           </select>
-          <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer select-none">
+          <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-line bg-canvas text-xs font-medium text-body-strong cursor-pointer select-none">
             <input
               type="checkbox"
               checked={unassignedOnly}
               onChange={(e) => setUnassignedOnly(e.target.checked)}
-              className="rounded text-indigo-600 focus:ring-indigo-500"
+              className="rounded text-brand focus:ring-brand"
             />
             <span>책임자 미지정만 보기</span>
           </label>
@@ -196,11 +196,11 @@ export function AssetsView({
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-surface rounded-xl border border-line overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[720px]">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+              <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                 <th className="py-3 px-4 whitespace-nowrap">자산번호</th>
                 <th className="py-3 px-4 whitespace-nowrap">분류</th>
                 <th className="py-3 px-4 whitespace-nowrap">자산명 / 도입일</th>
@@ -212,10 +212,10 @@ export function AssetsView({
                 <th className="py-3 px-4 whitespace-nowrap text-right">관리</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-line-soft text-xs">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-500">
+                  <td colSpan={9} className="py-10 text-center text-body">
                     검색 조건에 맞는 정보자산이 없습니다.
                   </td>
                 </tr>
@@ -226,30 +226,30 @@ export function AssetsView({
                     : null;
 
                   return (
-                    <tr key={a.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-bold font-mono text-slate-900 tabular-nums whitespace-nowrap">
+                    <tr key={a.id} className="hover:bg-canvas/80 transition-colors">
+                      <td className="py-3 px-4 font-bold font-mono text-ink tabular-nums whitespace-nowrap">
                         {a.id}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-body whitespace-nowrap">
                         {a.category}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900">{a.name}</div>
-                        <div className="text-[11px] text-slate-400 tabular-nums">
+                        <div className="font-semibold text-ink">{a.name}</div>
+                        <div className="text-[11px] text-muted tabular-nums">
                           도입일 {a.acquiredAt}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-slate-600 tabular-nums whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-body tabular-nums whitespace-nowrap">
                         {a.serial}
                       </td>
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3 px-4 text-body whitespace-nowrap">
                         {a.location}
                       </td>
                       <td className="py-3 px-4">
                         {owner ? (
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-900">{owner.name}</span>
-                            <span className="text-slate-400">· {owner.dept}</span>
+                            <span className="font-semibold text-ink">{owner.name}</span>
+                            <span className="text-muted">· {owner.dept}</span>
                             {owner.status !== '재직중' && (
                               <StatusBadge label="퇴직연동" tone="danger" showIcon={false} />
                             )}
@@ -265,7 +265,7 @@ export function AssetsView({
                                   void onAssignOwner(a.id, e.target.value);
                                 }
                               }}
-                              className="px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] text-slate-700"
+                              className="px-2 py-1 rounded-md border border-line bg-surface text-[11px] text-body-strong"
                             >
                               <option value="">+ 책임자 지정</option>
                               {activeMembers.map((m) => (
@@ -297,7 +297,7 @@ export function AssetsView({
                             <button
                               type="button"
                               onClick={() => void onChangeAssetStatus(a.id, '운용중')}
-                              className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg border border-line hover:bg-canvas text-body-strong text-[11px] font-semibold inline-flex items-center gap-1"
                             >
                               <UserCheck className="w-3 h-3" />
                               운용 전환
@@ -311,7 +311,7 @@ export function AssetsView({
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400">정상 통제중</span>
+                          <span className="text-[11px] text-muted">정상 통제중</span>
                         )}
                       </td>
                     </tr>
@@ -321,7 +321,7 @@ export function AssetsView({
             </tbody>
           </table>
         </div>
-        <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 tabular-nums">
+        <div className="px-4 py-3 bg-canvas border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-body tabular-nums">
           <span>
             표시 {filtered.length}건 / 전체 {workspace.assets.length}건
           </span>

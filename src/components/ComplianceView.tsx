@@ -197,12 +197,12 @@ export function ComplianceView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-surface rounded-xl p-5 border border-line flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-body">
             개인정보보호법 · 정보통신망법(24h 침해신고) · AI 기본법(고영향·투명성) · ISMS-P 통합 대응
           </p>
-          <h1 className="text-xl font-bold text-slate-900 mt-0.5">
+          <h1 className="text-xl font-bold text-ink mt-0.5">
             한국 보안·개인정보 법규 컴플라이언스 대응 허브
           </h1>
         </div>
@@ -212,7 +212,7 @@ export function ComplianceView({
             <button
               type="button"
               onClick={() => setNewFormOpen((p) => !p)}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               법규·내규 의무 추가
@@ -223,68 +223,68 @@ export function ComplianceView({
 
       {/* Top KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl p-5 border border-slate-200">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-surface rounded-xl p-5 border border-line">
+          <div className="flex items-center justify-between text-xs text-body">
             <span>법규 의무 준수율</span>
-            <Scale className="w-4 h-4 text-indigo-600" />
+            <Scale className="w-4 h-4 text-brand" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+          <div className="mt-2 text-2xl font-bold text-brand tabular-nums">
             {summary.applicable > 0 ? `${summary.rate}%` : '데이터 없음'}
           </div>
-          <div className="mt-1 text-xs text-slate-500 tabular-nums">
+          <div className="mt-1 text-xs text-body tabular-nums">
             {summary.applicable > 0 ? `${summary.compliant}건 준수 / 총 ${summary.total}건` : '등록된 법규 평가가 없습니다.'}
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-5 border border-amber-200">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-surface rounded-xl p-5 border border-amber-200">
+          <div className="flex items-center justify-between text-xs text-body">
             <span>보완·미준수 법적 갭</span>
             <AlertTriangle className="w-4 h-4 text-amber-600" />
           </div>
           <div className="mt-2 text-2xl font-bold text-amber-700 tabular-nums">
             {summary.gaps}건
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-xs text-body">
             과태료·과징금 리스크 우선 보완 대상
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-5 border border-slate-200">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-surface rounded-xl p-5 border border-line">
+          <div className="flex items-center justify-between text-xs text-body">
             <span>법정 사고 신고 골든타임</span>
             <Clock className="w-4 h-4 text-rose-600" />
           </div>
-          <div className="mt-2 text-lg font-bold text-slate-900 tabular-nums">
+          <div className="mt-2 text-lg font-bold text-ink tabular-nums">
             침해 24h · 유출 72h
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-xs text-body">
             정보통신망법(KISA) · 개인정보보호법(PIPC)
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-5 border border-slate-200">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-surface rounded-xl p-5 border border-line">
+          <div className="flex items-center justify-between text-xs text-body">
             <span>AI 기본법 · 비인가 AI 점검</span>
-            <Bot className="w-4 h-4 text-indigo-600" />
+            <Bot className="w-4 h-4 text-brand" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+          <div className="mt-2 text-2xl font-bold text-ink tabular-nums">
             {summary.aiShadowCount}건
           </div>
-          <div className="mt-1 text-xs text-slate-500">
+          <div className="mt-1 text-xs text-body">
             미승인 생성형 AI 도구 탐지 연동 중
           </div>
         </div>
       </div>
 
       {/* Statutory Breach/Incident Deadline Calculator */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 space-y-4">
+      <div className="bg-surface rounded-xl p-5 border border-line space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
               <FileWarning className="w-4 h-4 text-rose-600" />
               침해사고(24h) · 개인정보 유출(72h) 법정 신고 시한 계산기 & 즉시 대응
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-body mt-0.5">
               보안 사고나 개인정보 유출 의심 정황을 인지한 시각을 입력하면 법정 신고 마감 시한을 자동 산출합니다.
             </p>
           </div>
@@ -304,20 +304,20 @@ export function ComplianceView({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="p-4 rounded-xl bg-canvas border border-line space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 사고·유출 최초 인지 시각
               </label>
               <input
                 type="datetime-local"
                 value={detectedAtLocal}
                 onChange={(e) => setDetectedAtLocal(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs tabular-nums"
+                className="w-full px-3 py-1.5 rounded-lg border border-line-strong bg-surface text-xs tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 사고 유형
               </label>
               <select
@@ -325,7 +325,7 @@ export function ComplianceView({
                 onChange={(e) =>
                   setIncidentScope(e.target.value as 'INTRUSION' | 'BREACH' | 'BOTH')
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                className="w-full px-3 py-1.5 rounded-lg border border-line-strong bg-surface text-xs"
               >
                 <option value="BOTH">해킹·침해사고 + 개인정보 유출 (복합)</option>
                 <option value="INTRUSION">시스템 침해사고 (해킹·랜섬웨어·DDoS)</option>
@@ -337,17 +337,17 @@ export function ComplianceView({
           <div
             className={`p-4 rounded-xl border ${
               incidentScope === 'BREACH'
-                ? 'bg-slate-50 border-slate-200 opacity-60'
+                ? 'bg-canvas border-line opacity-60'
                 : kisa24.overdue
                   ? 'bg-rose-50 border-rose-300'
                   : 'bg-amber-50/60 border-amber-200'
             }`}
           >
-            <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+            <div className="flex items-center justify-between text-xs font-bold text-ink">
               <span>정보통신망법 제48조의3 (24시간 이내)</span>
               <span className="text-rose-700">과기정통부 / KISA(118)</span>
             </div>
-            <div className="mt-2 text-base font-bold text-slate-900 tabular-nums">
+            <div className="mt-2 text-base font-bold text-ink tabular-nums">
               마감: {kisa24.deadlineText}
             </div>
             <div
@@ -357,7 +357,7 @@ export function ComplianceView({
             >
               {kisa24.remainingText}
             </div>
-            <p className="mt-2 text-[11px] text-slate-600 leading-relaxed">
+            <p className="mt-2 text-[11px] text-body leading-relaxed">
               최초 인지 후 24시간 내 사고 개요 신고, 이후 48시간 내 추가 조사자료 제출 및 원본 로그·메모리 덤프 보존 필수.
             </p>
           </div>
@@ -365,27 +365,27 @@ export function ComplianceView({
           <div
             className={`p-4 rounded-xl border ${
               incidentScope === 'INTRUSION'
-                ? 'bg-slate-50 border-slate-200 opacity-60'
+                ? 'bg-canvas border-line opacity-60'
                 : pipc72.overdue
                   ? 'bg-rose-50 border-rose-300'
-                  : 'bg-indigo-50/50 border-indigo-200'
+                  : 'bg-brand-soft/50 border-brand-ring'
             }`}
           >
-            <div className="flex items-center justify-between text-xs font-bold text-slate-900">
+            <div className="flex items-center justify-between text-xs font-bold text-ink">
               <span>개인정보보호법 제34조 (72시간 이내)</span>
-              <span className="text-indigo-700">개인정보위 / KISA · 정보주체</span>
+              <span className="text-brand-strong">개인정보위 / KISA · 정보주체</span>
             </div>
-            <div className="mt-2 text-base font-bold text-slate-900 tabular-nums">
+            <div className="mt-2 text-base font-bold text-ink tabular-nums">
               마감: {pipc72.deadlineText}
             </div>
             <div
               className={`mt-1 text-xs font-semibold tabular-nums ${
-                pipc72.overdue ? 'text-rose-700' : 'text-indigo-700'
+                pipc72.overdue ? 'text-rose-700' : 'text-brand-strong'
               }`}
             >
               {pipc72.remainingText}
             </div>
-            <p className="mt-2 text-[11px] text-slate-600 leading-relaxed">
+            <p className="mt-2 text-[11px] text-body leading-relaxed">
               1천명 이상·민감/고유식별정보·외부 해킹 유출 시 개인정보위 의무 신고 및 정보주체에게 유출 항목·시점·대응방법 통지.
             </p>
           </div>
@@ -396,16 +396,16 @@ export function ComplianceView({
       {newFormOpen && isAdmin && (
         <form
           onSubmit={(e) => void handleCreateSubmit(e)}
-          className="bg-white rounded-xl p-5 border border-indigo-200 space-y-3"
+          className="bg-surface rounded-xl p-5 border border-brand-ring space-y-3"
         >
-          <div className="text-sm font-bold text-slate-900">신규 법규·규제 의무 등록</div>
+          <div className="text-sm font-bold text-ink">신규 법규·규제 의무 등록</div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">법령 분류</label>
+              <label className="block text-xs font-semibold text-body-strong mb-1">법령 분류</label>
               <select
                 value={newLaw}
                 onChange={(e) => setNewLaw(e.target.value as ComplianceLaw)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs bg-surface"
               >
                 <option value="개인정보보호법">개인정보보호법</option>
                 <option value="정보통신망법">정보통신망법</option>
@@ -414,17 +414,17 @@ export function ComplianceView({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">관련 조항</label>
+              <label className="block text-xs font-semibold text-body-strong mb-1">관련 조항</label>
               <input
                 type="text"
                 value={newArticle}
                 onChange={(e) => setNewArticle(e.target.value)}
                 placeholder="예: 개인정보보호법 제28조의8"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 법정 기한 / 점검 주기
               </label>
               <input
@@ -432,34 +432,34 @@ export function ComplianceView({
                 value={newCycle}
                 onChange={(e) => setNewCycle(e.target.value)}
                 placeholder="예: 국외 이전 전 사전 고지"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs"
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">의무 제목</label>
+            <label className="block text-xs font-semibold text-body-strong mb-1">의무 제목</label>
             <input
               type="text"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="예: 국외 클라우드·AI API 개인정보 국외이전 고지 및 보호조치"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs"
             />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 세부 이행 요건
               </label>
               <textarea
                 rows={2}
                 value={newReq}
                 onChange={(e) => setNewReq(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 위반 시 제재·리스크
               </label>
               <textarea
@@ -467,7 +467,7 @@ export function ComplianceView({
                 value={newPenalty}
                 onChange={(e) => setNewPenalty(e.target.value)}
                 placeholder="예: 국외이전 중지명령 및 과징금 대상"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs"
               />
             </div>
           </div>
@@ -475,13 +475,13 @@ export function ComplianceView({
             <button
               type="button"
               onClick={() => setNewFormOpen(false)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+              className="px-3 py-1.5 rounded-lg border border-line text-xs font-semibold text-body"
             >
               취소
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+              className="px-4 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold"
             >
               의무 항목 등록
             </button>
@@ -498,8 +498,8 @@ export function ComplianceView({
             onClick={() => setLawFilter(law)}
             className={`px-3.5 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
               lawFilter === law
-                ? 'bg-slate-900 border-slate-900 text-white'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                ? 'bg-navy border-navy text-white'
+                : 'bg-surface border-line text-body-strong hover:bg-canvas'
             }`}
           >
             {law === 'ALL' ? `전체 법규 (${workspace.complianceItems.length})` : law}
@@ -521,18 +521,18 @@ export function ComplianceView({
           return (
             <div
               key={item.id}
-              className="bg-white rounded-xl p-5 border border-slate-200 space-y-3"
+              className="bg-surface rounded-xl p-5 border border-line space-y-3"
             >
               <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <span className="font-semibold text-indigo-700">{item.law}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-body">
+                    <span className="font-semibold text-brand-strong">{item.law}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono">{item.article}</span>
                     <span aria-hidden="true">·</span>
                     <span>{item.deadlineOrCycle}</span>
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
+                  <h3 className="text-sm font-bold text-ink">{item.title}</h3>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -546,7 +546,7 @@ export function ComplianceView({
                         status: e.target.value as ComplianceStatus,
                       })
                     }
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-60"
+                    className="px-2.5 py-1.5 rounded-lg border border-line bg-canvas text-xs font-semibold text-body-strong disabled:opacity-60"
                   >
                     <option value="준수">준수</option>
                     <option value="보완필요">보완필요</option>
@@ -563,7 +563,7 @@ export function ComplianceView({
                         ownerId: e.target.value || null,
                       })
                     }
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 disabled:opacity-60"
+                    className="px-2.5 py-1.5 rounded-lg border border-line bg-surface text-xs text-body-strong disabled:opacity-60"
                   >
                     <option value="">담당자 미지정</option>
                     {workspace.members
@@ -578,7 +578,7 @@ export function ComplianceView({
                   <button
                     type="button"
                     onClick={() => void runAiReview(item)}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-3 py-1.5 rounded-lg bg-brand-soft hover:bg-brand-soft border border-brand-ring text-brand-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     AI 법규 적정성 진단
@@ -586,7 +586,7 @@ export function ComplianceView({
                 </div>
               </div>
 
-              <p className="text-xs text-slate-700 leading-relaxed">{item.requirement}</p>
+              <p className="text-xs text-body-strong leading-relaxed">{item.requirement}</p>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs pt-1">
                 <div className="p-3 rounded-lg bg-rose-50/60 border border-rose-100 text-rose-900">
@@ -604,7 +604,7 @@ export function ComplianceView({
                       }))
                     }
                     placeholder="증적 문서명 및 이행 메모..."
-                    className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-xs disabled:bg-slate-50"
+                    className="flex-1 px-3 py-2 rounded-lg border border-line text-xs disabled:bg-canvas"
                   />
                   {isAdmin && evidenceDirty && (
                     <button
@@ -617,7 +617,7 @@ export function ComplianceView({
                           return copy;
                         });
                       }}
-                      className="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold whitespace-nowrap"
+                      className="px-3 py-2 rounded-lg bg-navy text-white text-xs font-semibold whitespace-nowrap"
                     >
                       증적 저장
                     </button>
@@ -625,10 +625,10 @@ export function ComplianceView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-body pt-1">
                 <span>
                   연계 ISMS-P 통제:{' '}
-                  <strong className="font-mono text-slate-700">
+                  <strong className="font-mono text-body-strong">
                     {item.mappedSoaCodes.length > 0 ? item.mappedSoaCodes.join(', ') : '-'}
                   </strong>
                 </span>
@@ -641,21 +641,21 @@ export function ComplianceView({
 
       {/* AI Legal Gap Assessment Modal */}
       {aiTargetItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-navy/60 flex items-center justify-center p-4">
+          <div className="bg-surface rounded-xl border border-line shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-line flex items-center justify-between">
               <div>
-                <div className="text-xs font-semibold text-indigo-700">
+                <div className="text-xs font-semibold text-brand-strong">
                   {aiTargetItem.law} · {aiTargetItem.article}
                 </div>
-                <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                <h2 className="text-base font-bold text-ink mt-0.5">
                   AI 법규 적정성 및 Gap 진단
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setAiTargetItem(null)}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                className="text-xs font-semibold text-body hover:text-ink"
               >
                 닫기
               </button>
@@ -668,7 +668,7 @@ export function ComplianceView({
                   value={aiScenario}
                   onChange={(e) => setAiScenario(e.target.value)}
                   placeholder="추가 상황 질의 (예: 당사 채용 AI 서류평가 도입 시 고영향 AI 해당 여부 및 고지문)"
-                  className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                  className="flex-1 px-3 py-2 rounded-lg border border-line-strong text-xs"
                 />
                 <button
                   type="button"
@@ -676,14 +676,14 @@ export function ComplianceView({
                   onClick={() =>
                     void runAiReview(aiTargetItem, aiScenario.trim() || undefined)
                   }
-                  className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold whitespace-nowrap"
+                  className="px-3.5 py-2 rounded-lg bg-brand text-white text-xs font-semibold whitespace-nowrap"
                 >
                   재분석
                 </button>
               </div>
 
               {aiLoading && (
-                <div className="p-6 text-center text-xs text-slate-500">
+                <div className="p-6 text-center text-xs text-body">
                   현재 워크스페이스의 자산·섀도우 IT·SoA 증적과 법규 요건을 대조 분석 중입니다...
                 </div>
               )}
@@ -696,7 +696,7 @@ export function ComplianceView({
 
               {aiReview && (
                 <div className="space-y-3 text-xs">
-                  <div className="flex items-center justify-between text-[11px] text-indigo-700 font-medium">
+                  <div className="flex items-center justify-between text-[11px] text-brand-strong font-medium">
                     <span className="flex items-center gap-1">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       워크스페이스 실시간 데이터 기반 법규 검토
@@ -704,9 +704,9 @@ export function ComplianceView({
                     <span>AI 생성 분석 초안 (법무·담당자 검토 필요)</span>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-                    <div className="font-bold text-slate-900 mb-1">실무 Gap 분석</div>
-                    <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  <div className="p-3.5 rounded-lg bg-canvas border border-line">
+                    <div className="font-bold text-ink mb-1">실무 Gap 분석</div>
+                    <p className="text-body-strong leading-relaxed whitespace-pre-wrap">
                       {aiReview.gapAnalysis}
                     </p>
                   </div>
@@ -718,20 +718,20 @@ export function ComplianceView({
                     </p>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-indigo-50/50 border border-indigo-200">
-                    <div className="font-bold text-indigo-900 mb-1.5">권고 보완 조치</div>
-                    <ul className="space-y-1 list-disc list-inside text-slate-800">
+                  <div className="p-3.5 rounded-lg bg-brand-soft/50 border border-brand-ring">
+                    <div className="font-bold text-brand-strong mb-1.5">권고 보완 조치</div>
+                    <ul className="space-y-1 list-disc list-inside text-ink">
                       {aiReview.remediationSteps.map((step, i) => (
                         <li key={i}>{step}</li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-white border border-slate-200">
-                    <div className="font-bold text-slate-900 mb-1">
+                  <div className="p-3.5 rounded-lg bg-surface border border-line">
+                    <div className="font-bold text-ink mb-1">
                       처리방침 · 고지문 · 내규 반영 초안
                     </div>
-                    <pre className="text-[11px] text-slate-700 whitespace-pre-wrap font-sans leading-relaxed">
+                    <pre className="text-[11px] text-body-strong whitespace-pre-wrap font-sans leading-relaxed">
                       {aiReview.sampleClauseOrNotice}
                     </pre>
                   </div>

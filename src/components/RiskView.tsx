@@ -48,33 +48,33 @@ export function RiskView({
     <div className="space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             정보보호 위험분석 및 처리계획
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             A5 위험 산식(자산가치 × 위협 × 취약성)을 기반으로 위험도(1~27점)를 산출하고 수용가능위험수준(DoA) 초과 자산을 관리합니다.
           </p>
         </div>
         <button
           type="button"
           onClick={onPrintRiskReport}
-          className="px-4 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start lg:self-auto"
+          className="px-4 py-2 rounded-lg bg-surface border border-line hover:bg-canvas text-body-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start lg:self-auto"
         >
-          <Printer className="w-3.5 h-3.5 text-indigo-600" />
+          <Printer className="w-3.5 h-3.5 text-brand" />
           위험분석 결과서 출력
         </button>
       </div>
 
       {/* Top Grid: 3x3 Risk Heatmap + A5 Risk Config & DoA Controller */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-5 bg-white rounded-xl p-5 border border-slate-200 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-surface rounded-xl p-5 border border-line flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                <Grid className="w-4 h-4 text-indigo-600" />
+              <h2 className="text-sm font-semibold text-ink flex items-center gap-1.5">
+                <Grid className="w-4 h-4 text-brand" />
                 위험도 매트릭스 (자산가치 × 취약성)
               </h2>
-              <span className="text-[11px] text-slate-500 tabular-nums">
+              <span className="text-[11px] text-body tabular-nums">
                 기본위협 {workspace.tenant.defaultThreat} 기준
               </span>
             </div>
@@ -82,7 +82,7 @@ export function RiskView({
             <div className="space-y-1.5 tabular-nums">
               {matrixRows.map((row) => (
                 <div key={row.val} className="grid grid-cols-4 gap-1.5 items-center">
-                  <div className="text-[11px] font-semibold text-slate-600 text-right pr-2">
+                  <div className="text-[11px] font-semibold text-body text-right pr-2">
                     {row.label}
                   </div>
                   {[1, 2, 3].map((vuln) => {
@@ -94,7 +94,7 @@ export function RiskView({
                       baseScore >= 12
                         ? 'bg-rose-600 text-white'
                         : baseScore >= 6
-                          ? 'bg-amber-400 text-slate-900'
+                          ? 'bg-amber-400 text-ink'
                           : 'bg-emerald-500 text-white';
 
                     return (
@@ -109,7 +109,7 @@ export function RiskView({
                   })}
                 </div>
               ))}
-              <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] font-medium text-slate-500 pt-1">
+              <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] font-medium text-body pt-1">
                 <div />
                 <div>취약성 하(1)</div>
                 <div>취약성 중(2)</div>
@@ -118,7 +118,7 @@ export function RiskView({
             </div>
           </div>
 
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="mt-3 pt-2.5 border-t border-line-soft flex items-center justify-between text-[11px] text-body">
             <span>고위험 15~27점</span>
             <span>·</span>
             <span>중위험 8~14점</span>
@@ -128,20 +128,20 @@ export function RiskView({
         </div>
 
         {/* DoA & A5 Parameter Controller */}
-        <div className="lg:col-span-7 bg-white rounded-xl p-5 border border-slate-200 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-7 bg-surface rounded-xl p-5 border border-line flex flex-col justify-between space-y-4">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line-soft">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-ink">
                   A5 위험 산식 & 수용가능위험수준(DoA) 설정
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-body mt-0.5">
                   위험점수 = 자산가치(1~3) × 위협도(1~3) × 취약성(1~3). DoA 초과 시 위험처리계획 수립이 필수입니다.
                 </p>
               </div>
-              <div className="text-xs font-semibold text-indigo-700 tabular-nums shrink-0">
+              <div className="text-xs font-semibold text-brand-strong tabular-nums shrink-0">
                 현재 DoA:{' '}
-                <span className="text-lg font-bold text-indigo-600">
+                <span className="text-lg font-bold text-brand">
                   {workspace.tenant.doaThreshold}점
                 </span>{' '}
                 이하 수용
@@ -164,15 +164,15 @@ export function RiskView({
                       }
                       className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
                         workspace.tenant.doaThreshold === preset.val
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                          ? 'bg-navy text-white border-navy'
+                          : 'bg-surface text-body border-line hover:bg-canvas'
                       }`}
                     >
                       {preset.label}
                     </button>
                   ))}
                 </div>
-                <span className="text-[11px] text-slate-400 tabular-nums">범위 4~18점</span>
+                <span className="text-[11px] text-muted tabular-nums">범위 4~18점</span>
               </div>
 
               <input
@@ -184,16 +184,16 @@ export function RiskView({
                 onChange={(e) =>
                   void onUpdateRiskConfig({ doaThreshold: Number(e.target.value) })
                 }
-                className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                className="w-full h-2 bg-line rounded-lg appearance-none cursor-pointer accent-brand"
               />
 
               {/* A5 Formula Tenant Parameters: defaultThreat & highVulnCount */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+                <div className="p-3 rounded-lg border border-line bg-canvas/70">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="a5-default-threat"
-                      className="text-xs font-semibold text-slate-700"
+                      className="text-xs font-semibold text-body-strong"
                     >
                       조직 기본 위협도 (A5)
                     </label>
@@ -206,23 +206,23 @@ export function RiskView({
                           defaultThreat: Number(e.target.value) as 1 | 2 | 3,
                         })
                       }
-                      className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-800 tabular-nums"
+                      className="px-2.5 py-1 rounded-md border border-line bg-surface text-xs font-semibold text-ink tabular-nums"
                     >
                       <option value={1}>1점 (낮음)</option>
                       <option value={2}>2점 (보통 · 표준)</option>
                       <option value={3}>3점 (높음)</option>
                     </select>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-[11px] text-body mt-1">
                     개별 위협도 미지정 자산 및 매트릭스 산출 기본값
                   </p>
                 </div>
 
-                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+                <div className="p-3 rounded-lg border border-line bg-canvas/70">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="a5-high-vuln-count"
-                      className="text-xs font-semibold text-slate-700"
+                      className="text-xs font-semibold text-body-strong"
                     >
                       최대 취약성(3점) 건수 기준
                     </label>
@@ -235,7 +235,7 @@ export function RiskView({
                           highVulnCount: Number(e.target.value),
                         })
                       }
-                      className="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-800 tabular-nums"
+                      className="px-2.5 py-1 rounded-md border border-line bg-surface text-xs font-semibold text-ink tabular-nums"
                     >
                       <option value={1}>1건 이상</option>
                       <option value={2}>2건 이상 (표준)</option>
@@ -243,7 +243,7 @@ export function RiskView({
                       <option value={4}>4건 이상</option>
                     </select>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-[11px] text-body mt-1">
                     미조치 취약점이 설정 건수 이상(또는 상 1건)이면 취약성 3점 부여
                   </p>
                 </div>
@@ -266,29 +266,29 @@ export function RiskView({
               </div>
               <div className="text-[11px] text-emerald-700 mt-0.5">현행 통제 유지</div>
             </div>
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-              <div className="text-xs font-semibold text-slate-600">평균 잔여 위험도</div>
-              <div className="text-xl font-bold text-slate-900 mt-0.5">{avgScore}점</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">27점 만점 기준</div>
+            <div className="p-3.5 rounded-lg bg-canvas border border-line">
+              <div className="text-xs font-semibold text-body">평균 잔여 위험도</div>
+              <div className="text-xl font-bold text-ink mt-0.5">{avgScore}점</div>
+              <div className="text-[11px] text-body mt-0.5">27점 만점 기준</div>
             </div>
           </div>
         </div>
       </div>
 
       {/* Risk Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900">
+      <div className="bg-surface rounded-xl border border-line overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink">
             자산별 위험평가 산출 및 위험처리계획 (SoA 통제항목 매핑)
           </h3>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-body">
             취약점 조치 완료 시 취약성 점수가 자동으로 내려갑니다 (반납대기 자산은 최소 취약성 2점 적용).
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[720px]">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+              <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                 <th className="py-3 px-4">자산번호 / 자산명</th>
                 <th className="py-3 px-3 text-center">자산가치(CIA)</th>
                 <th className="py-3 px-3 text-center">위협도</th>
@@ -299,7 +299,7 @@ export function RiskView({
                 <th className="py-3 px-4">매핑 ISMS-P 통제항목</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-line-soft text-xs">
               {risks.map((r) => {
                 const a = r.asset;
                 const scoreTone =
@@ -310,14 +310,14 @@ export function RiskView({
                       : 'success';
 
                 return (
-                  <tr key={a.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={a.id} className="hover:bg-canvas/80 transition-colors">
                     <td className="py-3 px-4">
-                      <div className="font-bold font-mono text-slate-900 tabular-nums">
+                      <div className="font-bold font-mono text-ink tabular-nums">
                         {a.id}
                       </div>
-                      <div className="text-[11px] text-slate-600">{a.name}</div>
+                      <div className="text-[11px] text-body">{a.name}</div>
                     </td>
-                    <td className="py-3 px-3 text-center font-semibold text-slate-800 tabular-nums">
+                    <td className="py-3 px-3 text-center font-semibold text-ink tabular-nums">
                       {a.cia} ({r.assetValue})
                     </td>
                     <td className="py-3 px-3 text-center tabular-nums">
@@ -329,7 +329,7 @@ export function RiskView({
                             threat: Number(e.target.value) as 1 | 2 | 3,
                           })
                         }
-                        className="px-2 py-1 rounded-md border border-slate-200 bg-white text-xs text-slate-800"
+                        className="px-2 py-1 rounded-md border border-line bg-surface text-xs text-ink"
                       >
                         <option value={1}>1 (하)</option>
                         <option value={2}>2 (중)</option>
@@ -339,12 +339,12 @@ export function RiskView({
                     <td className="py-3 px-3 text-center tabular-nums">
                       <div
                         className={`font-bold ${
-                          r.vulnScore === 3 ? 'text-rose-600' : 'text-slate-700'
+                          r.vulnScore === 3 ? 'text-rose-600' : 'text-body-strong'
                         }`}
                       >
                         {r.vulnScore}
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-muted">
                         미조치 {r.openVulnCount}건
                       </div>
                     </td>
@@ -370,7 +370,7 @@ export function RiskView({
                             treatment: e.target.value as RiskTreatmentStrategy,
                           })
                         }
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800"
+                        className="px-2.5 py-1.5 rounded-lg border border-line bg-surface text-xs font-medium text-ink"
                       >
                         <option value="위험감소">위험감소 (보호대책)</option>
                         <option value="위험수용">위험수용 (잔여위험)</option>
@@ -385,7 +385,7 @@ export function RiskView({
                         onChange={(e) =>
                           void onUpdateTreatment(a.id, { mappedControl: e.target.value })
                         }
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 max-w-[210px]"
+                        className="px-2.5 py-1.5 rounded-lg border border-line bg-canvas text-xs font-medium text-body-strong max-w-[210px]"
                       >
                         {workspace.soaControls.map((c) => {
                           const label = `${c.code} ${c.title}`;

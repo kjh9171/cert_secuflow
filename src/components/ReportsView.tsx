@@ -65,14 +65,14 @@ interface RiskItemProps {
 
 function RiskItem({ title, status, tone, due, owner }: RiskItemProps) {
   return (
-    <li className="py-3 px-4 hover:bg-slate-50/70">
+    <li className="py-3 px-4 hover:bg-canvas/70">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-900 leading-snug break-words">
+        <p className="text-xs font-semibold text-ink leading-snug break-words">
           {title}
         </p>
         <StatusBadge label={status} tone={tone} showIcon={false} />
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-body">
         <span className="inline-flex items-center gap-1 tabular-nums">
           <CalendarDays className="w-3 h-3" />
           {due}
@@ -257,9 +257,9 @@ export function ReportsView({
       };
     }
     return {
-      card: 'border-slate-200 bg-white',
-      icon: 'bg-indigo-50 text-indigo-600',
-      value: 'text-slate-900',
+      card: 'border-line bg-surface',
+      icon: 'bg-brand-soft text-brand',
+      value: 'text-ink',
     };
   };
 
@@ -269,14 +269,14 @@ export function ReportsView({
       <section className="space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-2xl font-bold text-ink tracking-tight">
               보안운영 현황 · 감사 증적 보고
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-body mt-0.5">
               부서별 자산·계정 현황과 기한초과·미결 업무를 한 화면에서 확인하고, 감사 증적을 내보냅니다.
             </p>
             {report && (
-              <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+              <p className="text-[11px] text-muted mt-1 tabular-nums">
                 조회기준 {report.criteria.from ?? '전체'} ~ {report.criteria.to ?? '전체'} · 데이터 기준{' '}
                 {formatKoreaTime(report.criteria.dataAsOf)}
               </p>
@@ -284,32 +284,32 @@ export function ReportsView({
           </div>
           <div className="flex flex-wrap items-end gap-2 shrink-0">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              <label className="block text-[11px] font-semibold text-body mb-1">
                 시작일 (from)
               </label>
               <input
                 type="date"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
+                className="px-3 py-2 rounded-lg border border-line bg-surface text-xs text-ink"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              <label className="block text-[11px] font-semibold text-body mb-1">
                 종료일 (to)
               </label>
               <input
                 type="date"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
+                className="px-3 py-2 rounded-lg border border-line bg-surface text-xs text-ink"
               />
             </div>
             <button
               type="button"
               disabled={loading}
               onClick={() => void handleSearch()}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
             >
               {loading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -335,7 +335,7 @@ export function ReportsView({
                 className={`rounded-xl border p-4 space-y-2 ${style.card}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-600 leading-tight">
+                  <span className="text-[11px] font-semibold text-body leading-tight">
                     {kpi.label}
                   </span>
                   <span className={`p-1.5 rounded-lg shrink-0 ${style.icon}`}>
@@ -344,7 +344,7 @@ export function ReportsView({
                 </div>
                 <div className={`text-2xl font-bold tabular-nums ${style.value}`}>
                   {value}
-                  <span className="ml-1 text-[11px] font-medium text-slate-500">
+                  <span className="ml-1 text-[11px] font-medium text-body">
                     {kpi.unit}
                   </span>
                 </div>
@@ -355,43 +355,43 @@ export function ReportsView({
       </section>
 
       {/* 부서별 현황 */}
-      <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold text-slate-900">부서별 현황</h2>
-          <span className="text-[11px] text-slate-400">
+      <section className="bg-surface rounded-xl border border-line overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-line flex items-center justify-between gap-3">
+          <h2 className="text-sm font-bold text-ink">부서별 현황</h2>
+          <span className="text-[11px] text-muted">
             {report?.departmentSummary.length ?? 0}개 부서
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[520px]">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+              <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                 <th className="py-3 px-4">부서</th>
                 <th className="py-3 px-4 text-right">임직원</th>
                 <th className="py-3 px-4 text-right">자산</th>
                 <th className="py-3 px-4 text-right">활성계정</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs tabular-nums">
+            <tbody className="divide-y divide-line-soft text-xs tabular-nums">
               {(report?.departmentSummary ?? []).map((dept) => (
-                <tr key={dept.departmentId} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4 font-semibold text-slate-900">
+                <tr key={dept.departmentId} className="hover:bg-canvas/70">
+                  <td className="py-3 px-4 font-semibold text-ink">
                     {dept.name}
                   </td>
-                  <td className="py-3 px-4 text-right text-slate-700">
+                  <td className="py-3 px-4 text-right text-body-strong">
                     {dept.memberCount}명
                   </td>
-                  <td className="py-3 px-4 text-right text-slate-700">
+                  <td className="py-3 px-4 text-right text-body-strong">
                     {dept.assets}건
                   </td>
-                  <td className="py-3 px-4 text-right text-slate-700">
+                  <td className="py-3 px-4 text-right text-body-strong">
                     {dept.activeAccounts}개
                   </td>
                 </tr>
               ))}
               {(report?.departmentSummary.length ?? 0) === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-xs text-slate-400">
+                  <td colSpan={4} className="py-8 text-center text-xs text-muted">
                     {loading ? '조회 중입니다...' : '표시할 부서 현황이 없습니다.'}
                   </td>
                 </tr>
@@ -403,7 +403,7 @@ export function ReportsView({
 
       {/* 위험·미결 목록 */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div className="bg-white rounded-xl border border-rose-200 overflow-hidden">
+        <div className="bg-surface rounded-xl border border-rose-200 overflow-hidden">
           <div className="px-4 py-3 border-b border-rose-100 bg-rose-50/60 flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-rose-800 inline-flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4" />
@@ -413,7 +413,7 @@ export function ReportsView({
               {report?.overdueChecklists.length ?? 0}건
             </span>
           </div>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line-soft">
             {(report?.overdueChecklists ?? []).map((task) => (
               <RiskItem
                 key={task.id}
@@ -425,14 +425,14 @@ export function ReportsView({
               />
             ))}
             {(report?.overdueChecklists.length ?? 0) === 0 && (
-              <li className="px-4 py-8 text-center text-xs text-slate-400 inline-flex w-full items-center justify-center gap-1.5">
+              <li className="px-4 py-8 text-center text-xs text-muted inline-flex w-full items-center justify-center gap-1.5">
                 <Inbox className="w-3.5 h-3.5" /> 기한초과 항목이 없습니다.
               </li>
             )}
           </ul>
         </div>
 
-        <div className="bg-white rounded-xl border border-amber-200 overflow-hidden">
+        <div className="bg-surface rounded-xl border border-amber-200 overflow-hidden">
           <div className="px-4 py-3 border-b border-amber-100 bg-amber-50/60 flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-amber-800 inline-flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4" />
@@ -442,7 +442,7 @@ export function ReportsView({
               {report?.accountReviews.length ?? 0}건
             </span>
           </div>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line-soft">
             {(report?.accountReviews ?? []).map((account) => (
               <RiskItem
                 key={account.id}
@@ -454,24 +454,24 @@ export function ReportsView({
               />
             ))}
             {(report?.accountReviews.length ?? 0) === 0 && (
-              <li className="px-4 py-8 text-center text-xs text-slate-400 inline-flex w-full items-center justify-center gap-1.5">
+              <li className="px-4 py-8 text-center text-xs text-muted inline-flex w-full items-center justify-center gap-1.5">
                 <Inbox className="w-3.5 h-3.5" /> 검토 초과 계정이 없습니다.
               </li>
             )}
           </ul>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-800 inline-flex items-center gap-1.5">
-              <Clock className="w-4 h-4 text-indigo-600" />
+        <div className="bg-surface rounded-xl border border-line overflow-hidden">
+          <div className="px-4 py-3 border-b border-line-soft bg-canvas flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink inline-flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-brand" />
               결재 대기
             </h2>
-            <span className="text-[11px] font-semibold text-indigo-700 tabular-nums">
+            <span className="text-[11px] font-semibold text-brand-strong tabular-nums">
               {report?.pendingApprovalList.length ?? 0}건
             </span>
           </div>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line-soft">
             {(report?.pendingApprovalList ?? []).map((request) => (
               <RiskItem
                 key={request.id}
@@ -483,7 +483,7 @@ export function ReportsView({
               />
             ))}
             {(report?.pendingApprovalList.length ?? 0) === 0 && (
-              <li className="px-4 py-8 text-center text-xs text-slate-400 inline-flex w-full items-center justify-center gap-1.5">
+              <li className="px-4 py-8 text-center text-xs text-muted inline-flex w-full items-center justify-center gap-1.5">
                 <Inbox className="w-3.5 h-3.5" /> 대기 중인 결재가 없습니다.
               </li>
             )}
@@ -493,14 +493,14 @@ export function ReportsView({
 
       {/* 감사 증적 내보내기 (canManage 또는 AUDITOR 전용) */}
       {canExport && (
-        <section className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
+        <section className="bg-surface rounded-xl border border-line p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-                <FileJson className="w-4 h-4 text-indigo-600" />
+              <h2 className="text-sm font-bold text-ink inline-flex items-center gap-1.5">
+                <FileJson className="w-4 h-4 text-brand" />
                 감사 증적 내보내기
               </h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-body mt-1">
                 개인정보가 마스킹된 감사 이벤트·결재·체크리스트 증적과 SHA-256 해시, 감사체인 무결성 결과를 JSON으로 내려받습니다.
               </p>
             </div>
@@ -508,7 +508,7 @@ export function ReportsView({
               type="button"
               disabled={exporting}
               onClick={() => void handleExport()}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 whitespace-nowrap shrink-0 self-start sm:self-auto"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 whitespace-nowrap shrink-0 self-start sm:self-auto"
             >
               {exporting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -520,27 +520,27 @@ export function ReportsView({
           </div>
 
           {exportInfo && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
+            <div className="rounded-lg border border-line bg-canvas p-4 space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <p className="text-[11px] font-semibold text-slate-500">문서번호</p>
-                  <p className="font-mono font-semibold text-slate-900 break-all">
+                  <p className="text-[11px] font-semibold text-body">문서번호</p>
+                  <p className="font-mono font-semibold text-ink break-all">
                     {exportInfo.docNo}
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-[11px] font-semibold text-slate-500">내보낸 시각 (KST)</p>
-                  <p className="text-slate-800 tabular-nums">
+                  <p className="text-[11px] font-semibold text-body">내보낸 시각 (KST)</p>
+                  <p className="text-ink tabular-nums">
                     {formatKoreaTime(exportInfo.verifiedAt)}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <p className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1">
+                <p className="text-[11px] font-semibold text-body inline-flex items-center gap-1">
                   <Lock className="w-3 h-3" /> SHA-256 (증적 파일 해시)
                 </p>
-                <p className="font-mono text-[11px] text-slate-800 break-all bg-white border border-slate-200 rounded p-2">
+                <p className="font-mono text-[11px] text-ink break-all bg-surface border border-line rounded p-2">
                   {exportInfo.exportHash}
                 </p>
               </div>
@@ -566,7 +566,7 @@ export function ReportsView({
               </div>
 
               {exportInfo.latestHash && (
-                <p className="font-mono text-[11px] text-slate-500 break-all">
+                <p className="font-mono text-[11px] text-body break-all">
                   최신 체인 해시: {exportInfo.latestHash.slice(0, 16)}…
                   {exportInfo.latestHash.slice(-16)}
                 </p>

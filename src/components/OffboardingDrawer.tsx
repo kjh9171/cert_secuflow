@@ -97,22 +97,22 @@ export function OffboardingDrawer({
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-navy/50 backdrop-blur-[1px]"
         onClick={onClose}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label="퇴직자 보안 체크리스트"
-        className="relative z-10 w-full max-w-xl bg-white border-l border-slate-200 flex flex-col h-full shadow-2xl"
+        className="relative z-10 w-full max-w-xl bg-surface border-l border-line flex flex-col h-full shadow-2xl"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="px-6 py-4 border-b border-line flex items-center justify-between bg-canvas">
           <div>
-            <div className="text-xs font-mono text-slate-500 tabular-nums">
+            <div className="text-xs font-mono text-body tabular-nums">
               {off.id} · 퇴직자 보안 체크리스트
             </div>
-            <h3 className="text-lg font-bold text-slate-900 mt-0.5">
+            <h3 className="text-lg font-bold text-ink mt-0.5">
               {emp?.name ?? off.memberId} ({emp?.dept ?? '-'} · {emp?.roleTitle ?? '-'})
             </h3>
           </div>
@@ -120,7 +120,7 @@ export function OffboardingDrawer({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+            className="p-2 rounded-lg text-muted hover:text-body-strong hover:bg-line/60"
           >
             <X className="w-5 h-5" />
           </button>
@@ -128,25 +128,25 @@ export function OffboardingDrawer({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between tabular-nums">
-            <div className="space-y-1 text-xs text-slate-600">
+          <div className="p-4 rounded-xl bg-canvas border border-line flex items-center justify-between tabular-nums">
+            <div className="space-y-1 text-xs text-body">
               <div>
-                퇴직 예정일: <strong className="text-slate-900">{off.resignationDate}</strong> ·{' '}
+                퇴직 예정일: <strong className="text-ink">{off.resignationDate}</strong> ·{' '}
                 {dday.label}
               </div>
               <div>
-                이메일: <span className="font-mono text-slate-800">{emp?.email ?? '-'}</span>
+                이메일: <span className="font-mono text-ink">{emp?.email ?? '-'}</span>
               </div>
             </div>
             <div className="text-right">
               <div
                 className={`text-2xl font-bold ${
-                  isAllDone ? 'text-emerald-700' : 'text-indigo-600'
+                  isAllDone ? 'text-emerald-700' : 'text-brand'
                 }`}
               >
                 {pct}%
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-body">
                 {doneCount}/{totalCount} 항목 완료
               </div>
             </div>
@@ -155,10 +155,10 @@ export function OffboardingDrawer({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h4 className="text-xs font-bold text-slate-800">
+                <h4 className="text-xs font-bold text-ink">
                   필수 자산 반납 및 권한 회수 항목
                 </h4>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-muted">
                   체크 시 정보자산 대장 상태가 자동 동기화됩니다
                 </span>
               </div>
@@ -166,7 +166,7 @@ export function OffboardingDrawer({
                 <button
                   type="button"
                   onClick={() => setAddFormOpen((p) => !p)}
-                  className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1.5 rounded-lg bg-navy hover:bg-navy-soft text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   체크리스트 항목 추가
@@ -177,13 +177,13 @@ export function OffboardingDrawer({
             {addFormOpen && canEditTasks && (
               <form
                 onSubmit={(e) => void handleAddSubmit(e)}
-                className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2.5"
+                className="p-3.5 rounded-xl bg-brand-soft/70 border border-brand-ring space-y-2.5"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <select
                     value={newTaskType}
                     onChange={(e) => setNewTaskType(e.target.value as TaskType)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                    className="px-2.5 py-1.5 rounded-lg border border-line bg-surface text-xs"
                   >
                     {Object.entries(TASK_META).map(([k, m]) => (
                       <option key={k} value={k}>
@@ -197,20 +197,20 @@ export function OffboardingDrawer({
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
                     placeholder="추가할 퇴직 통제 항목명 입력..."
-                    className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                    className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-line bg-surface text-xs"
                   />
                 </div>
                 <div className="flex justify-end gap-1.5">
                   <button
                     type="button"
                     onClick={() => setAddFormOpen(false)}
-                    className="px-3 py-1 rounded-md border border-slate-200 bg-white text-xs text-slate-600"
+                    className="px-3 py-1 rounded-md border border-line bg-surface text-xs text-body"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
-                    className="px-3 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold"
+                    className="px-3 py-1 rounded-md bg-brand text-white text-xs font-semibold"
                   >
                     항목 추가
                   </button>
@@ -232,7 +232,7 @@ export function OffboardingDrawer({
                   className={`flex items-start gap-3 p-3.5 rounded-xl border transition-colors ${
                     t.completed
                       ? 'bg-emerald-50/50 border-emerald-200'
-                      : 'bg-white border-slate-200 hover:border-indigo-300'
+                      : 'bg-surface border-line hover:border-brand-ring'
                   }`}
                 >
                   <input
@@ -241,13 +241,13 @@ export function OffboardingDrawer({
                     checked={t.completed}
                     disabled={off.status === '승인완료'}
                     onChange={() => void onToggleTask(off.id, t.id, !t.completed)}
-                    className="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    className="mt-0.5 w-4 h-4 rounded text-brand focus:ring-brand cursor-pointer"
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
                       <StatusBadge label={meta.label} tone={meta.tone} showIcon={false} />
                       {linkedAsset && (
-                        <span className="text-[11px] font-mono text-slate-600 tabular-nums">
+                        <span className="text-[11px] font-mono text-body tabular-nums">
                           연동 {linkedAsset.id} ({linkedAsset.status})
                         </span>
                       )}
@@ -264,7 +264,7 @@ export function OffboardingDrawer({
                           <select
                             value={editTaskType}
                             onChange={(e) => setEditTaskType(e.target.value as TaskType)}
-                            className="px-2 py-1 rounded border border-indigo-300 text-xs bg-white"
+                            className="px-2 py-1 rounded border border-brand-ring text-xs bg-surface"
                           >
                             {Object.entries(TASK_META).map(([k, m]) => (
                               <option key={k} value={k}>
@@ -276,21 +276,21 @@ export function OffboardingDrawer({
                             type="text"
                             value={editTaskTitle}
                             onChange={(e) => setEditTaskTitle(e.target.value)}
-                            className="flex-1 px-2.5 py-1 rounded border border-indigo-300 text-xs"
+                            className="flex-1 px-2.5 py-1 rounded border border-brand-ring text-xs"
                           />
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => void handleSaveTaskEdit(t.id)}
-                            className="px-2.5 py-1 rounded bg-indigo-600 text-white text-[11px] font-semibold"
+                            className="px-2.5 py-1 rounded bg-brand text-white text-[11px] font-semibold"
                           >
                             저장
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingTaskId(null)}
-                            className="px-2.5 py-1 rounded border border-slate-200 text-[11px] text-slate-600"
+                            className="px-2.5 py-1 rounded border border-line text-[11px] text-body"
                           >
                             취소
                           </button>
@@ -299,7 +299,7 @@ export function OffboardingDrawer({
                     ) : (
                       <div
                         className={`text-xs font-semibold ${
-                          t.completed ? 'line-through text-slate-400' : 'text-slate-900'
+                          t.completed ? 'line-through text-muted' : 'text-ink'
                         }`}
                       >
                         {t.title}
@@ -317,7 +317,7 @@ export function OffboardingDrawer({
                           setEditTaskType(t.type);
                         }}
                         title="항목 수정"
-                        className="p-1 rounded border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50"
+                        className="p-1 rounded border border-line text-body hover:text-ink hover:bg-canvas"
                       >
                         <Pencil className="w-3 h-3" />
                       </button>
@@ -337,7 +337,7 @@ export function OffboardingDrawer({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteTaskId(null)}
-                              className="px-1.5 py-0.5 rounded border border-slate-200 text-[10px] text-slate-600"
+                              className="px-1.5 py-0.5 rounded border border-line text-[10px] text-body"
                             >
                               취소
                             </button>
@@ -390,7 +390,7 @@ export function OffboardingDrawer({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-line bg-canvas flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {off.status === '승인완료' ? (
             <>
               <div className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
@@ -400,15 +400,15 @@ export function OffboardingDrawer({
               <button
                 type="button"
                 onClick={onPrintOffboarding}
-                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="px-4 py-2 rounded-lg bg-navy hover:bg-navy-soft text-white text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 퇴직 보안점검 확인서 출력
               </button>
             </>
           ) : (
             <>
-              <div className="text-xs text-slate-600 tabular-nums">
-                잔여 미완료 항목: <strong className="text-slate-900">{totalCount - doneCount}건</strong>
+              <div className="text-xs text-body tabular-nums">
+                잔여 미완료 항목: <strong className="text-ink">{totalCount - doneCount}건</strong>
               </div>
               <button
                 type="button"

@@ -321,19 +321,19 @@ export function ChecklistsView({
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <ClipboardList className="w-6 h-6 text-indigo-600" />
+          <h1 className="text-2xl font-bold text-ink tracking-tight flex items-center gap-2">
+            <ClipboardList className="w-6 h-6 text-brand" />
             보안 체크리스트 실행
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-body mt-1">
             입사·이동·정기점검 템플릿을 임직원별 실행건으로 생성하고, 담당자·기한·증적을 추적합니다.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums shrink-0">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-body tabular-nums shrink-0">
           <StatusBadge label={`진행중 ${activeCount}`} tone="info" />
           <StatusBadge label={`완료 ${completedCount}`} tone="success" showIcon={false} />
           <span>
-            전체 <strong className="text-slate-900">{instances.length}</strong>건
+            전체 <strong className="text-ink">{instances.length}</strong>건
           </span>
         </div>
       </div>
@@ -341,11 +341,11 @@ export function ChecklistsView({
       {/* 실행건 생성 폼 */}
       <form
         onSubmit={(e) => void handleCreate(e)}
-        className="bg-white rounded-xl border border-slate-200 p-4 space-y-3"
+        className="bg-surface rounded-xl border border-line p-4 space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Plus className="w-4 h-4 text-indigo-600" />
+          <div className="flex items-center gap-2 text-sm font-bold text-ink">
+            <Plus className="w-4 h-4 text-brand" />
             실행건 생성
           </div>
           {!canManage && (
@@ -358,14 +358,14 @@ export function ChecklistsView({
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1fr_auto] gap-3 items-end">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-body-strong mb-1">
               체크리스트 템플릿 *
             </label>
             <select
               value={selectedTemplate?.id ?? ''}
               onChange={(e) => setSelectedTemplateId(e.target.value)}
               disabled={!canManage || enabledTemplates.length === 0}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 rounded-lg border border-line bg-surface text-xs text-body-strong disabled:bg-canvas disabled:text-muted focus:outline-none focus:border-brand"
             >
               {enabledTemplates.length === 0 && <option value="">활성 템플릿 없음</option>}
               {groupedTemplates.map((group) => (
@@ -392,12 +392,12 @@ export function ChecklistsView({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">대상 임직원 *</label>
+            <label className="block text-xs font-semibold text-body-strong mb-1">대상 임직원 *</label>
             <select
               value={selectedMember?.id ?? ''}
               onChange={(e) => setSelectedMemberId(e.target.value)}
               disabled={!canManage || workspace.members.length === 0}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 rounded-lg border border-line bg-surface text-xs text-body-strong disabled:bg-canvas disabled:text-muted focus:outline-none focus:border-brand"
             >
               {workspace.members.length === 0 && <option value="">임직원 없음</option>}
               {workspace.members.map((member) => (
@@ -411,7 +411,7 @@ export function ChecklistsView({
             <button
               type="submit"
               disabled={creating || !selectedTemplate || !selectedMember}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               {creating ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -422,14 +422,14 @@ export function ChecklistsView({
             </button>
           )}
         </div>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-body">
           선택한 템플릿의 항목이 실행건으로 복사되며, 담당자·기한은 템플릿 기준으로 자동 배정됩니다.
         </p>
       </form>
 
       {loading && (
-        <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500">
-          <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+        <div className="flex items-center justify-center gap-2 py-8 text-xs text-body">
+          <Loader2 className="w-4 h-4 animate-spin text-brand" />
           체크리스트를 불러오는 중입니다...
         </div>
       )}
@@ -437,7 +437,7 @@ export function ChecklistsView({
       {/* 실행건 카드 목록 */}
       <div className="space-y-3">
         {!loading && instances.length === 0 && (
-          <div className="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-500">
+          <div className="bg-surface rounded-xl border border-dashed border-line-strong p-10 text-center text-xs text-body">
             아직 생성된 실행건이 없습니다. 상단에서 템플릿과 대상 임직원을 선택해 실행건을 생성하세요.
           </div>
         )}
@@ -456,14 +456,14 @@ export function ChecklistsView({
           return (
             <div
               key={instance.id}
-              className={`bg-white rounded-xl border ${
-                closed ? 'border-slate-200 bg-slate-50/60' : 'border-slate-200'
+              className={`bg-surface rounded-xl border ${
+                closed ? 'border-line bg-canvas/60' : 'border-line'
               }`}
             >
               <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 tabular-nums">
-                    <span className="font-mono font-bold text-indigo-700">{instance.id}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-body tabular-nums">
+                    <span className="font-mono font-bold text-brand-strong">{instance.id}</span>
                     <span aria-hidden="true">·</span>
                     <StatusBadge label={instance.status} tone={INSTANCE_TONE[instance.status]} />
                     {template && (
@@ -475,14 +475,14 @@ export function ChecklistsView({
                     )}
                   </div>
                   <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="text-sm font-bold text-slate-900">
+                    <span className="text-sm font-bold text-ink">
                       {member?.name ?? instance.memberId}
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-body">
                       {member ? `${member.dept} · ${member.roleTitle}` : '임직원 정보 없음'}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-body tabular-nums">
                     <span className="inline-flex items-center gap-1">
                       <CalendarDays className="w-3.5 h-3.5" />
                       생성일 {instance.createdAt.slice(0, 10)}
@@ -494,16 +494,16 @@ export function ChecklistsView({
 
                 <div className="flex flex-col sm:flex-row lg:items-center gap-3 shrink-0">
                   <div className="w-full sm:w-44">
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 tabular-nums">
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-body tabular-nums">
                       <span>진행률</span>
                       <span>
                         {doneCount}/{instanceTasks.length} · {progress}%
                       </span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden mt-1">
+                    <div className="h-1.5 rounded-full bg-line-soft overflow-hidden mt-1">
                       <div
                         className={`h-full rounded-full ${
-                          progress === 100 ? 'bg-emerald-500' : 'bg-indigo-500'
+                          progress === 100 ? 'bg-emerald-500' : 'bg-brand'
                         }`}
                         style={{ width: `${progress}%` }}
                       />
@@ -515,9 +515,9 @@ export function ChecklistsView({
                       onClick={() =>
                         setExpandedIds((prev) => ({ ...prev, [instance.id]: !prev[instance.id] }))
                       }
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1 whitespace-nowrap"
+                      className="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-canvas text-xs font-semibold text-body-strong flex items-center gap-1 whitespace-nowrap"
                     >
-                      <CheckSquare className="w-3.5 h-3.5 text-indigo-600" />
+                      <CheckSquare className="w-3.5 h-3.5 text-brand" />
                       {expanded ? '접기' : '태스크 보기'}
                       {expanded ? (
                         <ChevronUp className="w-3.5 h-3.5" />
@@ -543,7 +543,7 @@ export function ChecklistsView({
                             <button
                               type="button"
                               onClick={() => setConfirmCancelId(null)}
-                              className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600"
+                              className="px-2 py-1.5 rounded-lg border border-line text-xs text-body"
                             >
                               돌아가기
                             </button>
@@ -565,9 +565,9 @@ export function ChecklistsView({
               </div>
 
               {expanded && (
-                <div className="border-t border-slate-200 overflow-x-auto">
+                <div className="border-t border-line overflow-x-auto">
                   <table className="w-full min-w-[900px] text-left text-xs">
-                    <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500">
+                    <thead className="bg-canvas text-[11px] font-semibold text-body">
                       <tr>
                         <th className="px-4 py-2.5 w-[28%]">항목명</th>
                         <th className="px-3 py-2.5 w-[12%]">상태</th>
@@ -577,7 +577,7 @@ export function ChecklistsView({
                         <th className="px-3 py-2.5 w-[9%] text-right">저장</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-line-soft">
                       {instanceTasks.map((task) => {
                         const draft = drafts[task.id] ?? toDraft(task);
                         const item = templateItems.find((i) => i.id === task.templateItemId);
@@ -589,20 +589,20 @@ export function ChecklistsView({
                         return (
                           <tr key={task.id} className={overdue ? 'bg-rose-50/60' : undefined}>
                             <td className="px-4 py-2.5 align-top">
-                              <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                              <div className="font-semibold text-ink flex flex-wrap items-center gap-1.5">
                                 {task.title}
                                 {item?.required && (
-                                  <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-semibold">
+                                  <span className="px-1.5 py-0.5 rounded bg-brand-soft text-brand-strong border border-brand-ring text-[10px] font-semibold">
                                     필수
                                   </span>
                                 )}
                               </div>
                               {item?.description && (
-                                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                <p className="text-[11px] text-body mt-0.5 leading-snug">
                                   {item.description}
                                 </p>
                               )}
-                              <p className="font-mono text-[10px] text-slate-400 mt-1">{task.id}</p>
+                              <p className="font-mono text-[10px] text-muted mt-1">{task.id}</p>
                               {task.completedAt && (
                                 <p className="text-[10px] text-emerald-700 tabular-nums mt-0.5">
                                   완료 {task.completedAt.slice(0, 10)} · {memberLabel(task.completedBy)}
@@ -616,7 +616,7 @@ export function ChecklistsView({
                                 onChange={(e) =>
                                   changeDraft(task.id, { status: e.target.value as ChecklistTaskStatus })
                                 }
-                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:border-indigo-500"
+                                className="w-full px-2 py-1.5 rounded-lg border border-line bg-surface text-xs text-body-strong disabled:bg-canvas disabled:text-muted focus:outline-none focus:border-brand"
                               >
                                 {TASK_STATUSES.map((status) => (
                                   <option key={status} value={status}>
@@ -637,7 +637,7 @@ export function ChecklistsView({
                                 value={draft.assigneeId}
                                 disabled={!editable}
                                 onChange={(e) => changeDraft(task.id, { assigneeId: e.target.value })}
-                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:border-indigo-500"
+                                className="w-full px-2 py-1.5 rounded-lg border border-line bg-surface text-xs text-body-strong disabled:bg-canvas disabled:text-muted focus:outline-none focus:border-brand"
                               >
                                 <option value="">미지정</option>
                                 {workspace.members.map((member) => (
@@ -653,10 +653,10 @@ export function ChecklistsView({
                                 value={draft.dueDate}
                                 disabled={!editable}
                                 onChange={(e) => changeDraft(task.id, { dueDate: e.target.value })}
-                                className={`w-full px-2 py-1.5 rounded-lg border text-xs tabular-nums bg-white disabled:bg-slate-50 focus:outline-none focus:border-indigo-500 ${
+                                className={`w-full px-2 py-1.5 rounded-lg border text-xs tabular-nums bg-surface disabled:bg-canvas focus:outline-none focus:border-brand ${
                                   overdue
                                     ? 'border-rose-300 text-rose-700 font-semibold'
-                                    : 'border-slate-200 text-slate-700'
+                                    : 'border-line text-body-strong'
                                 }`}
                               />
                               {overdue && (
@@ -673,7 +673,7 @@ export function ChecklistsView({
                                 disabled={!editable}
                                 onChange={(e) => changeDraft(task.id, { evidenceNote: e.target.value })}
                                 placeholder="완료·예외승인 시 증적 메모 필수"
-                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 resize-y focus:outline-none focus:border-indigo-500"
+                                className="w-full px-2 py-1.5 rounded-lg border border-line bg-surface text-xs text-body-strong placeholder:text-muted disabled:bg-canvas resize-y focus:outline-none focus:border-brand"
                               />
                             </td>
                             <td className="px-3 py-2.5 align-top text-right">
@@ -681,7 +681,7 @@ export function ChecklistsView({
                                 type="button"
                                 disabled={!editable || !dirty || savingTaskId === task.id}
                                 onClick={() => void handleSaveTask(task)}
-                                className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ml-auto"
+                                className="px-2.5 py-1.5 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-40 disabled:hover:bg-brand text-white text-xs font-semibold flex items-center justify-center gap-1 whitespace-nowrap ml-auto"
                               >
                                 {savingTaskId === task.id ? (
                                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -691,7 +691,7 @@ export function ChecklistsView({
                                 저장
                               </button>
                               {!editable && (
-                                <p className="text-[10px] text-slate-400 mt-1 leading-tight">
+                                <p className="text-[10px] text-muted mt-1 leading-tight">
                                   담당자 본인 또는 관리자만 수정
                                 </p>
                               )}
@@ -701,7 +701,7 @@ export function ChecklistsView({
                       })}
                       {instanceTasks.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="px-4 py-6 text-center text-xs text-slate-500">
+                          <td colSpan={6} className="px-4 py-6 text-center text-xs text-body">
                             등록된 태스크가 없습니다.
                           </td>
                         </tr>

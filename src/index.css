@@ -1,5 +1,43 @@
 @import "tailwindcss";
 
+/*
+ * SecuFlow 디자인 토큰 (Tailwind v4 @theme)
+ * - 기존 :root CSS 변수와 동일한 값을 Tailwind 유틸리티로 노출한다.
+ * - 예: bg-brand, text-ink, border-line, bg-navy, rounded-xl
+ * - 신규 화면은 임의값(bg-[#...])·원시 팔레트(indigo/slate) 대신 이 토큰을 사용한다.
+ */
+@theme {
+  /* Surface */
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-line: #e2e8f0;
+  --color-line-soft: #f1f5f9;
+  --color-line-strong: #cbd5e1;
+
+  /* Text */
+  --color-ink: #0f172a;
+  --color-body: #475569;
+  --color-body-strong: #334155;
+  --color-muted: #94a3b8;
+
+  /* Brand */
+  --color-brand: #2563eb;
+  --color-brand-strong: #1d4ed8;
+  --color-brand-soft: #eff6ff;
+  --color-brand-ring: #bfdbfe;
+
+  /* Structural navy (sidebar / dark surfaces) */
+  --color-navy: #0f172a;
+  --color-navy-soft: #1e293b;
+  --color-navy-line: #1e293b;
+
+  /* Status */
+  --color-danger: #e11d48;
+  --color-warning: #d97706;
+  --color-success: #059669;
+  --color-info: #0284c7;
+}
+
 @layer base {
   :root {
     /* SecuFlow 시맨틱 디자인 토큰 (Design Definition B2) */

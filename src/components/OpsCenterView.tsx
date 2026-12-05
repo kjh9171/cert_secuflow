@@ -339,12 +339,12 @@ export function OpsCenterView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-surface rounded-xl p-5 border border-line flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-body">
             운영현황 업로드 → 실시간 관찰 → AI 자동 정리 → 경영진·감사 보고 파이프라인
           </p>
-          <h1 className="text-xl font-bold text-slate-900 mt-0.5">
+          <h1 className="text-xl font-bold text-ink mt-0.5">
             보안 운영현황 접수 · 관찰 · 보고 센터
           </h1>
         </div>
@@ -357,7 +357,7 @@ export function OpsCenterView({
                 setComposerOpen((p) => !p);
                 setTriageError(null);
               }}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               운영현황 올리기
@@ -369,17 +369,17 @@ export function OpsCenterView({
               setExecModalOpen(true);
               setExecError(null);
             }}
-            className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg bg-navy hover:bg-navy-soft text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
-            <Sparkles className="w-4 h-4 text-indigo-300" />
+            <Sparkles className="w-4 h-4 text-brand-ring" />
             AI 경영진 보고서 생성
           </button>
           <button
             type="button"
             onClick={() => void onIssueExecReport(execDraft?.fullReportMarkdown)}
-            className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 rounded-lg border border-line bg-surface hover:bg-canvas text-body-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
-            <Printer className="w-4 h-4 text-indigo-600" />
+            <Printer className="w-4 h-4 text-brand" />
             공식 보고서 발행
           </button>
         </div>
@@ -396,17 +396,17 @@ export function OpsCenterView({
               onClick={() => setStageFilter(active ? 'ALL' : st)}
               className={`text-left rounded-xl p-4 border transition-colors ${
                 active
-                  ? 'bg-indigo-50 border-indigo-400'
-                  : 'bg-white border-slate-200 hover:border-slate-300'
+                  ? 'bg-brand-soft border-brand'
+                  : 'bg-surface border-line hover:border-line-strong'
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center justify-between text-xs text-body">
                 <span className="font-semibold">
                   {idx + 1}단계 · {st}
                 </span>
                 <StatusBadge label={st} tone={stageTone(st)} />
               </div>
-              <div className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+              <div className="mt-2 text-2xl font-bold text-ink tabular-nums">
                 {stageCounts[st]}건
               </div>
             </button>
@@ -418,14 +418,14 @@ export function OpsCenterView({
       {composerOpen && (
         <form
           onSubmit={(e) => void handleSubmitReport(e)}
-          className="bg-white rounded-xl p-6 border border-indigo-200 space-y-4"
+          className="bg-surface rounded-xl p-6 border border-brand-ring space-y-4"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line-soft">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-ink">
                 새 운영현황 올리기 (직접 입력 또는 로그·보고서 파일 업로드)
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-body mt-0.5">
                 점검 로그·장애 메모·법무 요청을 올린 뒤 &apos;AI 자동 분석·정리&apos;를 누르면 분류·심각도·법규·후속조치가 자동 구조화됩니다.
               </p>
             </div>
@@ -443,16 +443,16 @@ export function OpsCenterView({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg border border-line bg-canvas hover:bg-line-soft text-body-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
               >
-                <FolderUp className="w-3.5 h-3.5 text-indigo-600" />
+                <FolderUp className="w-3.5 h-3.5 text-brand" />
                 파일 불러오기 (.txt/.log/.csv)
               </button>
               <button
                 type="button"
                 disabled={triaging || !rawInput.trim()}
                 onClick={() => void handleRunAiTriage()}
-                className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                className="px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 {triaging ? 'AI 분석 중...' : 'AI 자동 분석·정리'}
@@ -468,7 +468,7 @@ export function OpsCenterView({
           )}
 
           {sourceFileName && (
-            <div className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 flex items-center justify-between">
+            <div className="text-xs text-brand-strong bg-brand-soft border border-brand-ring rounded-lg px-3 py-2 flex items-center justify-between">
               <span>첨부된 원본 파일: {sourceFileName}</span>
               <button
                 type="button"
@@ -476,7 +476,7 @@ export function OpsCenterView({
                   setSourceFileName(undefined);
                   setSourceType('직접작성');
                 }}
-                className="text-indigo-600 font-semibold hover:underline"
+                className="text-brand font-semibold hover:underline"
               >
                 파일 표시 해제
               </button>
@@ -485,7 +485,7 @@ export function OpsCenterView({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 운영현황 제목
               </label>
               <input
@@ -493,18 +493,18 @@ export function OpsCenterView({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="예: 개발팀 AWS IAM 비정상 로그인 시도 및 S3 버킷 권한 변경 감지"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   분류
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as OpsCategory)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                  className="w-full px-2.5 py-2 rounded-lg border border-line-strong text-xs bg-surface"
                 >
                   {CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -514,13 +514,13 @@ export function OpsCenterView({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   중요도
                 </label>
                 <select
                   value={severity}
                   onChange={(e) => setSeverity(e.target.value as CiaGrade)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                  className="w-full px-2.5 py-2 rounded-lg border border-line-strong text-xs bg-surface"
                 >
                   <option value="상">상 (긴급)</option>
                   <option value="중">중 (주의)</option>
@@ -531,7 +531,7 @@ export function OpsCenterView({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-body-strong mb-1">
               운영현황 원문 / 보안 로그 / 점검 메모
             </label>
             <textarea
@@ -539,18 +539,18 @@ export function OpsCenterView({
               value={rawInput}
               onChange={(e) => setRawInput(e.target.value)}
               placeholder="발생 일시, 대상 시스템, 관찰된 이상징후, 점검 결과 또는 로그 원문을 자유롭게 붙여넣으세요..."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-slate-700">
+                <label className="text-xs font-semibold text-body-strong">
                   정리 요약 (보고용)
                 </label>
                 {aiAssisted && (
-                  <span className="text-[11px] font-medium text-indigo-700">
+                  <span className="text-[11px] font-medium text-brand-strong">
                     AI 생성 분석 초안 (담당자 검토 필요)
                   </span>
                 )}
@@ -560,11 +560,11 @@ export function OpsCenterView({
                 value={cleanedSummary}
                 onChange={(e) => setCleanedSummary(e.target.value)}
                 placeholder="핵심 요약 (비워두면 원문 앞부분으로 자동 저장되며, AI 자동 정리 버튼으로 생성할 수 있습니다)"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 후속 조치 항목 (줄바꿈으로 구분)
               </label>
               <textarea
@@ -572,14 +572,14 @@ export function OpsCenterView({
                 value={actionItemsText}
                 onChange={(e) => setActionItemsText(e.target.value)}
                 placeholder="1줄에 1개씩 후속 조치 항목 입력"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 관찰 및 법적 시한 메모
               </label>
               <input
@@ -587,11 +587,11 @@ export function OpsCenterView({
                 value={observationNote}
                 onChange={(e) => setObservationNote(e.target.value)}
                 placeholder="예: 침해사고 24시간 KISA 신고 대상 여부 추적 중"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-body-strong mb-1">
                 관련 법령 / ISMS-P 조항 (쉼표 구분)
               </label>
               <input
@@ -599,26 +599,26 @@ export function OpsCenterView({
                 value={mappedLawsText}
                 onChange={(e) => setMappedLawsText(e.target.value)}
                 placeholder="예: 개인정보보호법 제29조, 정보통신망법 제48조의3"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-line-soft">
             <button
               type="button"
               onClick={() => {
                 resetComposer();
                 setComposerOpen(false);
               }}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              className="px-3.5 py-2 rounded-lg border border-line text-xs font-semibold text-body hover:bg-canvas"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting ? '등록 중...' : '운영현황 등록'}
@@ -630,16 +630,16 @@ export function OpsCenterView({
       {/* Main Split: Report Queue (Left) + Observation & Report Workspace (Right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Left List */}
-        <div className="xl:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
-          <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold text-slate-900">
+        <div className="xl:col-span-5 bg-surface rounded-xl border border-line overflow-hidden flex flex-col">
+          <div className="p-4 border-b border-line-soft flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold text-ink">
               접수·관찰 목록 ({filteredReports.length}건)
             </span>
             <select
               aria-label="분류 필터"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | OpsCategory)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700"
+              className="px-2.5 py-1.5 rounded-lg border border-line bg-canvas text-xs text-body-strong"
             >
               <option value="ALL">전체 분류</option>
               {CATEGORIES.map((c) => (
@@ -650,9 +650,9 @@ export function OpsCenterView({
             </select>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-[640px] overflow-y-auto">
+          <div className="divide-y divide-line-soft max-h-[640px] overflow-y-auto">
             {filteredReports.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400">
+              <div className="p-8 text-center text-xs text-muted">
                 조건에 해당하는 운영현황 기록이 없습니다.
               </div>
             ) : (
@@ -669,20 +669,20 @@ export function OpsCenterView({
                       setEditingSummary(null);
                     }}
                     className={`w-full text-left p-4 transition-colors ${
-                      isSelected ? 'bg-indigo-50/70' : 'hover:bg-slate-50'
+                      isSelected ? 'bg-brand-soft/70' : 'hover:bg-canvas'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-slate-500">{r.id}</span>
+                      <span className="text-[11px] font-mono text-body">{r.id}</span>
                       <div className="flex items-center gap-1.5">
                         <StatusBadge label={`심각도 ${r.severity}`} tone={severityTone(r.severity)} />
                         <StatusBadge label={r.stage} tone={stageTone(r.stage)} />
                       </div>
                     </div>
-                    <div className="text-xs font-bold text-slate-900 mt-1.5 line-clamp-2">
+                    <div className="text-xs font-bold text-ink mt-1.5 line-clamp-2">
                       {r.title}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1.5 flex items-center justify-between">
+                    <div className="text-[11px] text-body mt-1.5 flex items-center justify-between">
                       <span>
                         {r.category} · {reporter?.name ?? r.reporterId} ({r.dept})
                       </span>
@@ -696,17 +696,17 @@ export function OpsCenterView({
         </div>
 
         {/* Right Detail / Observation / Report */}
-        <div className="xl:col-span-7 bg-white rounded-xl border border-slate-200 p-6">
+        <div className="xl:col-span-7 bg-surface rounded-xl border border-line p-6">
           {!selectedReport ? (
-            <div className="py-16 text-center text-xs text-slate-400">
+            <div className="py-16 text-center text-xs text-muted">
               좌측에서 운영현황 항목을 선택하거나 새 운영현황을 등록해 주세요.
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-line-soft">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <span className="font-mono font-semibold text-slate-700">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-body">
+                    <span className="font-mono font-semibold text-body-strong">
                       {selectedReport.id}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -716,16 +716,16 @@ export function OpsCenterView({
                     {selectedReport.aiAssisted && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="text-indigo-700 font-medium">
+                        <span className="text-brand-strong font-medium">
                           AI 생성 분석 초안 포함
                         </span>
                       </>
                     )}
                   </div>
-                  <h2 className="text-base font-bold text-slate-900 mt-1">
+                  <h2 className="text-base font-bold text-ink mt-1">
                     {selectedReport.title}
                   </h2>
-                  <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                  <p className="text-[11px] text-body mt-1 tabular-nums">
                     최종 갱신 {formatKoreaTime(selectedReport.updatedAt)}
                     {selectedReport.reportedAt
                       ? ` · 보고 확정 ${formatKoreaTime(selectedReport.reportedAt)}`
@@ -738,7 +738,7 @@ export function OpsCenterView({
                     type="button"
                     onClick={() => void onDeleteReport(selectedReport.id)}
                     aria-label="운영현황 삭제"
-                    className="p-2 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 shrink-0"
+                    className="p-2 rounded-lg border border-line text-muted hover:text-rose-600 hover:border-rose-200 shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -747,7 +747,7 @@ export function OpsCenterView({
 
               {/* Stage Stepper */}
               <div>
-                <div className="text-xs font-semibold text-slate-700 mb-2">
+                <div className="text-xs font-semibold text-body-strong mb-2">
                   처리 단계 전환 (관찰 → 정리 → 최종 보고)
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -763,8 +763,8 @@ export function OpsCenterView({
                         onClick={() => void onUpdateReport(selectedReport.id, { stage: st })}
                         className={`px-3 py-2 rounded-lg border text-xs font-semibold transition-colors ${
                           isCurrent
-                            ? 'bg-indigo-600 border-indigo-600 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 disabled:opacity-50'
+                            ? 'bg-brand border-brand text-white'
+                            : 'bg-canvas border-line text-body-strong hover:bg-line-soft disabled:opacity-50'
                         }`}
                       >
                         {st}
@@ -777,15 +777,15 @@ export function OpsCenterView({
               {/* Cleaned Summary (Organize) */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                  <span className="text-xs font-semibold text-body-strong flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-brand" />
                     정리 요약 (보고서 반영 본문)
                   </span>
                   {canWrite && editingSummary === null && (
                     <button
                       type="button"
                       onClick={() => setEditingSummary(selectedReport.cleanedSummary)}
-                      className="text-xs font-semibold text-indigo-600 hover:underline"
+                      className="text-xs font-semibold text-brand hover:underline"
                     >
                       편집
                     </button>
@@ -797,13 +797,13 @@ export function OpsCenterView({
                       rows={3}
                       value={editingSummary}
                       onChange={(e) => setEditingSummary(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-brand-ring text-xs"
                     />
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setEditingSummary(null)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                        className="px-3 py-1.5 rounded-lg border border-line text-xs font-semibold text-body"
                       >
                         취소
                       </button>
@@ -821,14 +821,14 @@ export function OpsCenterView({
                             setSavingDetail(false);
                           }
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+                        className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold"
                       >
                         저장
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                  <div className="p-3.5 rounded-lg bg-canvas border border-line text-xs text-ink leading-relaxed whitespace-pre-wrap">
                     {selectedReport.cleanedSummary}
                   </div>
                 )}
@@ -837,7 +837,7 @@ export function OpsCenterView({
               {/* Observation Notes */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-body-strong flex items-center gap-1.5">
                     <ClipboardCheck className="w-3.5 h-3.5 text-amber-600" />
                     관찰 메모 · 추적 기록
                   </span>
@@ -845,7 +845,7 @@ export function OpsCenterView({
                     <button
                       type="button"
                       onClick={() => setEditingObsNote(selectedReport.observationNote)}
-                      className="text-xs font-semibold text-indigo-600 hover:underline"
+                      className="text-xs font-semibold text-brand hover:underline"
                     >
                       관찰 기록 수정
                     </button>
@@ -857,13 +857,13 @@ export function OpsCenterView({
                       rows={3}
                       value={editingObsNote}
                       onChange={(e) => setEditingObsNote(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-indigo-300 text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-brand-ring text-xs"
                     />
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setEditingObsNote(null)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                        className="px-3 py-1.5 rounded-lg border border-line text-xs font-semibold text-body"
                       >
                         취소
                       </button>
@@ -881,14 +881,14 @@ export function OpsCenterView({
                             setSavingDetail(false);
                           }
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+                        className="px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold"
                       >
                         관찰 메모 저장
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-lg bg-amber-50/60 border border-amber-200 text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                  <div className="p-3.5 rounded-lg bg-amber-50/60 border border-amber-200 text-xs text-ink leading-relaxed whitespace-pre-wrap">
                     {selectedReport.observationNote || '추가 관찰 메모가 없습니다.'}
                   </div>
                 )}
@@ -896,7 +896,7 @@ export function OpsCenterView({
 
               {/* Action Items */}
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-body-strong flex items-center gap-1.5">
                   <ListChecks className="w-3.5 h-3.5 text-emerald-600" />
                   후속 조치 계획 ({selectedReport.actionItems.length}건)
                 </div>
@@ -904,10 +904,10 @@ export function OpsCenterView({
                   {selectedReport.actionItems.map((act, idx) => (
                     <li
                       key={`${idx}-${act.slice(0, 10)}`}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800"
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-canvas border border-line text-xs text-ink"
                     >
                       <span className="flex items-center gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-brand shrink-0" />
                         <span>{act}</span>
                       </span>
                       {canWrite && (
@@ -920,7 +920,7 @@ export function OpsCenterView({
                               ),
                             })
                           }
-                          className="text-slate-400 hover:text-rose-600 text-[11px] shrink-0"
+                          className="text-muted hover:text-rose-600 text-[11px] shrink-0"
                         >
                           삭제
                         </button>
@@ -935,7 +935,7 @@ export function OpsCenterView({
                       value={newActionItem}
                       onChange={(e) => setNewActionItem(e.target.value)}
                       placeholder="후속 조치 항목 추가..."
-                      className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                      className="flex-1 px-3 py-1.5 rounded-lg border border-line-strong text-xs"
                     />
                     <button
                       type="button"
@@ -946,7 +946,7 @@ export function OpsCenterView({
                         });
                         setNewActionItem('');
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold whitespace-nowrap"
+                      className="px-3 py-1.5 rounded-lg bg-navy-soft text-white text-xs font-semibold whitespace-nowrap"
                     >
                       추가
                     </button>
@@ -955,18 +955,18 @@ export function OpsCenterView({
               </div>
 
               {/* Linked Assets, Laws, Raw Input */}
-              <div className="pt-3 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="pt-3 border-t border-line-soft grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="font-semibold text-slate-600">연계 정보자산:</span>{' '}
-                  <span className="font-mono text-slate-800">
+                  <span className="font-semibold text-body">연계 정보자산:</span>{' '}
+                  <span className="font-mono text-ink">
                     {selectedReport.mappedAssetIds.length > 0
                       ? selectedReport.mappedAssetIds.join(', ')
                       : '없음'}
                   </span>
                 </div>
                 <div>
-                  <span className="font-semibold text-slate-600">관련 법령·통제:</span>{' '}
-                  <span className="text-slate-800">
+                  <span className="font-semibold text-body">관련 법령·통제:</span>{' '}
+                  <span className="text-ink">
                     {selectedReport.mappedLaws.length > 0
                       ? selectedReport.mappedLaws.join(' · ')
                       : '미지정'}
@@ -974,11 +974,11 @@ export function OpsCenterView({
                 </div>
               </div>
 
-              <details className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-                <summary className="cursor-pointer font-semibold text-slate-700">
+              <details className="rounded-lg border border-line bg-canvas p-3 text-xs">
+                <summary className="cursor-pointer font-semibold text-body-strong">
                   업로드 원문 보기
                 </summary>
-                <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px] text-slate-600 overflow-x-auto">
+                <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px] text-body overflow-x-auto">
                   {selectedReport.rawInput}
                 </pre>
               </details>
@@ -989,22 +989,22 @@ export function OpsCenterView({
 
       {/* Executive AI Report Generator Modal */}
       {execModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-navy/60 flex items-center justify-center p-4">
+          <div className="bg-surface rounded-xl border border-line shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-line flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
+                <h2 className="text-base font-bold text-ink flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-brand" />
                   AI 경영진·CISO 통합 보안 보고서 생성
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-body mt-0.5">
                   실시간 자산·위험·퇴직통제·취약점·법규 준수율과 운영현황 기록을 종합하여 보고서 초안을 작성합니다.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setExecModalOpen(false)}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                className="text-xs font-semibold text-body hover:text-ink"
               >
                 닫기
               </button>
@@ -1017,13 +1017,13 @@ export function OpsCenterView({
                   value={focusNotes}
                   onChange={(e) => setFocusNotes(e.target.value)}
                   placeholder="보고 강조 사항 (예: 연말 ISMS-P 사후심사 대비 및 AI 기본법 준수 현황 중점 보고)"
-                  className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                  className="flex-1 px-3 py-2 rounded-lg border border-line-strong text-xs"
                 />
                 <button
                   type="button"
                   disabled={execLoading}
                   onClick={() => void handleGenerateExecReport()}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   {execLoading ? 'AI 초안 작성 중...' : '보고서 초안 생성'}
@@ -1037,31 +1037,31 @@ export function OpsCenterView({
               )}
 
               {execDraft && (
-                <div className="space-y-4 border-t border-slate-100 pt-4">
+                <div className="space-y-4 border-t border-line-soft pt-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900">{execDraft.title}</h3>
-                    <span className="text-[11px] font-medium text-indigo-700">
+                    <h3 className="text-sm font-bold text-ink">{execDraft.title}</h3>
+                    <span className="text-[11px] font-medium text-brand-strong">
                       AI 생성 분석 초안 (담당자 검토 필요)
                     </span>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-indigo-50/60 border border-indigo-200 text-xs text-slate-800 leading-relaxed">
-                    <div className="font-bold text-indigo-900 mb-1">핵심 요약</div>
+                  <div className="p-3.5 rounded-lg bg-brand-soft/60 border border-brand-ring text-xs text-ink leading-relaxed">
+                    <div className="font-bold text-brand-strong mb-1">핵심 요약</div>
                     {execDraft.executiveSummary}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="font-bold text-slate-800 mb-1.5">주요 식별 위험</div>
-                      <ul className="space-y-1 list-disc list-inside text-slate-700">
+                    <div className="p-3.5 rounded-lg bg-canvas border border-line">
+                      <div className="font-bold text-ink mb-1.5">주요 식별 위험</div>
+                      <ul className="space-y-1 list-disc list-inside text-body-strong">
                         {execDraft.keyRisks.map((k, i) => (
                           <li key={i}>{k}</li>
                         ))}
                       </ul>
                     </div>
-                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-                      <div className="font-bold text-slate-800 mb-1.5">권고 조치 계획</div>
-                      <ul className="space-y-1 list-disc list-inside text-slate-700">
+                    <div className="p-3.5 rounded-lg bg-canvas border border-line">
+                      <div className="font-bold text-ink mb-1.5">권고 조치 계획</div>
+                      <ul className="space-y-1 list-disc list-inside text-body-strong">
                         {execDraft.actionPlan.map((k, i) => (
                           <li key={i}>{k}</li>
                         ))}
@@ -1069,25 +1069,25 @@ export function OpsCenterView({
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800">
-                    <div className="font-bold text-slate-800 mb-1">
+                  <div className="p-3.5 rounded-lg bg-canvas border border-line text-xs text-ink">
+                    <div className="font-bold text-ink mb-1">
                       법규 컴플라이언스 현황 (개인정보보호법·정보통신망법·AI 기본법)
                     </div>
                     <p className="leading-relaxed">{execDraft.legalComplianceStatus}</p>
                   </div>
 
-                  <div className="p-4 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
+                  <div className="p-4 rounded-lg border border-line bg-surface text-xs text-ink whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
                     {execDraft.fullReportMarkdown}
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+            <div className="px-6 py-3.5 border-t border-line bg-canvas flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setExecModalOpen(false)}
-                className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-600"
+                className="px-3.5 py-2 rounded-lg border border-line bg-surface text-xs font-semibold text-body"
               >
                 닫기
               </button>
@@ -1097,7 +1097,7 @@ export function OpsCenterView({
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleSaveExecDraftAsOps()}
-                    className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5"
                   >
                     <FileCheck className="w-3.5 h-3.5" />
                     운영현황 센터에 보고 저장

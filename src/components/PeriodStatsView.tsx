@@ -181,22 +181,22 @@ export function PeriodStatsView({
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             반기 · 연도별 보안 통계 및 결산 관리
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             반기(1H/2H)와 연도별 정보자산, 섀도우 IT, 퇴직 통제율, 취약점 조치율, ISMS-P 준비율 추이를 비교하고 목표 KPI와 결산을 관리합니다.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+          <div className="inline-flex rounded-lg bg-line-soft p-1 border border-line">
             <button
               type="button"
               onClick={() => setGranularity('HALF')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 granularity === 'HALF'
-                  ? 'bg-white text-indigo-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-surface text-brand shadow-xs'
+                  : 'text-body hover:text-ink'
               }`}
             >
               반기별 추이 (1H/2H)
@@ -206,8 +206,8 @@ export function PeriodStatsView({
               onClick={() => setGranularity('YEAR')}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                 granularity === 'YEAR'
-                  ? 'bg-white text-indigo-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-surface text-brand shadow-xs'
+                  : 'text-body hover:text-ink'
               }`}
             >
               연도별 비교 (2025·2026)
@@ -216,7 +216,7 @@ export function PeriodStatsView({
           <button
             type="button"
             onClick={handleExportStatsCsv}
-            className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-lg bg-surface border border-line hover:bg-canvas text-body-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             통계 CSV
@@ -227,34 +227,34 @@ export function PeriodStatsView({
       {/* Visual Trend Comparison Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Chart 1: ISMS-P Readiness & Offboarding Compliance */}
-        <div className="bg-white rounded-xl p-6 border border-slate-200 space-y-4">
+        <div className="bg-surface rounded-xl p-6 border border-line space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+              <TrendingUp className="w-4 h-4 text-brand" />
               ISMS-P 준비율 vs 퇴직 기한내 회수율 추이
             </h2>
-            <span className="text-[11px] text-slate-500">단위: %</span>
+            <span className="text-[11px] text-body">단위: %</span>
           </div>
 
           <div className="space-y-4 tabular-nums">
             {displaySeries.map((row) => (
               <div key={row.id} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-800">{row.label}</span>
-                  <span className="text-slate-500">
-                    준비율 <strong className="text-indigo-600">{row.ismspReadinessPct}%</strong>{' '}
+                  <span className="font-semibold text-ink">{row.label}</span>
+                  <span className="text-body">
+                    준비율 <strong className="text-brand">{row.ismspReadinessPct}%</strong>{' '}
                     (목표 {row.targetReadinessPct}%) · 퇴직회수{' '}
                     <strong className="text-emerald-700">{row.offboardingOnTimePct}%</strong>
                   </span>
                 </div>
                 <div className="space-y-1">
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-line-soft rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-indigo-600 rounded-full transition-all"
+                      className="h-full bg-brand rounded-full transition-all"
                       style={{ width: `${row.ismspReadinessPct}%` }}
                     />
                   </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-line-soft rounded-full overflow-hidden">
                     <div
                       className="h-full bg-emerald-500 rounded-full transition-all"
                       style={{ width: `${row.offboardingOnTimePct}%` }}
@@ -264,9 +264,9 @@ export function PeriodStatsView({
               </div>
             ))}
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center gap-4 text-[11px] text-slate-500">
+          <div className="pt-2 border-t border-line-soft flex items-center gap-4 text-[11px] text-body">
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-brand" />
               ISMS-P 통합 준비율
             </span>
             <span className="flex items-center gap-1.5">
@@ -277,12 +277,12 @@ export function PeriodStatsView({
         </div>
 
         {/* Chart 2: Shadow IT Resolution, Vuln Closure & Avg Risk Score */}
-        <div className="bg-white rounded-xl p-6 border border-slate-200 space-y-4">
+        <div className="bg-surface rounded-xl p-6 border border-line space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-sm font-bold text-ink">
               섀도우 IT 해소 · 취약점 조치율 · 평균 위험도 추이
             </h2>
-            <span className="text-[11px] text-slate-500">27점 만점 기준</span>
+            <span className="text-[11px] text-body">27점 만점 기준</span>
           </div>
 
           <div className="space-y-4 tabular-nums">
@@ -294,10 +294,10 @@ export function PeriodStatsView({
               return (
                 <div key={row.id} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-800">{row.label}</span>
-                    <span className="text-slate-500">
+                    <span className="font-semibold text-ink">{row.label}</span>
+                    <span className="text-body">
                       섀도우IT 해소{' '}
-                      <strong className="text-slate-800">
+                      <strong className="text-ink">
                         {row.shadowItResolved}/{row.shadowItDetected}건 ({shadowPct}%)
                       </strong>{' '}
                       · 취약점 조치{' '}
@@ -314,13 +314,13 @@ export function PeriodStatsView({
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-line-soft rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-slate-700 rounded-full"
+                        className="h-full bg-navy-soft rounded-full"
                         style={{ width: `${shadowPct}%` }}
                       />
                     </div>
-                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-line-soft rounded-full overflow-hidden">
                       <div
                         className="h-full bg-amber-500 rounded-full"
                         style={{ width: `${row.vulnClosedPct}%` }}
@@ -331,9 +331,9 @@ export function PeriodStatsView({
               );
             })}
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center gap-4 text-[11px] text-slate-500">
+          <div className="pt-2 border-t border-line-soft flex items-center gap-4 text-[11px] text-body">
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-slate-700" />
+              <span className="w-2.5 h-2.5 rounded-xs bg-navy-soft" />
               섀도우 IT 해소율
             </span>
             <span className="flex items-center gap-1.5">
@@ -347,19 +347,19 @@ export function PeriodStatsView({
       {/* Half-Yearly Table & Target/Close Management Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Period Table (8 cols) */}
-        <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">
+        <div className="lg:col-span-8 bg-surface rounded-xl border border-line overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-line flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-ink">
               반기별 보안 거버넌스 실적 요약 (행을 선택해 목표·결산 관리)
             </h3>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-muted">
               2026년 하반기 수치는 현재 운영 데이터와 실시간 연동됩니다
             </span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[720px]">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+                <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                   <th className="py-3 px-4">기간</th>
                   <th className="py-3 px-3 text-right">자산(신규)</th>
                   <th className="py-3 px-3 text-right">섀도우IT 해소</th>
@@ -370,7 +370,7 @@ export function PeriodStatsView({
                   <th className="py-3 px-4">결산</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs tabular-nums">
+              <tbody className="divide-y divide-line-soft text-xs tabular-nums">
                 {workspace.periodRecords.map((p: PeriodStatsRecord) => {
                   const selected = p.periodId === selectedRecord?.periodId;
                   return (
@@ -378,22 +378,22 @@ export function PeriodStatsView({
                       key={p.periodId}
                       onClick={() => setSelectedPeriodId(p.periodId)}
                       className={`cursor-pointer transition-colors ${
-                        selected ? 'bg-indigo-50/70' : 'hover:bg-slate-50'
+                        selected ? 'bg-brand-soft/70' : 'hover:bg-canvas'
                       }`}
                     >
-                      <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
+                      <td className="py-3 px-4 font-semibold text-ink whitespace-nowrap">
                         {p.label}
                       </td>
-                      <td className="py-3 px-3 text-right text-slate-700">
+                      <td className="py-3 px-3 text-right text-body-strong">
                         {p.totalAssets}건 ({p.newAssets})
                       </td>
-                      <td className="py-3 px-3 text-right text-slate-700">
+                      <td className="py-3 px-3 text-right text-body-strong">
                         {p.shadowItResolved}/{p.shadowItDetected}건
                       </td>
-                      <td className="py-3 px-3 text-right font-semibold text-slate-800">
+                      <td className="py-3 px-3 text-right font-semibold text-ink">
                         {p.offboardingOnTimePct}% ({p.offboardingTotal}건)
                       </td>
-                      <td className="py-3 px-3 text-right text-slate-700">
+                      <td className="py-3 px-3 text-right text-body-strong">
                         {p.vulnClosedPct}% ({p.vulnDetected}건)
                       </td>
                       <td
@@ -405,7 +405,7 @@ export function PeriodStatsView({
                       >
                         {p.avgRiskScore}점
                       </td>
-                      <td className="py-3 px-3 text-right font-semibold text-indigo-700">
+                      <td className="py-3 px-3 text-right font-semibold text-brand-strong">
                         {p.ismspReadinessPct}% / {p.targetReadinessPct}%
                       </td>
                       <td className="py-3 px-4">
@@ -424,13 +424,13 @@ export function PeriodStatsView({
 
         {/* Period Target & Close Editor (4 cols) */}
         {selectedRecord && (
-          <div className="lg:col-span-4 bg-white rounded-xl p-5 border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="lg:col-span-4 bg-surface rounded-xl p-5 border border-line space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-line-soft">
               <div>
-                <div className="text-[11px] font-mono text-slate-400">
+                <div className="text-[11px] font-mono text-muted">
                   {selectedRecord.periodId}
                 </div>
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-ink">
                   {selectedRecord.label} 목표 · 결산 관리
                 </h3>
               </div>
@@ -442,7 +442,7 @@ export function PeriodStatsView({
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   목표 ISMS-P 인증 준비율 (%)
                 </label>
                 <input
@@ -451,12 +451,12 @@ export function PeriodStatsView({
                   max={100}
                   value={targetReadiness}
                   onChange={(e) => setTargetReadiness(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs tabular-nums"
+                  className="w-full px-3 py-2 rounded-lg border border-line text-xs tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   목표 최대 평균 위험도 (점)
                 </label>
                 <input
@@ -466,19 +466,19 @@ export function PeriodStatsView({
                   max={20}
                   value={targetMaxRisk}
                   onChange={(e) => setTargetMaxRisk(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs tabular-nums"
+                  className="w-full px-3 py-2 rounded-lg border border-line text-xs tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   반기 보안 결산 및 CISO 검토 의견
                 </label>
                 <textarea
                   rows={3}
                   value={reviewNote}
                   onChange={(e) => setReviewNote(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   placeholder="반기 보안 성과, 미흡 영역 및 차기 보완 계획을 기록하세요."
                 />
               </div>
@@ -495,7 +495,7 @@ export function PeriodStatsView({
                   type="button"
                   disabled={saving}
                   onClick={() => void handleSave()}
-                  className="flex-1 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
                   <Save className="w-3.5 h-3.5" />
                   목표 · 의견 저장
@@ -506,7 +506,7 @@ export function PeriodStatsView({
                   onClick={() => void handleSave(!selectedRecord.closed)}
                   className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center gap-1 border ${
                     selectedRecord.closed
-                      ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'bg-surface border-line text-body-strong hover:bg-canvas'
                       : 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'
                   }`}
                 >

@@ -143,10 +143,10 @@ export function SoaView({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             ISMS-P 갭분석 및 운영명세서 (SoA)
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             통제항목별 적용 여부, 이행 수준, 증적 문서를 관리하고 인증 심사 제출용 운영명세서를 생성합니다.
           </p>
         </div>
@@ -155,7 +155,7 @@ export function SoaView({
             <button
               type="button"
               onClick={openCreateForm}
-              className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 rounded-lg bg-navy hover:bg-navy-soft text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               통제항목 추가
@@ -164,7 +164,7 @@ export function SoaView({
           <button
             type="button"
             onClick={onPrintSoa}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <FileText className="w-4 h-4" />
             운영명세서(SoA) 공식 출력
@@ -175,10 +175,10 @@ export function SoaView({
       {formOpen && isAdmin && (
         <form
           onSubmit={(e) => void handleSaveControl(e)}
-          className="bg-white rounded-xl p-5 border border-indigo-200 space-y-3"
+          className="bg-surface rounded-xl p-5 border border-brand-ring space-y-3"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-            <span className="text-sm font-bold text-slate-900">
+          <div className="flex items-center justify-between border-b border-line-soft pb-2.5">
+            <span className="text-sm font-bold text-ink">
               {editingCode ? `통제항목 수정 (${editingCode})` : '신규 ISMS-P 통제항목 추가'}
             </span>
             <button
@@ -188,14 +188,14 @@ export function SoaView({
                 setEditingCode(null);
               }}
               aria-label="닫기"
-              className="text-slate-400 hover:text-slate-700 p-1"
+              className="text-muted hover:text-body-strong p-1"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">통제번호 *</label>
+              <label className="block text-xs font-semibold text-body-strong mb-1">통제번호 *</label>
               <input
                 type="text"
                 required
@@ -203,18 +203,18 @@ export function SoaView({
                 value={formCode}
                 onChange={(e) => setFormCode(e.target.value)}
                 placeholder="예: 2.10.9"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono disabled:bg-slate-100"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs font-mono disabled:bg-line-soft"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">통제 영역 *</label>
+              <label className="block text-xs font-semibold text-body-strong mb-1">통제 영역 *</label>
               <input
                 type="text"
                 required
                 list="soa-view-domain-options"
                 value={formDomain}
                 onChange={(e) => setFormDomain(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs"
               />
               <datalist id="soa-view-domain-options">
                 {BASE_DOMAINS.map((d) => (
@@ -223,11 +223,11 @@ export function SoaView({
               </datalist>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">적용 여부 *</label>
+              <label className="block text-xs font-semibold text-body-strong mb-1">적용 여부 *</label>
               <select
                 value={formApplicable}
                 onChange={(e) => setFormApplicable(e.target.value as '적용' | '미적용')}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
               >
                 <option value="적용">적용</option>
                 <option value="미적용">미적용</option>
@@ -236,29 +236,29 @@ export function SoaView({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">통제항목명 *</label>
+              <label className="block text-xs font-semibold text-body-strong mb-1">통제항목명 *</label>
               <input
                 type="text"
                 required
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder="통제항목명"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">연결 증적 문서</label>
+              <label className="block text-xs font-semibold text-body-strong mb-1">연결 증적 문서</label>
               <input
                 type="text"
                 value={formEvidence}
                 onChange={(e) => setFormEvidence(e.target.value)}
                 placeholder="증적 파일명"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs"
               />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-body-strong mb-1">
               운영명세서 현황 (구현 내용) *
             </label>
             <textarea
@@ -266,7 +266,7 @@ export function SoaView({
               rows={2}
               value={formStatement}
               onChange={(e) => setFormStatement(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div className="flex justify-end gap-2">
@@ -276,14 +276,14 @@ export function SoaView({
                 setFormOpen(false);
                 setEditingCode(null);
               }}
-              className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+              className="px-4 py-2 rounded-lg border border-line text-xs font-semibold text-body"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-60 text-white text-xs font-semibold"
             >
               {saving ? '저장 중...' : editingCode ? '통제항목 수정' : '통제항목 등록'}
             </button>
@@ -292,39 +292,39 @@ export function SoaView({
       )}
 
       {/* Gap Analysis Progress */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+      <div className="bg-surface rounded-xl p-5 border border-line grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
         <div className="md:col-span-2 space-y-2">
           <div className="flex items-center justify-between text-xs tabular-nums">
-            <span className="font-semibold text-slate-800">
+            <span className="font-semibold text-ink">
               전체 ISMS-P 통제항목 이행률 (갭분석)
             </span>
-            <span className="font-bold text-indigo-600">
+            <span className="font-bold text-brand">
               {stats.pct}% ({stats.done}/{stats.total} 항목 완료)
             </span>
           </div>
-          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-line-soft rounded-full overflow-hidden">
             <div
-              className="h-full bg-indigo-600 rounded-full transition-all duration-300"
+              className="h-full bg-brand rounded-full transition-all duration-300"
               style={{ width: `${stats.pct}%` }}
             />
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-body">
             미이행·부분이행 항목은 인증 심사 전 보완 조치 및 증적 등록이 필요합니다.
           </p>
         </div>
 
-        <div className="flex items-center justify-around md:col-span-2 border-t md:border-t-0 md:border-l border-slate-100 pt-3 md:pt-0 tabular-nums">
+        <div className="flex items-center justify-around md:col-span-2 border-t md:border-t-0 md:border-l border-line-soft pt-3 md:pt-0 tabular-nums">
           <div className="text-center">
             <div className="text-lg font-bold text-emerald-700">{stats.done}건</div>
-            <div className="text-[11px] text-slate-500">이행완료</div>
+            <div className="text-[11px] text-body">이행완료</div>
           </div>
           <div className="text-center">
             <div className="text-lg font-bold text-amber-700">{stats.partial}건</div>
-            <div className="text-[11px] text-slate-500">부분이행 (Gap)</div>
+            <div className="text-[11px] text-body">부분이행 (Gap)</div>
           </div>
           <div className="text-center">
             <div className="text-lg font-bold text-rose-600">{stats.none}건</div>
-            <div className="text-[11px] text-slate-500">미이행 (보완필요)</div>
+            <div className="text-[11px] text-body">미이행 (보완필요)</div>
           </div>
         </div>
       </div>
@@ -338,8 +338,8 @@ export function SoaView({
             onClick={() => setDomainFilter(dom)}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               domainFilter === dom
-                ? 'bg-slate-900 text-white'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                ? 'bg-navy text-white'
+                : 'bg-surface border border-line text-body hover:bg-canvas'
             }`}
           >
             {dom === 'ALL' ? '전체 영역' : dom}
@@ -348,11 +348,11 @@ export function SoaView({
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-surface rounded-xl border border-line overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[720px]">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+              <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                 <th className="py-3 px-4">통제번호</th>
                 <th className="py-3 px-4">영역 및 통제항목</th>
                 <th className="py-3 px-3 text-center">적용</th>
@@ -362,7 +362,7 @@ export function SoaView({
                 {isAdmin && <th className="py-3 px-4 text-right">관리</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-line-soft text-xs">
               {filtered.map((c) => {
                 const statusStyle =
                   c.status === '이행완료'
@@ -372,15 +372,15 @@ export function SoaView({
                       : 'border-rose-300 bg-rose-50 text-rose-700 font-semibold';
 
                 return (
-                  <tr key={c.code} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-indigo-700 tabular-nums whitespace-nowrap">
+                  <tr key={c.code} className="hover:bg-canvas/80 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-brand-strong tabular-nums whitespace-nowrap">
                       {c.code}
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-[11px] text-slate-400">{c.domain}</div>
-                      <div className="font-semibold text-slate-900 mt-0.5">{c.title}</div>
+                      <div className="text-[11px] text-muted">{c.domain}</div>
+                      <div className="font-semibold text-ink mt-0.5">{c.title}</div>
                     </td>
-                    <td className="py-3 px-3 text-center text-slate-700 whitespace-nowrap">
+                    <td className="py-3 px-3 text-center text-body-strong whitespace-nowrap">
                       {c.applicable}
                     </td>
                     <td className="py-3 px-3">
@@ -399,7 +399,7 @@ export function SoaView({
                         <option value="미이행">미이행</option>
                       </select>
                     </td>
-                    <td className="py-3 px-4 text-slate-700 max-w-sm">{c.statement}</td>
+                    <td className="py-3 px-4 text-body-strong max-w-sm">{c.statement}</td>
                     <td className="py-3 px-4">
                       {editingEvidenceCode === c.code ? (
                         <div className="flex items-center gap-1.5">
@@ -407,12 +407,12 @@ export function SoaView({
                             type="text"
                             value={evidenceDraft}
                             onChange={(e) => setEvidenceDraft(e.target.value)}
-                            className="px-2 py-1 rounded border border-indigo-300 text-xs w-44"
+                            className="px-2 py-1 rounded border border-brand-ring text-xs w-44"
                           />
                           <button
                             type="button"
                             onClick={() => void saveEvidence(c.code)}
-                            className="px-2 py-1 rounded bg-indigo-600 text-white text-[11px] font-semibold"
+                            className="px-2 py-1 rounded bg-brand text-white text-[11px] font-semibold"
                           >
                             저장
                           </button>
@@ -424,10 +424,10 @@ export function SoaView({
                             setEditingEvidenceCode(c.code);
                             setEvidenceDraft(c.evidence);
                           }}
-                          className="inline-flex items-center gap-1.5 text-left text-xs text-slate-700 hover:text-indigo-700"
+                          className="inline-flex items-center gap-1.5 text-left text-xs text-body-strong hover:text-brand-strong"
                         >
-                          <Paperclip className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                          <span className="underline decoration-slate-300 underline-offset-2">
+                          <Paperclip className="w-3.5 h-3.5 text-brand shrink-0" />
+                          <span className="underline decoration-line-strong underline-offset-2">
                             {c.evidence}
                           </span>
                         </button>
@@ -440,7 +440,7 @@ export function SoaView({
                             type="button"
                             onClick={() => openEditForm(c)}
                             title="통제항목 수정"
-                            className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                            className="p-1.5 rounded border border-line text-body hover:bg-line-soft"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -459,7 +459,7 @@ export function SoaView({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteCode(null)}
-                                className="px-2 py-1 rounded border border-slate-200 text-[11px] text-slate-600"
+                                className="px-2 py-1 rounded border border-line text-[11px] text-body"
                               >
                                 취소
                               </button>

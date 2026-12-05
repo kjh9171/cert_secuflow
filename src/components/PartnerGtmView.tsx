@@ -320,10 +320,10 @@ export function PartnerGtmView({
       {/* Page Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             설계 파트너 검증 · MVP 코어(A5~A7) · C5/C9 사업화
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             파일럿 고객의 &ldquo;퇴직 승인 차단&rdquo; 가치 검증, 핵심 보안 엔진(A5~A7) 실증, 그리고 인터뷰 기반 요금제(C5)·재무표(C9) 교정을 통합 관리합니다.
           </p>
         </div>
@@ -333,7 +333,7 @@ export function PartnerGtmView({
             type="button"
             disabled={aiLoading}
             onClick={() => void handleRunAiCalibration()}
-            className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Sparkles className="w-3.5 h-3.5" />
             {aiLoading ? 'AI 인터뷰 분석 중...' : 'AI 인터뷰·가격 교정 분석'}
@@ -342,7 +342,7 @@ export function PartnerGtmView({
             <button
               type="button"
               onClick={() => void onCalibrateFromPartners()}
-              className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 rounded-lg bg-navy hover:bg-navy-soft text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               인터뷰 평균으로 C5·C9 자동 교정
@@ -353,31 +353,31 @@ export function PartnerGtmView({
 
       {/* Top KPI Strip (4 items) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-        <div className="bg-white rounded-xl p-4 border border-slate-200">
-          <div className="text-xs font-medium text-slate-500">설계 파트너 검증 현황</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
+        <div className="bg-surface rounded-xl p-4 border border-line">
+          <div className="text-xs font-medium text-body">설계 파트너 검증 현황</div>
+          <div className="text-2xl font-bold text-ink mt-1">
             {summary.validatedOrPaid} / {summary.totalPartners}곳
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] text-body mt-1">
             유료 전환 확정 {summary.paidConfirmed}곳 · 실전환율 {summary.conversionPct}% (목표{' '}
             {workspace.businessPlan.targetPilotConversionPct}%)
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-4 border border-slate-200">
-          <div className="text-xs font-medium text-slate-500">퇴직 승인 차단 가치 실증</div>
-          <div className="text-2xl font-bold text-indigo-600 mt-1">
+        <div className="bg-surface rounded-xl p-4 border border-line">
+          <div className="text-xs font-medium text-body">퇴직 승인 차단 가치 실증</div>
+          <div className="text-2xl font-bold text-brand mt-1">
             {summary.totalBlocks}회 차단 · {summary.totalPrevented}건 예방
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] text-body mt-1">
             만족도 {summary.avgScore}/5.0점 · 건당 {summary.avgHours}h 단축 (내부 실증{' '}
             {summary.liveOffboardingBlocks}회)
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-4 border border-slate-200">
-          <div className="text-xs font-medium text-slate-500">1년차 교정 ARR (C9)</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
+        <div className="bg-surface rounded-xl p-4 border border-line">
+          <div className="text-xs font-medium text-body">1년차 교정 ARR (C9)</div>
+          <div className="text-2xl font-bold text-ink mt-1">
             {formatEok(summary.y1?.calibratedArrManwon ?? 0)}원
           </div>
           <div className="text-[11px] text-emerald-700 font-medium mt-1">
@@ -391,12 +391,12 @@ export function PartnerGtmView({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-4 border border-slate-200">
-          <div className="text-xs font-medium text-slate-500">3년차 교정 ARR / 영업손익</div>
+        <div className="bg-surface rounded-xl p-4 border border-line">
+          <div className="text-xs font-medium text-body">3년차 교정 ARR / 영업손익</div>
           <div className="text-2xl font-bold text-emerald-700 mt-1">
             {formatEok(summary.y3?.calibratedArrManwon ?? 0)}원
           </div>
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] text-body mt-1">
             예상 영업손익 {formatEok(summary.y3?.calibratedNetProfitManwon ?? 0)}원 · 월 이탈률{' '}
             {workspace.businessPlan.monthlyChurnPct}%
           </div>
@@ -405,11 +405,11 @@ export function PartnerGtmView({
 
       {/* Optional AI Calibration Result Panel */}
       {aiAnalysis && (
-        <div className="bg-white rounded-xl border border-indigo-200 p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <div className="bg-surface rounded-xl border border-brand-ring p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line-soft">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-sm font-bold text-slate-900">
+              <Sparkles className="w-4 h-4 text-brand" />
+              <h2 className="text-sm font-bold text-ink">
                 AI 설계 파트너 인터뷰 & 가격 교정 어드바이저 결과
               </h2>
             </div>
@@ -417,7 +417,7 @@ export function PartnerGtmView({
               <button
                 type="button"
                 onClick={() => void handleApplyAiPrices()}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 AI 제안 단가를 C5·C9에 반영
               </button>
@@ -425,13 +425,13 @@ export function PartnerGtmView({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-              <div className="font-semibold text-slate-900">핵심 요약</div>
-              <p className="text-slate-700 leading-relaxed">{aiAnalysis.executiveTakeaway}</p>
+            <div className="p-3.5 rounded-lg bg-canvas border border-line space-y-1.5">
+              <div className="font-semibold text-ink">핵심 요약</div>
+              <p className="text-body-strong leading-relaxed">{aiAnalysis.executiveTakeaway}</p>
             </div>
-            <div className="p-3.5 rounded-lg bg-indigo-50/70 border border-indigo-200 space-y-1.5">
-              <div className="font-semibold text-indigo-950">퇴직 승인 차단 가치 입증</div>
-              <p className="text-indigo-900 leading-relaxed">
+            <div className="p-3.5 rounded-lg bg-brand-soft/70 border border-brand-ring space-y-1.5">
+              <div className="font-semibold text-brand-strong">퇴직 승인 차단 가치 입증</div>
+              <p className="text-brand-strong leading-relaxed">
                 {aiAnalysis.offboardingValueProofSummary}
               </p>
             </div>
@@ -441,29 +441,29 @@ export function PartnerGtmView({
             {aiAnalysis.suggestedPricingAdjustments.map((adj) => (
               <div
                 key={adj.tierId}
-                className="p-3 rounded-lg border border-slate-200 bg-white space-y-1"
+                className="p-3 rounded-lg border border-line bg-surface space-y-1"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">
+                  <span className="text-xs font-bold text-ink">
                     {TIER_LABELS[adj.tierId]}
                   </span>
-                  <span className="text-sm font-bold text-indigo-600">
+                  <span className="text-sm font-bold text-brand">
                     월 {adj.recommendedManwon}만 원
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">{adj.rationale}</p>
+                <p className="text-[11px] text-body leading-relaxed">{adj.rationale}</p>
               </div>
             ))}
           </div>
 
-          <div className="pt-2 border-t border-slate-100">
-            <div className="text-xs font-semibold text-slate-700 mb-1.5">
+          <div className="pt-2 border-t border-line-soft">
+            <div className="text-xs font-semibold text-body-strong mb-1.5">
               다음 스프린트 최우선 실행 과제
             </div>
-            <ul className="space-y-1 text-xs text-slate-600">
+            <ul className="space-y-1 text-xs text-body">
               {aiAnalysis.nextSprintPriorities.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="font-mono text-indigo-600 font-bold">{idx + 1}.</span>
+                  <span className="font-mono text-brand font-bold">{idx + 1}.</span>
                   <span>{item}</span>
                 </li>
               ))}
@@ -473,7 +473,7 @@ export function PartnerGtmView({
       )}
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
         {[
           {
             id: 'PARTNERS' as HubSection,
@@ -500,8 +500,8 @@ export function PartnerGtmView({
               onClick={() => setSection(tab.id)}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 active
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  ? 'bg-navy text-white'
+                  : 'bg-surface border border-line text-body hover:bg-canvas'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -515,14 +515,14 @@ export function PartnerGtmView({
       {section === 'PARTNERS' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="text-xs text-slate-600">
+            <div className="text-xs text-body">
               각 파트너의 퇴직 승인 차단 테스트 건수, 누락 예방 실증, 지불의향(WTP) 인터뷰 결과를 기록·수정합니다.
             </div>
             {isAdmin && (
               <button
                 type="button"
                 onClick={() => setShowAddPartner((p) => !p)}
-                className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                className="px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <Plus className="w-3.5 h-3.5" />
                 설계 파트너 추가
@@ -533,9 +533,9 @@ export function PartnerGtmView({
           {showAddPartner && isAdmin && (
             <form
               onSubmit={(e) => void handleAddPartnerSubmit(e)}
-              className="bg-white rounded-xl border border-indigo-200 p-5 space-y-3"
+              className="bg-surface rounded-xl border border-brand-ring p-5 space-y-3"
             >
-              <div className="text-sm font-bold text-slate-900">신규 설계 파트너 인터뷰 등록</div>
+              <div className="text-sm font-bold text-ink">신규 설계 파트너 인터뷰 등록</div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   type="text"
@@ -543,12 +543,12 @@ export function PartnerGtmView({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="기업명 (예: 알파페이먼츠)"
-                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                  className="px-3 py-2 rounded-lg border border-line text-xs"
                 />
                 <select
                   value={newSegment}
                   onChange={(e) => setNewSegment(e.target.value as PartnerSegment)}
-                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                  className="px-3 py-2 rounded-lg border border-line text-xs bg-surface"
                 >
                   {SEGMENT_OPTIONS.map((s) => (
                     <option key={s} value={s}>
@@ -562,27 +562,27 @@ export function PartnerGtmView({
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value)}
                   placeholder="담당자 직책 (예: CISO / 보안팀장)"
-                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                  className="px-3 py-2 rounded-lg border border-line text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-500 block">임직원 수</span>
+                  <span className="text-[11px] text-body block">임직원 수</span>
                   <input
                     type="number"
                     min={1}
                     value={newHeadcount}
                     onChange={(e) => setNewHeadcount(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 tabular-nums"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-line tabular-nums"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-500 block">파일럿 단계</span>
+                  <span className="text-[11px] text-body block">파일럿 단계</span>
                   <select
                     value={newStage}
                     onChange={(e) => setNewStage(e.target.value as PartnerPilotStage)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    className="w-full px-2 py-1.5 rounded-lg border border-line bg-surface"
                   >
                     {STAGE_OPTIONS.map((st) => (
                       <option key={st} value={st}>
@@ -592,11 +592,11 @@ export function PartnerGtmView({
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-500 block">목표 요금제</span>
+                  <span className="text-[11px] text-body block">목표 요금제</span>
                   <select
                     value={newTier}
                     onChange={(e) => setNewTier(e.target.value as PricingTierId)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
+                    className="w-full px-2 py-1.5 rounded-lg border border-line bg-surface"
                   >
                     {(['starter', 'growth', 'business', 'enterprise'] as PricingTierId[]).map(
                       (t) => (
@@ -608,43 +608,43 @@ export function PartnerGtmView({
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-500 block">지불의향(만원)</span>
+                  <span className="text-[11px] text-body block">지불의향(만원)</span>
                   <input
                     type="number"
                     min={0}
                     value={newWtp}
                     onChange={(e) => setNewWtp(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 tabular-nums"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-line tabular-nums"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-500 block">테스트 퇴직건</span>
+                  <span className="text-[11px] text-body block">테스트 퇴직건</span>
                   <input
                     type="number"
                     min={0}
                     value={newCases}
                     onChange={(e) => setNewCases(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 tabular-nums"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-line tabular-nums"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-500 block">승인 차단(회)</span>
+                  <span className="text-[11px] text-body block">승인 차단(회)</span>
                   <input
                     type="number"
                     min={0}
                     value={newBlocks}
                     onChange={(e) => setNewBlocks(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 tabular-nums"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-line tabular-nums"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] text-slate-500 block">가치점수(1~5)</span>
+                  <span className="text-[11px] text-body block">가치점수(1~5)</span>
                   <select
                     value={newScore}
                     onChange={(e) =>
                       setNewScore(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)
                     }
-                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white tabular-nums"
+                    className="w-full px-2 py-1.5 rounded-lg border border-line bg-surface tabular-nums"
                   >
                     {[5, 4, 3, 2, 1].map((s) => (
                       <option key={s} value={s}>
@@ -661,14 +661,14 @@ export function PartnerGtmView({
                   value={newSummary}
                   onChange={(e) => setNewSummary(e.target.value)}
                   placeholder="인터뷰 핵심 피드백 (예: 미회수 키 차단 실증 효과)"
-                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                  className="px-3 py-2 rounded-lg border border-line text-xs"
                 />
                 <input
                   type="text"
                   value={newRequest}
                   onChange={(e) => setNewRequest(e.target.value)}
                   placeholder="주요 요청사항 / 도입 조건"
-                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                  className="px-3 py-2 rounded-lg border border-line text-xs"
                 />
               </div>
 
@@ -676,13 +676,13 @@ export function PartnerGtmView({
                 <button
                   type="button"
                   onClick={() => setShowAddPartner(false)}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600"
+                  className="px-3.5 py-1.5 rounded-lg border border-line text-xs text-body"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold"
+                  className="px-4 py-1.5 rounded-lg bg-brand text-white text-xs font-semibold"
                 >
                   파트너 등록
                 </button>
@@ -707,18 +707,18 @@ export function PartnerGtmView({
               return (
                 <div
                   key={p.id}
-                  className="bg-white rounded-xl border border-slate-200 p-5 space-y-3"
+                  className="bg-surface rounded-xl border border-line p-5 space-y-3"
                 >
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                        <span className="text-[11px] font-mono text-muted tabular-nums">
                           {p.id}
                         </span>
-                        <h3 className="text-sm font-bold text-slate-900">{p.companyName}</h3>
+                        <h3 className="text-sm font-bold text-ink">{p.companyName}</h3>
                         <StatusBadge label={p.stage} tone={stageTone} />
                       </div>
-                      <div className="text-xs text-slate-500 tabular-nums">
+                      <div className="text-xs text-body tabular-nums">
                         {p.segment} · {p.headcount}명 · {p.contactRole} · 최근 인터뷰{' '}
                         {p.lastInterviewAt}
                       </div>
@@ -734,7 +734,7 @@ export function PartnerGtmView({
                               stage: e.target.value as PartnerPilotStage,
                             })
                           }
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                          className="px-2.5 py-1.5 rounded-lg border border-line bg-surface text-xs font-medium text-body-strong"
                         >
                           {STAGE_OPTIONS.map((st) => (
                             <option key={st} value={st}>
@@ -749,7 +749,7 @@ export function PartnerGtmView({
                           onClick={() =>
                             isEditing ? setEditingPartnerId(null) : handleOpenEdit(p)
                           }
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center gap-1 whitespace-nowrap"
+                          className="px-2.5 py-1.5 rounded-lg border border-line hover:bg-canvas text-xs font-medium text-body-strong flex items-center gap-1 whitespace-nowrap"
                         >
                           <Pencil className="w-3 h-3" />
                           {isEditing ? '닫기' : '인터뷰 수정'}
@@ -772,7 +772,7 @@ export function PartnerGtmView({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="px-2 py-1 rounded border border-slate-200 text-[11px] text-slate-600"
+                              className="px-2 py-1 rounded border border-line text-[11px] text-body"
                             >
                               취소
                             </button>
@@ -791,10 +791,10 @@ export function PartnerGtmView({
                   </div>
 
                   {/* Quantitative Value Proof Strip */}
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100 text-xs tabular-nums">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 border-t border-line-soft text-xs tabular-nums">
                     <div>
-                      <span className="text-[11px] text-slate-500 block">목표 티어 / 지불의향</span>
-                      <span className="font-bold text-slate-900">
+                      <span className="text-[11px] text-body block">목표 티어 / 지불의향</span>
+                      <span className="font-bold text-ink">
                         {TIER_LABELS[p.targetTier]} · 월 {p.wtpMonthlyManwon}만 원
                       </span>
                       <span
@@ -806,22 +806,22 @@ export function PartnerGtmView({
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-slate-500 block">퇴직 테스트 / 승인 차단</span>
-                      <span className="font-bold text-indigo-700">
+                      <span className="text-[11px] text-body block">퇴직 테스트 / 승인 차단</span>
+                      <span className="font-bold text-brand-strong">
                         {p.offboardingCasesTested}건 중 {p.approvalBlocksTriggered}회 차단
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-slate-500 block">사전 예방 누락 위험</span>
-                      <span className="font-bold text-slate-900">{p.preventedLeakRisks}건</span>
+                      <span className="text-[11px] text-body block">사전 예방 누락 위험</span>
+                      <span className="font-bold text-ink">{p.preventedLeakRisks}건</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-slate-500 block">건당 절감 공수</span>
-                      <span className="font-bold text-slate-900">{p.avgTimeSavedHours}시간</span>
+                      <span className="text-[11px] text-body block">건당 절감 공수</span>
+                      <span className="font-bold text-ink">{p.avgTimeSavedHours}시간</span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-slate-500 block">승인 차단 가치 점수</span>
-                      <span className="font-bold text-slate-900 inline-flex items-center gap-1">
+                      <span className="text-[11px] text-body block">승인 차단 가치 점수</span>
+                      <span className="font-bold text-ink inline-flex items-center gap-1">
                         <Award className="w-3.5 h-3.5 text-amber-500" />
                         {p.valueValidationScore} / 5점
                       </span>
@@ -830,66 +830,66 @@ export function PartnerGtmView({
 
                   {!isEditing ? (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs pt-1">
-                      <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 leading-relaxed">
-                        <span className="font-semibold text-slate-900">인터뷰 검증 결과: </span>
+                      <div className="p-3 rounded-lg bg-canvas border border-line/80 text-body-strong leading-relaxed">
+                        <span className="font-semibold text-ink">인터뷰 검증 결과: </span>
                         {p.interviewSummary}
                       </div>
-                      <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 leading-relaxed">
-                        <span className="font-semibold text-slate-900">요구사항 · 도입 조건: </span>
+                      <div className="p-3 rounded-lg bg-canvas border border-line/80 text-body-strong leading-relaxed">
+                        <span className="font-semibold text-ink">요구사항 · 도입 조건: </span>
                         {p.keyObjectionOrRequest || '특이사항 없음'}
                       </div>
                     </div>
                   ) : (
-                    <div className="p-4 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-3 text-xs">
+                    <div className="p-4 rounded-xl bg-brand-soft/50 border border-brand-ring space-y-3 text-xs">
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 tabular-nums">
                         <label className="space-y-1">
-                          <span className="text-[11px] text-slate-600 block">지불의향(만원/월)</span>
+                          <span className="text-[11px] text-body block">지불의향(만원/월)</span>
                           <input
                             type="number"
                             min={0}
                             value={editWtp}
                             onChange={(e) => setEditWtp(Number(e.target.value))}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-line bg-surface"
                           />
                         </label>
                         <label className="space-y-1">
-                          <span className="text-[11px] text-slate-600 block">테스트 퇴직건</span>
+                          <span className="text-[11px] text-body block">테스트 퇴직건</span>
                           <input
                             type="number"
                             min={0}
                             value={editCases}
                             onChange={(e) => setEditCases(Number(e.target.value))}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-line bg-surface"
                           />
                         </label>
                         <label className="space-y-1">
-                          <span className="text-[11px] text-slate-600 block">승인 차단(회)</span>
+                          <span className="text-[11px] text-body block">승인 차단(회)</span>
                           <input
                             type="number"
                             min={0}
                             value={editBlocks}
                             onChange={(e) => setEditBlocks(Number(e.target.value))}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-line bg-surface"
                           />
                         </label>
                         <label className="space-y-1">
-                          <span className="text-[11px] text-slate-600 block">누락 예방(건)</span>
+                          <span className="text-[11px] text-body block">누락 예방(건)</span>
                           <input
                             type="number"
                             min={0}
                             value={editPrevented}
                             onChange={(e) => setEditPrevented(Number(e.target.value))}
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white"
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-line bg-surface"
                           />
                         </label>
                         <label className="space-y-1">
-                          <span className="text-[11px] text-slate-600 block">가치 점수</span>
+                          <span className="text-[11px] text-body block">가치 점수</span>
                           <select
                             value={editScore}
                             onChange={(e) =>
                               setEditScore(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)
                             }
-                            className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
+                            className="w-full px-2 py-1.5 rounded-lg border border-line bg-surface"
                           >
                             {[5, 4, 3, 2, 1].map((s) => (
                               <option key={s} value={s}>
@@ -903,21 +903,21 @@ export function PartnerGtmView({
                         rows={2}
                         value={editSummary}
                         onChange={(e) => setEditSummary(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs"
+                        className="w-full px-3 py-2 rounded-lg border border-line bg-surface text-xs"
                         placeholder="인터뷰 요약"
                       />
                       <input
                         type="text"
                         value={editRequest}
                         onChange={(e) => setEditRequest(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs"
+                        className="w-full px-3 py-2 rounded-lg border border-line bg-surface text-xs"
                         placeholder="주요 요구사항"
                       />
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setEditingPartnerId(null)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600"
+                          className="px-3 py-1.5 rounded-lg border border-line bg-surface text-body"
                         >
                           취소
                         </button>
@@ -934,7 +934,7 @@ export function PartnerGtmView({
                               keyObjectionOrRequest: editRequest,
                             }).then(() => setEditingPartnerId(null));
                           }}
-                          className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold"
+                          className="px-3.5 py-1.5 rounded-lg bg-brand text-white font-semibold"
                         >
                           저장
                         </button>
@@ -951,12 +951,12 @@ export function PartnerGtmView({
       {/* SECTION 2: MVP A5~A7 Core Verification */}
       {section === 'CORE_SPRINT' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-surface rounded-xl border border-line p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-ink">
                 본 문서 A5~A7 MVP 첫 스프린트 핵심 엔진 실시간 검증
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-body">
                 위험 산식 설정화(A5), SHA-256 감사 로그 위변조 탐지 체인(A6), 퇴직 최종 승인 서버 차단·직무분리 검증(A7)을 실제 서버 DB와 함께 즉시 테스트합니다.
               </p>
             </div>
@@ -964,7 +964,7 @@ export function PartnerGtmView({
               type="button"
               disabled={verifyingCore}
               onClick={() => void handleRunVerifyCore()}
-              className="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-4 py-2.5 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <FlaskConical className="w-4 h-4" />
               {verifyingCore ? '실시간 검증 실행 중...' : 'A5~A7 핵심 로직 실시간 검증 실행'}
@@ -1002,11 +1002,11 @@ export function PartnerGtmView({
               return (
                 <div
                   key={card.id}
-                  className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between space-y-4"
+                  className="bg-surface rounded-xl border border-line p-5 flex flex-col justify-between space-y-4"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900">{card.title}</span>
+                      <span className="text-xs font-bold text-ink">{card.title}</span>
                       {check ? (
                         <StatusBadge
                           label={check.passed ? '검증 통과' : '실패'}
@@ -1016,18 +1016,18 @@ export function PartnerGtmView({
                         <StatusBadge label="실행 대기" tone="neutral" showIcon={false} />
                       )}
                     </div>
-                    <div className="text-xs font-semibold text-indigo-700 tabular-nums">
+                    <div className="text-xs font-semibold text-brand-strong tabular-nums">
                       {card.metric}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{card.desc}</p>
+                    <p className="text-xs text-body leading-relaxed">{card.desc}</p>
 
                     {check && (
-                      <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                      <div className="pt-2 border-t border-line-soft space-y-1.5">
                         <div className="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           {check.summary}
                         </div>
-                        <ul className="space-y-1 text-[11px] text-slate-600 tabular-nums">
+                        <ul className="space-y-1 text-[11px] text-body tabular-nums">
                           {check.details.map((d, i) => (
                             <li key={i}>• {d}</li>
                           ))}
@@ -1039,7 +1039,7 @@ export function PartnerGtmView({
                   <button
                     type="button"
                     onClick={() => onNavigate(card.tab)}
-                    className="w-full py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    className="w-full py-2 rounded-lg border border-line hover:bg-canvas text-xs font-semibold text-body-strong flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <span>{card.btnLabel}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1055,13 +1055,13 @@ export function PartnerGtmView({
       {section === 'FINANCE_C5_C9' && (
         <div className="space-y-5">
           {/* C5 Pricing Table */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-surface rounded-xl border border-line overflow-hidden">
+            <div className="px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="text-sm font-bold text-ink">
                   C5 요금제 가정 비교 및 인터뷰 교정 (월 과금, 만 원)
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                <p className="text-xs text-body mt-0.5 tabular-nums">
                   최근 교정: {workspace.businessPlan.lastCalibratedAt.slice(0, 10)} ·{' '}
                   {workspace.businessPlan.calibrationSourceNote}
                 </p>
@@ -1071,7 +1071,7 @@ export function PartnerGtmView({
                   <button
                     type="button"
                     onClick={() => void onCalibrateFromPartners()}
-                    className="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 rounded-lg border border-brand-ring bg-brand-soft hover:bg-brand-soft text-brand-strong text-xs font-semibold whitespace-nowrap shrink-0"
                   >
                     파트너 WTP 평균 자동 교정
                   </button>
@@ -1087,7 +1087,7 @@ export function PartnerGtmView({
                         calibrationSourceNote: '관리자 수동 단가 교정 저장',
                       })
                     }
-                    className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                    className="px-3.5 py-1.5 rounded-lg bg-navy hover:bg-navy-soft text-white text-xs font-semibold whitespace-nowrap shrink-0"
                   >
                     C5 교정 단가 저장
                   </button>
@@ -1098,7 +1098,7 @@ export function PartnerGtmView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[720px]">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[12px] font-semibold text-slate-600">
+                  <tr className="bg-canvas border-b border-line text-[12px] font-semibold text-body">
                     <th className="py-3 px-4">티어</th>
                     <th className="py-3 px-3">조직 규모 · 자산 한도</th>
                     <th className="py-3 px-3">주요 구매자</th>
@@ -1108,7 +1108,7 @@ export function PartnerGtmView({
                     <th className="py-3 px-4">인터뷰 교정 근거</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs tabular-nums">
+                <tbody className="divide-y divide-line-soft text-xs tabular-nums">
                   {workspace.businessPlan.pricingTiers.map((tier) => {
                     const draft = tierDrafts[tier.id] ?? {
                       price: tier.calibratedPriceManwon,
@@ -1120,14 +1120,14 @@ export function PartnerGtmView({
                         100
                     );
                     return (
-                      <tr key={tier.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-bold text-slate-900">{tier.name}</td>
-                        <td className="py-3 px-3 text-slate-600">
+                      <tr key={tier.id} className="hover:bg-canvas/70">
+                        <td className="py-3 px-4 font-bold text-ink">{tier.name}</td>
+                        <td className="py-3 px-3 text-body">
                           <div>{tier.headcountRange}</div>
-                          <div className="text-[11px] text-slate-400">{tier.assetLimitLabel}</div>
+                          <div className="text-[11px] text-muted">{tier.assetLimitLabel}</div>
                         </td>
-                        <td className="py-3 px-3 text-slate-600">{tier.targetBuyer}</td>
-                        <td className="py-3 px-3 text-right text-slate-500">
+                        <td className="py-3 px-3 text-body">{tier.targetBuyer}</td>
+                        <td className="py-3 px-3 text-right text-body">
                           {tier.baselinePriceManwon.toLocaleString()}만 원
                         </td>
                         <td className="py-3 px-3 text-right">
@@ -1147,10 +1147,10 @@ export function PartnerGtmView({
                                   },
                                 }))
                               }
-                              className="w-24 px-2.5 py-1 rounded-md border border-slate-200 text-right font-bold text-indigo-700 bg-white"
+                              className="w-24 px-2.5 py-1 rounded-md border border-line text-right font-bold text-brand-strong bg-surface"
                             />
                           ) : (
-                            <span className="font-bold text-indigo-700">
+                            <span className="font-bold text-brand-strong">
                               {tier.calibratedPriceManwon.toLocaleString()}만 원
                             </span>
                           )}
@@ -1174,10 +1174,10 @@ export function PartnerGtmView({
                                   },
                                 }))
                               }
-                              className="w-full min-w-[220px] px-2.5 py-1 rounded-md border border-slate-200 text-xs text-slate-700"
+                              className="w-full min-w-[220px] px-2.5 py-1 rounded-md border border-line text-xs text-body-strong"
                             />
                           ) : (
-                            <span className="text-slate-600">{tier.calibrationNote}</span>
+                            <span className="text-body">{tier.calibrationNote}</span>
                           )}
                         </td>
                       </tr>
@@ -1189,21 +1189,21 @@ export function PartnerGtmView({
           </div>
 
           {/* C9 Financial Table & Churn Sensitivity */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-surface rounded-xl border border-line overflow-hidden">
+            <div className="px-5 py-4 border-b border-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
                   <TrendingUp className="w-4 h-4 text-emerald-600" />
                   C9 3개년 재무 시뮬레이션 (교정 단가 · 고객 믹스 · 월 이탈률 민감도 반영)
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-body mt-0.5">
                   연도별 유료 고객 수, 연간 비용, 목표 월 이탈률을 조정해 손익분기점과 ARR 변화를 검증할 수 있습니다.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <label className="flex items-center gap-1.5 text-xs">
-                  <span className="text-slate-600 font-medium">월 이탈률(%)</span>
+                  <span className="text-body font-medium">월 이탈률(%)</span>
                   <input
                     type="number"
                     step={0.5}
@@ -1212,11 +1212,11 @@ export function PartnerGtmView({
                     disabled={!isAdmin}
                     value={churnDraft}
                     onChange={(e) => setChurnDraft(Number(e.target.value))}
-                    className="w-16 px-2 py-1 rounded-md border border-slate-200 text-right font-semibold bg-white"
+                    className="w-16 px-2 py-1 rounded-md border border-line text-right font-semibold bg-surface"
                   />
                 </label>
                 <label className="flex items-center gap-1.5 text-xs">
-                  <span className="text-slate-600 font-medium">파일럿 전환 목표(%)</span>
+                  <span className="text-body font-medium">파일럿 전환 목표(%)</span>
                   <input
                     type="number"
                     min={5}
@@ -1224,7 +1224,7 @@ export function PartnerGtmView({
                     disabled={!isAdmin}
                     value={pilotConvDraft}
                     onChange={(e) => setPilotConvDraft(Number(e.target.value))}
-                    className="w-16 px-2 py-1 rounded-md border border-slate-200 text-right font-semibold bg-white"
+                    className="w-16 px-2 py-1 rounded-md border border-line text-right font-semibold bg-surface"
                   />
                 </label>
                 {isAdmin && (
@@ -1252,7 +1252,7 @@ export function PartnerGtmView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[720px]">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[12px] font-semibold text-slate-600">
+                  <tr className="bg-canvas border-b border-line text-[12px] font-semibold text-body">
                     <th className="py-3 px-4">구분</th>
                     <th className="py-3 px-3 text-center">S / G / B / E 고객 수</th>
                     <th className="py-3 px-3 text-right">총 유료</th>
@@ -1263,7 +1263,7 @@ export function PartnerGtmView({
                     <th className="py-3 px-4 text-right">영업손익 / 구간</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs tabular-nums">
+                <tbody className="divide-y divide-line-soft text-xs tabular-nums">
                   {yearDrafts.map((fy, idx) => {
                     const totalCustomers =
                       fy.customers.starter +
@@ -1289,8 +1289,8 @@ export function PartnerGtmView({
                     };
 
                     return (
-                      <tr key={fy.year} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-bold text-slate-900">{fy.label}</td>
+                      <tr key={fy.year} className="hover:bg-canvas/70">
+                        <td className="py-3 px-4 font-bold text-ink">{fy.label}</td>
                         <td className="py-3 px-3">
                           <div className="flex items-center justify-center gap-1">
                             {(['starter', 'growth', 'business', 'enterprise'] as PricingTierId[]).map(
@@ -1303,23 +1303,23 @@ export function PartnerGtmView({
                                   aria-label={`${fy.label} ${tKey} 고객 수`}
                                   value={fy.customers[tKey]}
                                   onChange={(e) => updateCust(tKey, Number(e.target.value))}
-                                  className="w-12 px-1.5 py-1 rounded border border-slate-200 text-center text-xs bg-white"
+                                  className="w-12 px-1.5 py-1 rounded border border-line text-center text-xs bg-surface"
                                 />
                               )
                             )}
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-right font-semibold text-slate-800">
+                        <td className="py-3 px-3 text-right font-semibold text-ink">
                           {totalCustomers}곳
                         </td>
-                        <td className="py-3 px-3 text-right text-slate-500">
+                        <td className="py-3 px-3 text-right text-body">
                           {liveFy.baselineArrManwon.toLocaleString()}만 원
                         </td>
-                        <td className="py-3 px-3 text-right font-semibold text-slate-900">
+                        <td className="py-3 px-3 text-right font-semibold text-ink">
                           {liveFy.calibratedMrrManwon.toLocaleString()}만 원
                         </td>
                         <td className="py-3 px-3 text-right">
-                          <div className="font-bold text-indigo-700">
+                          <div className="font-bold text-brand-strong">
                             {liveFy.calibratedArrManwon.toLocaleString()}만 원
                           </div>
                           <div className="text-[11px] text-emerald-700">
@@ -1343,7 +1343,7 @@ export function PartnerGtmView({
                                 )
                               )
                             }
-                            className="w-24 px-2 py-1 rounded border border-slate-200 text-right bg-white"
+                            className="w-24 px-2 py-1 rounded border border-line text-right bg-surface"
                           />
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -1355,7 +1355,7 @@ export function PartnerGtmView({
                             {netProfit >= 0 ? '+' : ''}
                             {formatEok(netProfit)}원
                           </span>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-body">
                             {netProfit >= 0
                               ? '흑자 전환'
                               : Math.abs(netProfit) <= 10000
@@ -1370,13 +1370,13 @@ export function PartnerGtmView({
               </table>
             </div>
 
-            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="px-5 py-3 bg-canvas border-t border-line flex flex-wrap items-center justify-between gap-2 text-[11px] text-body">
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                <ShieldCheck className="w-3.5 h-3.5 text-brand" />
                 단위: 만 원 / 억 원 (기준 이탈률 2.5% 대비 월 이탈률 변화에 따른 ARR 민감도 자동 반영)
               </span>
               <span className="inline-flex items-center gap-1">
-                <Lock className="w-3 h-3 text-slate-400" />
+                <Lock className="w-3 h-3 text-muted" />
                 모든 가격·재무 교정 내역은 SHA-256 감사 로그에 기록됩니다.
               </span>
             </div>

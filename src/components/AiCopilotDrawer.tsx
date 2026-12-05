@@ -101,22 +101,22 @@ export function AiCopilotDrawer({
   };
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex justify-end bg-slate-900/50">
+    <div className="no-print fixed inset-0 z-50 flex justify-end bg-navy/50">
       <div
         onClick={onClose}
         className="flex-1"
         aria-hidden="true"
       />
-      <aside className="w-full max-w-lg bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col">
+      <aside className="w-full max-w-lg bg-surface h-full border-l border-line shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between bg-navy text-white">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-brand flex items-center justify-center">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <div>
               <h2 className="text-sm font-bold">SecuFlow AI 보안·법무 코파일럿</h2>
-              <p className="text-[11px] text-slate-300 tabular-nums">
+              <p className="text-[11px] text-muted tabular-nums">
                 미조치 취약점 {openVulns}건 · 법규 보완 {lawGaps}건 · 운영현황{' '}
                 {workspace.opsReports.length}건 실시간 참조
               </p>
@@ -126,19 +126,19 @@ export function AiCopilotDrawer({
             type="button"
             onClick={onClose}
             aria-label="코파일럿 닫기"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800"
+            className="p-1.5 rounded-lg text-muted hover:text-white hover:bg-navy-soft"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-canvas">
           {turns.length === 0 && (
             <div className="space-y-4">
-              <div className="bg-white rounded-xl p-4 border border-slate-200 text-xs text-slate-700 leading-relaxed space-y-1.5">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <Bot className="w-4 h-4 text-indigo-600" />
+              <div className="bg-surface rounded-xl p-4 border border-line text-xs text-body-strong leading-relaxed space-y-1.5">
+                <div className="font-bold text-ink flex items-center gap-1.5">
+                  <Bot className="w-4 h-4 text-brand" />
                   워크스페이스 실시간 연동 AI 어시스턴트
                 </div>
                 <p>
@@ -147,7 +147,7 @@ export function AiCopilotDrawer({
               </div>
 
               <div className="space-y-2">
-                <div className="text-[11px] font-semibold text-slate-500">
+                <div className="text-[11px] font-semibold text-body">
                   추천 질문 (클릭하여 즉시 실행)
                 </div>
                 {PRESET_PROMPTS.map((p) => (
@@ -155,7 +155,7 @@ export function AiCopilotDrawer({
                     key={p}
                     type="button"
                     onClick={() => void submitQuestion(p)}
-                    className="w-full text-left px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 text-xs font-medium text-slate-800 transition-colors"
+                    className="w-full text-left px-3.5 py-2.5 rounded-xl bg-surface border border-line hover:border-brand-ring hover:bg-brand-soft/40 text-xs font-medium text-ink transition-colors"
                   >
                     {p}
                   </button>
@@ -170,25 +170,25 @@ export function AiCopilotDrawer({
               className={`flex flex-col ${t.role === 'user' ? 'items-end' : 'items-start'}`}
             >
               <div
-                className={`max-w-[92%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
+                className={`max-w-[92%] rounded-xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
                   t.role === 'user'
-                    ? 'bg-indigo-600 text-white'
+                    ? 'bg-brand text-white'
                     : t.error
                       ? 'bg-rose-50 border border-rose-200 text-rose-800'
-                      : 'bg-white border border-slate-200 text-slate-800'
+                      : 'bg-surface border border-line text-ink'
                 }`}
               >
                 {t.content}
 
                 {t.lawNotes && t.lawNotes.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-600">
-                    <span className="font-semibold text-slate-800">참조 법령·통제: </span>
+                  <div className="mt-3 pt-2.5 border-t border-line-soft text-[11px] text-body">
+                    <span className="font-semibold text-ink">참조 법령·통제: </span>
                     {t.lawNotes.join(' · ')}
                   </div>
                 )}
 
                 {t.actions && t.actions.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap gap-1.5">
+                  <div className="mt-3 pt-2.5 border-t border-line-soft flex flex-wrap gap-1.5">
                     {t.actions.map((act, idx) => (
                       <button
                         key={`${idx}-${act.tab}`}
@@ -197,7 +197,7 @@ export function AiCopilotDrawer({
                           onNavigate(act.tab as NavTab);
                           onClose();
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-lg bg-brand-soft hover:bg-brand-soft text-brand-strong text-[11px] font-semibold inline-flex items-center gap-1"
                       >
                         <span>{act.label}</span>
                         <ArrowRight className="w-3 h-3" />
@@ -207,7 +207,7 @@ export function AiCopilotDrawer({
                 )}
 
                 {t.role === 'assistant' && !t.error && (
-                  <div className="mt-2 pt-1.5 border-t border-slate-100 text-[10px] text-slate-400">
+                  <div className="mt-2 pt-1.5 border-t border-line-soft text-[10px] text-muted">
                     AI 생성 분석 초안 (AI 기본법 투명성 표시 · 최종 판단은 담당자 확인 필요)
                   </div>
                 )}
@@ -216,7 +216,7 @@ export function AiCopilotDrawer({
           ))}
 
           {loading && (
-            <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs text-slate-500 inline-block">
+            <div className="bg-surface border border-line rounded-xl px-4 py-3 text-xs text-body inline-block">
               워크스페이스 현황 및 한국 보안 법령을 대조 분석하고 있습니다...
             </div>
           )}
@@ -228,20 +228,20 @@ export function AiCopilotDrawer({
             e.preventDefault();
             void submitQuestion(input);
           }}
-          className="p-4 border-t border-slate-200 bg-white flex items-center gap-2"
+          className="p-4 border-t border-line bg-surface flex items-center gap-2"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="보안 현황, 24h/72h 신고 기준, AI 기본법, 보고서 초안을 질문하세요..."
-            className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 px-3.5 py-2.5 rounded-xl border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
           />
           <button
             type="submit"
             disabled={loading || !input.trim()}
             aria-label="질문 전송"
-            className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white shrink-0"
+            className="p-2.5 rounded-xl bg-brand hover:bg-brand-strong disabled:opacity-50 text-white shrink-0"
           >
             <Send className="w-4 h-4" />
           </button>

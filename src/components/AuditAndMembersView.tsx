@@ -43,10 +43,10 @@ export function AuditLogView({
     <div className="space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             감사 로그 (SHA-256 무결성 체인)
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             모든 정보자산 변경, 퇴직 등록, 권한 회수, 승인 및 문서 발행 이력이 직전 해시와 연결되어 위변조 여부를 검증합니다.
           </p>
         </div>
@@ -75,7 +75,7 @@ export function AuditLogView({
             type="button"
             disabled={verifying}
             onClick={() => void handleVerify()}
-            className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-lg bg-surface border border-line hover:bg-canvas text-body-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
             실시간 체인 검증
@@ -84,7 +84,7 @@ export function AuditLogView({
           <button
             type="button"
             onClick={onExportAuditJson}
-            className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+            className="px-3.5 py-2 rounded-lg bg-surface border border-line hover:bg-canvas text-body-strong text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             감사 증적 JSON
@@ -92,11 +92,11 @@ export function AuditLogView({
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-surface rounded-xl border border-line overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+              <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                 <th className="py-3 px-4">순번</th>
                 <th className="py-3 px-4">발생 일시 (KST)</th>
                 <th className="py-3 px-4">수행자</th>
@@ -105,22 +105,22 @@ export function AuditLogView({
                 <th className="py-3 px-4">SHA-256 해시 (복사)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-line-soft text-xs">
               {workspace.auditLogs.map((log) => (
-                <tr key={log.seq} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4 font-mono text-slate-500 tabular-nums">
+                <tr key={log.seq} className="hover:bg-canvas/70">
+                  <td className="py-3 px-4 font-mono text-body tabular-nums">
                     #{log.seq}
                   </td>
-                  <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap tabular-nums">
+                  <td className="py-3 px-4 font-mono text-body whitespace-nowrap tabular-nums">
                     {formatKoreaTime(log.ts)}
                   </td>
-                  <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
+                  <td className="py-3 px-4 font-semibold text-ink whitespace-nowrap">
                     {log.actorName}
                   </td>
                   <td className="py-3 px-4 whitespace-nowrap">
                     <StatusBadge label={log.type} tone="info" showIcon={false} />
                   </td>
-                  <td className="py-3 px-4 text-slate-700">{log.detail}</td>
+                  <td className="py-3 px-4 text-body-strong">{log.detail}</td>
                   <td className="py-3 px-4 font-mono text-[11px] whitespace-nowrap">
                     <button
                       type="button"
@@ -240,17 +240,17 @@ export function MembersView({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             조직 · 멤버 허브 (Single Source of Truth)
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             임직원 마스터 데이터를 기준으로 정보자산 책임자 지정 및 퇴직 프로세스가 연결되며, 역할 등급(RBAC)에 따라 서버 API 권한이 통제됩니다.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowAdd((prev) => !prev)}
-          className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <UserPlus className="w-4 h-4" />
           임직원 등록
@@ -260,10 +260,10 @@ export function MembersView({
       {showAdd && (
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="bg-white rounded-xl p-5 border border-indigo-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+          className="bg-surface rounded-xl p-5 border border-brand-ring grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
         >
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">
               이름 *
             </label>
             <input
@@ -272,11 +272,11 @@ export function MembersView({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="홍길동"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">
               이메일 *
             </label>
             <input
@@ -285,11 +285,11 @@ export function MembersView({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="gildong@secuflow.io"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">
               부서 *
             </label>
             <input
@@ -298,11 +298,11 @@ export function MembersView({
               value={dept}
               onChange={(e) => setDept(e.target.value)}
               placeholder="플랫폼팀"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">
               직무 *
             </label>
             <input
@@ -311,17 +311,17 @@ export function MembersView({
               value={roleTitle}
               onChange={(e) => setRoleTitle(e.target.value)}
               placeholder="클라우드 엔지니어"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">
               권한 등급 *
             </label>
             <select
               value={rbacRole}
               onChange={(e) => setRbacRole(e.target.value as RbacRole)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
             >
               <option value="ASSET_OWNER">자산책임자</option>
               <option value="SECURITY_ADMIN">보안관리자</option>
@@ -333,14 +333,14 @@ export function MembersView({
           <div className="flex items-center gap-2">
             <button
               type="submit"
-              className="flex-1 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+              className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold"
             >
               등록
             </button>
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+              className="py-2 px-3 rounded-lg border border-line text-xs font-semibold text-body"
             >
               취소
             </button>
@@ -351,58 +351,58 @@ export function MembersView({
       {editingMemberId && (
         <form
           onSubmit={(e) => void handleEditSubmit(e)}
-          className="bg-white rounded-xl p-5 border border-indigo-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+          className="bg-surface rounded-xl p-5 border border-brand-ring grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
         >
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">이름 *</label>
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">이름 *</label>
             <input
               type="text"
               required
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               placeholder="홍길동"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">이메일 *</label>
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">이메일 *</label>
             <input
               type="email"
               required
               value={editEmail}
               onChange={(e) => setEditEmail(e.target.value)}
               placeholder="gildong@secuflow.io"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">부서 *</label>
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">부서 *</label>
             <input
               type="text"
               required
               value={editDept}
               onChange={(e) => setEditDept(e.target.value)}
               placeholder="보안팀"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">직무 *</label>
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">직무 *</label>
             <input
               type="text"
               required
               value={editRoleTitle}
               onChange={(e) => setEditRoleTitle(e.target.value)}
               placeholder="클라우드 엔지니어"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">권한 등급 *</label>
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">권한 등급 *</label>
             <select
               value={editRbac}
               onChange={(e) => setEditRbac(e.target.value as RbacRole)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
             >
               <option value="ASSET_OWNER">자산책임자</option>
               <option value="SECURITY_ADMIN">보안관리자</option>
@@ -412,11 +412,11 @@ export function MembersView({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">재직 상태</label>
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">재직 상태</label>
             <select
               value={editStatus}
               onChange={(e) => setEditStatus(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
             >
               <option value="재직중">재직중</option>
               <option value="퇴직진행">퇴직진행</option>
@@ -424,7 +424,7 @@ export function MembersView({
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            <label className="block text-[11px] font-semibold text-body-strong mb-1">
               초기 비밀번호 (변경 시, 12자 이상)
             </label>
             <input
@@ -433,20 +433,20 @@ export function MembersView({
               value={editPassword}
               onChange={(e) => setEditPassword(e.target.value)}
               placeholder="비밀번호 입력"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+              className="w-full px-3 py-2 rounded-lg border border-line text-xs"
             />
           </div>
           <div className="flex items-center gap-2">
             <button
               type="submit"
-              className="flex-1 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+              className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold"
             >
               저장
             </button>
             <button
               type="button"
               onClick={() => setEditingMemberId(null)}
-              className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+              className="py-2 px-3 rounded-lg border border-line text-xs font-semibold text-body"
             >
               취소
             </button>
@@ -454,11 +454,11 @@ export function MembersView({
         </form>
       )}
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-surface rounded-xl border border-line overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+              <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                 <th className="py-3 px-4">이름</th>
                 <th className="py-3 px-4">이메일</th>
                 <th className="py-3 px-4">소속 부서 · 직무</th>
@@ -468,7 +468,7 @@ export function MembersView({
                 <th className="py-3 px-4 text-right">세션 · 퇴직 연동</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-line-soft text-xs">
               {workspace.members.map((m) => {
                 const assigned = workspace.assets.filter((a) => a.ownerId === m.id);
                 const statusTone =
@@ -485,26 +485,26 @@ export function MembersView({
                   m.rbacRole !== 'AUDITOR';
 
                 return (
-                  <tr key={m.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-bold text-slate-900 whitespace-nowrap">
+                  <tr key={m.id} className="hover:bg-canvas/70">
+                    <td className="py-3 px-4 font-bold text-ink whitespace-nowrap">
                       {m.name}
                     </td>
-                    <td className="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">
+                    <td className="py-3 px-4 font-mono text-body whitespace-nowrap">
                       {m.email}
                     </td>
-                    <td className="py-3 px-4 text-slate-700">
+                    <td className="py-3 px-4 text-body-strong">
                       <span className="font-semibold">{m.dept}</span> · {m.roleTitle}
                     </td>
-                    <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
+                    <td className="py-3 px-4 text-body-strong whitespace-nowrap">
                       {ROLE_LABEL[m.rbacRole]}
                     </td>
                     <td className="py-3 px-4 tabular-nums">
                       {assigned.length > 0 ? (
-                        <span className="font-mono text-slate-700">
+                        <span className="font-mono text-body-strong">
                           {assigned.map((a) => a.id).join(' · ')}
                         </span>
                       ) : (
-                        <span className="text-slate-400">없음</span>
+                        <span className="text-muted">없음</span>
                       )}
                     </td>
                     <td className="py-3 px-4">
@@ -521,12 +521,12 @@ export function MembersView({
                           <button
                             type="button"
                             onClick={() => void onSwitchOperator(m.id)}
-                            className="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-indigo-400 text-indigo-600 text-[11px] font-semibold"
+                            className="px-2.5 py-1 rounded-lg border border-line hover:border-brand text-brand text-[11px] font-semibold"
                           >
                             이 계정으로 전환
                           </button>
                         ) : (
-                          <span className="text-[11px] text-slate-400">세션 불가</span>
+                          <span className="text-[11px] text-muted">세션 불가</span>
                         )}
                         {canOffboard && (
                           <button
@@ -550,7 +550,7 @@ export function MembersView({
                             setEditStatus(m.status);
                             setEditPassword('');
                           }}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-indigo-400 text-indigo-600 text-[11px] font-semibold"
+                          className="px-2.5 py-1 rounded-lg border border-line hover:border-brand text-brand text-[11px] font-semibold"
                         >
                           수정
                         </button>

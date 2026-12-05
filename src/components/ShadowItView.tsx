@@ -114,17 +114,17 @@ export function ShadowItView({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             섀도우 IT 탐지 및 SaaS 통제
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             법인카드·SSO·EDR 로그에서 발견된 비인가 AI·SaaS 도구를 공식 정보자산으로 편입하거나 차단하며, 퇴직자 발생 시 해지 목록에 자동 연동합니다.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowAdd((p) => !p)}
-          className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+          className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           비인가 서비스 탐지 등록
@@ -133,19 +133,19 @@ export function ShadowItView({
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
-        <div className="bg-white rounded-xl p-4 border border-rose-200">
+        <div className="bg-surface rounded-xl p-4 border border-rose-200">
           <div className="text-xs font-medium text-rose-700">미승인 · 검토중 섀도우 IT</div>
           <div className="text-xl font-bold text-rose-600 mt-1">{stats.detected}건</div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-amber-200">
+        <div className="bg-surface rounded-xl p-4 border border-amber-200">
           <div className="text-xs font-medium text-amber-800">고위험(상) 데이터 유출 우려</div>
           <div className="text-xl font-bold text-amber-700 mt-1">{stats.highRisk}건</div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-indigo-200">
-          <div className="text-xs font-medium text-indigo-700">공식 정보자산 편입 완료</div>
-          <div className="text-xl font-bold text-indigo-600 mt-1">{stats.promoted}건</div>
+        <div className="bg-surface rounded-xl p-4 border border-brand-ring">
+          <div className="text-xs font-medium text-brand-strong">공식 정보자산 편입 완료</div>
+          <div className="text-xl font-bold text-brand mt-1">{stats.promoted}건</div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-emerald-200">
+        <div className="bg-surface rounded-xl p-4 border border-emerald-200">
           <div className="text-xs font-medium text-emerald-700">접근 차단 · 계정 회수</div>
           <div className="text-xl font-bold text-emerald-700 mt-1">{stats.blocked}건</div>
         </div>
@@ -155,17 +155,17 @@ export function ShadowItView({
       {showAdd && (
         <form
           onSubmit={(e) => void handleCreate(e)}
-          className="bg-white rounded-xl p-5 border border-indigo-200 space-y-4"
+          className="bg-surface rounded-xl p-5 border border-brand-ring space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <EyeOff className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+              <EyeOff className="w-4 h-4 text-brand" />
               신규 섀도우 IT (비인가 SaaS/AI) 탐지 등록
             </h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-body-strong mb-1">
                 서비스명 *
               </label>
               <input
@@ -174,17 +174,17 @@ export function ShadowItView({
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
                 placeholder="예: Claude Team 개인 결제 / Figma 외부 팀"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-body-strong mb-1">
                 분류 *
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ShadowItCategory)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
               >
                 <option value="생성형 AI">생성형 AI</option>
                 <option value="협업 SaaS">협업 SaaS</option>
@@ -193,13 +193,13 @@ export function ShadowItView({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-body-strong mb-1">
                 탐지 경로 *
               </label>
               <select
                 value={discoveredVia}
                 onChange={(e) => setDiscoveredVia(e.target.value as ShadowItSource)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
               >
                 <option value="법인카드 내역">법인카드 내역</option>
                 <option value="SSO 감사">SSO 감사</option>
@@ -208,13 +208,13 @@ export function ShadowItView({
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-body-strong mb-1">
                 사용자 (임직원) *
               </label>
               <select
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
               >
                 {activeUsers.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -227,13 +227,13 @@ export function ShadowItView({
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-body-strong mb-1">
                 위험도 *
               </label>
               <select
                 value={riskLevel}
                 onChange={(e) => setRiskLevel(e.target.value as CiaGrade)}
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
               >
                 <option value="상">상 (기밀·개인정보 노출)</option>
                 <option value="중">중 (업무자료 보관)</option>
@@ -241,7 +241,7 @@ export function ShadowItView({
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+              <label className="block text-[11px] font-semibold text-body-strong mb-1">
                 데이터 노출 우려 내역 *
               </label>
               <input
@@ -250,21 +250,21 @@ export function ShadowItView({
                 value={dataExposure}
                 onChange={(e) => setDataExposure(e.target.value)}
                 placeholder="예: 고객 명단 CSV 업로드 이력 감지"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-line text-xs"
               />
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                className="flex-1 py-2 px-3 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold"
               >
                 {submitting ? '등록 중...' : '탐지 등록'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
-                className="py-2 px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                className="py-2 px-3 rounded-lg border border-line text-xs font-semibold text-body"
               >
                 취소
               </button>
@@ -274,21 +274,21 @@ export function ShadowItView({
       )}
 
       {/* Filter Bar */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col sm:flex-row gap-3">
+      <div className="bg-surface rounded-xl p-4 border border-line flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="서비스명, 사용자명, 부서, 코드(SHW-001) 검색..."
-            className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-indigo-500"
+            className="w-full pl-10 pr-4 py-2 rounded-lg border border-line text-xs focus:outline-none focus:border-brand"
           />
         </div>
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white"
+          className="px-3 py-2 rounded-lg border border-line text-xs text-body-strong bg-surface"
         >
           <option value="ALL">전체 분류</option>
           <option value="생성형 AI">생성형 AI</option>
@@ -299,7 +299,7 @@ export function ShadowItView({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white"
+          className="px-3 py-2 rounded-lg border border-line text-xs text-body-strong bg-surface"
         >
           <option value="ALL">전체 상태</option>
           <option value="미승인(탐지)">미승인(탐지)</option>
@@ -310,11 +310,11 @@ export function ShadowItView({
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-surface rounded-xl border border-line overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[720px]">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+              <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                 <th className="py-3 px-4">식별번호</th>
                 <th className="py-3 px-4">비인가 서비스 / 노출 우려</th>
                 <th className="py-3 px-4">탐지 경로</th>
@@ -324,10 +324,10 @@ export function ShadowItView({
                 <th className="py-3 px-4 text-right">통제 조치</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-line-soft text-xs">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-500">
+                  <td colSpan={7} className="py-10 text-center text-body">
                     조회된 섀도우 IT 항목이 없습니다.
                   </td>
                 </tr>
@@ -335,25 +335,25 @@ export function ShadowItView({
                 filtered.map((s) => {
                   const user = workspace.members.find((m) => m.id === s.userId);
                   return (
-                    <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                    <tr key={s.id} className="hover:bg-canvas/80 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-ink tabular-nums whitespace-nowrap">
                         {s.id}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-900">{s.appName}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="font-semibold text-ink">{s.appName}</div>
+                        <div className="text-[11px] text-body mt-0.5">
                           {s.category} · {s.dataExposure}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-600 whitespace-nowrap tabular-nums">
+                      <td className="py-3 px-4 text-body whitespace-nowrap tabular-nums">
                         <div>{s.discoveredVia}</div>
-                        <div className="text-[11px] text-slate-400">{s.detectedAt}</div>
+                        <div className="text-[11px] text-muted">{s.detectedAt}</div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-semibold text-slate-900">
+                        <div className="font-semibold text-ink">
                           {user?.name ?? s.userId}
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-body">
                           {s.dept}
                           {user && user.status !== '재직중' ? ` · ${user.status}` : ''}
                         </div>
@@ -379,13 +379,13 @@ export function ShadowItView({
                           <button
                             type="button"
                             onClick={onNavigateAssets}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline font-mono"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline font-mono"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" />
                             {s.linkedAssetId} 보기
                           </button>
                         ) : s.status === '차단완료' ? (
-                          <span className="text-[11px] text-slate-400 tabular-nums">
+                          <span className="text-[11px] text-muted tabular-nums">
                             해소 완료 ({s.resolvedAt ?? '-'})
                           </span>
                         ) : (
@@ -393,7 +393,7 @@ export function ShadowItView({
                             <button
                               type="button"
                               onClick={() => void onActionShadowIt(s.id, 'PROMOTE')}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg bg-brand hover:bg-brand-strong text-white text-[11px] font-semibold inline-flex items-center gap-1"
                             >
                               <ArrowRightCircle className="w-3 h-3" />
                               자산 편입
@@ -410,7 +410,7 @@ export function ShadowItView({
                               <button
                                 type="button"
                                 onClick={() => void onActionShadowIt(s.id, 'REVIEW')}
-                                className="px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold"
+                                className="px-2 py-1 rounded-lg border border-line hover:bg-canvas text-body-strong text-[11px] font-semibold"
                               >
                                 검토
                               </button>

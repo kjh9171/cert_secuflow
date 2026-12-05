@@ -372,13 +372,13 @@ export function ApprovalsView({
   return (
     <div className="space-y-6">
       {/* 헤더 */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-surface rounded-xl p-5 border border-line flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-body">
             신청 작성 → 지정 결재자 승인 → 증적과 함께 실행 — 승인과 실행은 분리 기록됩니다.
           </p>
-          <h1 className="text-xl font-bold text-slate-900 mt-0.5">신청·결재 센터</h1>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <h1 className="text-xl font-bold text-ink mt-0.5">신청·결재 센터</h1>
+          <p className="text-[11px] text-body mt-1">
             대기 {pendingApprovals.length}건 · 내 신청{' '}
             {requests.filter((r) => r.requesterId === currentMemberId).length}건
           </p>
@@ -386,22 +386,22 @@ export function ApprovalsView({
         <button
           type="button"
           onClick={() => void syncAfterAction()}
-          className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          className="px-3.5 py-2 rounded-lg border border-line bg-surface hover:bg-canvas text-xs font-semibold text-body-strong flex items-center gap-1.5 whitespace-nowrap shrink-0"
         >
-          <RotateCw className="w-3.5 h-3.5 text-indigo-600" />
+          <RotateCw className="w-3.5 h-3.5 text-brand" />
           새로고침
         </button>
       </div>
 
       {/* 1. 신청 작성 */}
-      <section className="bg-white rounded-xl p-5 border border-slate-200">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+      <section className="bg-surface rounded-xl p-5 border border-line">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-line-soft">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+              <Plus className="w-4 h-4 text-brand" />
               신청 작성
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-body mt-0.5">
               작성 즉시 결재선이 지정되어 제출됩니다(초안 상태로 남기려면 내 신청 목록에서 제출을 눌러 주세요).
             </p>
           </div>
@@ -409,11 +409,11 @@ export function ApprovalsView({
 
         <form onSubmit={(e) => void handleCreate(e)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">신청 유형</label>
+            <label className="block text-xs font-semibold text-body-strong mb-1">신청 유형</label>
             <select
               value={formType}
               onChange={(e) => setFormType(e.target.value as ApprovalType)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-brand"
             >
               {APPROVAL_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -424,11 +424,11 @@ export function ApprovalsView({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">대상 임직원</label>
+            <label className="block text-xs font-semibold text-body-strong mb-1">대상 임직원</label>
             <select
               value={formSubjectId}
               onChange={(e) => setFormSubjectId(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-brand"
             >
               {workspace.members.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -438,34 +438,34 @@ export function ApprovalsView({
             </select>
           </div>
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">제목</label>
+            <label className="block text-xs font-semibold text-body-strong mb-1">제목</label>
             <input
               type="text"
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
               placeholder="예: CRM 시스템 조회권한 요청"
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">신청 사유</label>
+            <label className="block text-xs font-semibold text-body-strong mb-1">신청 사유</label>
             <textarea
               rows={3}
               value={formReason}
               onChange={(e) => setFormReason(e.target.value)}
               placeholder="업무 필요성과 처리 범위를 구체적으로 입력해 주세요. 반려·보완 시 근거로 활용됩니다."
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
             />
           </div>
-          <div className="md:col-span-2 flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <div className="md:col-span-2 flex items-center justify-end gap-2 pt-2 border-t border-line-soft">
             {riskBadge(formType)}
-            <span className="text-[11px] text-slate-500 mr-auto">
+            <span className="text-[11px] text-body mr-auto">
               고위험 유형은 보안관리자 결재선으로 자동 지정됩니다.
             </span>
             <button
               type="submit"
               disabled={creating || loading}
-              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+              className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
             >
               <Send className="w-3.5 h-3.5" />
               {creating ? '작성 중...' : '작성·제출'}
@@ -475,22 +475,22 @@ export function ApprovalsView({
       </section>
 
       {/* 2. 결재 대기함 */}
-      <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+      <section className="bg-surface rounded-xl border border-line overflow-hidden">
+        <div className="px-5 py-4 border-b border-line-soft flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
               <ClipboardList className="w-4 h-4 text-amber-600" />
               결재 대기함
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-body mt-0.5">
               현재 사용자에게 지정된 결재 단계 {pendingApprovals.length}건
             </p>
           </div>
         </div>
 
         {pendingApprovals.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
-            <Inbox className="w-8 h-8 text-slate-300" />
+          <div className="p-10 text-center text-xs text-muted flex flex-col items-center gap-2">
+            <Inbox className="w-8 h-8 text-muted" />
             결재 대기인 신청이 없습니다.
           </div>
         ) : (
@@ -498,35 +498,35 @@ export function ApprovalsView({
             {pendingApprovals.map((r) => (
               <div
                 key={r.id}
-                className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-4 flex flex-col gap-3 min-w-0"
+                className="rounded-xl border border-brand-ring bg-brand-soft/30 p-4 flex flex-col gap-3 min-w-0"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-mono text-slate-500">{r.id}</span>
+                    <span className="text-[11px] font-mono text-body">{r.id}</span>
                     <StatusBadge label={TYPE_LABELS[r.type]} tone="info" showIcon={false} />
                     <StatusBadge label={STATUS_LABELS[r.status]} tone={STATUS_TONES[r.status]} />
                     {riskBadge(r.type)}
                   </div>
-                  <span className="text-[11px] text-slate-500 tabular-nums">
+                  <span className="text-[11px] text-body tabular-nums">
                     {formatKoreaTime(r.createdAt)}
                   </span>
                 </div>
 
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900 break-words">{r.title}</h3>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <h3 className="text-sm font-bold text-ink break-words">{r.title}</h3>
+                  <p className="text-[11px] text-body mt-1">
                     신청자 {memberName(r.requesterId)} · 대상{' '}
                     {memberName(r.subjectMemberId ?? r.requesterId)} · {r.currentStep}차 결재 지정
                   </p>
                 </div>
 
-                <div className="rounded-lg bg-white border border-slate-200 p-3 text-xs text-slate-700 whitespace-pre-wrap break-words">
-                  <span className="font-semibold text-slate-500">신청 사유 · </span>
+                <div className="rounded-lg bg-surface border border-line p-3 text-xs text-body-strong whitespace-pre-wrap break-words">
+                  <span className="font-semibold text-body">신청 사유 · </span>
                   {r.reason}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     결재 의견 (반려·보완요청 시 필수)
                   </label>
                   <textarea
@@ -536,7 +536,7 @@ export function ApprovalsView({
                       setDecisionComments((prev) => ({ ...prev, [r.id]: e.target.value }))
                     }
                     placeholder="결재 근거나 보완 필요 사항을 입력해 주세요."
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-brand"
                   />
                 </div>
 
@@ -563,13 +563,13 @@ export function ApprovalsView({
                     type="button"
                     disabled={!canManage || busyId === r.id}
                     onClick={() => void handleDecision(r, 'request_changes')}
-                    className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-50 disabled:opacity-50 text-amber-800 text-xs font-semibold flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-lg border border-amber-300 bg-surface hover:bg-amber-50 disabled:opacity-50 text-amber-800 text-xs font-semibold flex items-center gap-1.5"
                   >
                     <MessageSquareWarning className="w-3.5 h-3.5" />
                     보완요청
                   </button>
                   {busyId === r.id && (
-                    <span className="text-[11px] text-slate-500 self-center">처리 중...</span>
+                    <span className="text-[11px] text-body self-center">처리 중...</span>
                   )}
                 </div>
                 {!canManage && (
@@ -577,7 +577,7 @@ export function ApprovalsView({
                     결재 권한이 없어 처리할 수 없습니다. 관리자에게 문의해 주세요.
                   </p>
                 )}
-                <p className="text-[11px] text-slate-400 border-t border-slate-100 pt-2">
+                <p className="text-[11px] text-muted border-t border-line-soft pt-2">
                   승인 후에도 실제 권한·자산 변경은 &apos;실행&apos; 단계에서 증적과 함께 이루어집니다.
                 </p>
               </div>
@@ -587,14 +587,14 @@ export function ApprovalsView({
       </section>
 
       {/* 3. 내 신청 목록 */}
-      <section className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="bg-surface rounded-xl border border-line overflow-hidden">
+        <div className="px-5 py-4 border-b border-line-soft flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <ClipboardList className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+              <ClipboardList className="w-4 h-4 text-brand" />
               내 신청 목록
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-body mt-0.5">
               상태별 필터 · 항목을 펼쳐 결재 단계와 이벤트 타임라인을 확인할 수 있습니다.
             </p>
           </div>
@@ -606,7 +606,7 @@ export function ApprovalsView({
               id="approval-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'ALL' | ApprovalStatus)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700"
+              className="px-2.5 py-1.5 rounded-lg border border-line bg-canvas text-xs text-body-strong"
             >
               <option value="ALL">전체 상태</option>
               {STATUS_FILTERS.map((status) => (
@@ -615,19 +615,19 @@ export function ApprovalsView({
                 </option>
               ))}
             </select>
-            <span className="text-xs font-semibold text-slate-600 tabular-nums">
+            <span className="text-xs font-semibold text-body tabular-nums">
               {myRequests.length}건
             </span>
           </div>
         </div>
 
         {myRequests.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
-            <Inbox className="w-8 h-8 text-slate-300" />
+          <div className="p-10 text-center text-xs text-muted flex flex-col items-center gap-2">
+            <Inbox className="w-8 h-8 text-muted" />
             해당 상태의 신청이 없습니다.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-line-soft">
             {myRequests.map((r) => {
               const expanded = expandedId === r.id;
               const rSteps = stepsOf(r.id);
@@ -641,39 +641,39 @@ export function ApprovalsView({
                   <button
                     type="button"
                     onClick={() => setExpandedId(expanded ? null : r.id)}
-                    className="w-full text-left px-5 py-3.5 hover:bg-slate-50 flex items-start gap-3"
+                    className="w-full text-left px-5 py-3.5 hover:bg-canvas flex items-start gap-3"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-mono text-slate-500">{r.id}</span>
+                        <span className="text-[11px] font-mono text-body">{r.id}</span>
                         <StatusBadge label={STATUS_LABELS[r.status]} tone={STATUS_TONES[r.status]} />
                         <StatusBadge label={TYPE_LABELS[r.type]} tone="info" showIcon={false} />
                         {riskBadge(r.type)}
                       </div>
-                      <div className="text-xs font-bold text-slate-900 mt-1.5 break-words">
+                      <div className="text-xs font-bold text-ink mt-1.5 break-words">
                         {r.title}
                       </div>
-                      <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-x-2">
+                      <div className="text-[11px] text-body mt-1 flex flex-wrap gap-x-2">
                         <span className="tabular-nums">{formatKoreaTime(r.createdAt)}</span>
                         <span>· 대상 {memberName(r.subjectMemberId ?? r.requesterId)}</span>
                         <span>· 결재 {rSteps.filter((s) => s.decision).length}/{rSteps.length}</span>
                       </div>
                     </div>
                     {expanded ? (
-                      <ChevronUp className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                      <ChevronUp className="w-4 h-4 text-muted shrink-0 mt-1" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
+                      <ChevronDown className="w-4 h-4 text-muted shrink-0 mt-1" />
                     )}
                   </button>
 
                   {expanded && (
-                    <div className="px-5 pb-5 space-y-4 bg-slate-50/60 border-t border-slate-100">
+                    <div className="px-5 pb-5 space-y-4 bg-canvas/60 border-t border-line-soft">
                       <div className="pt-4">
-                        <div className="rounded-lg bg-white border border-slate-200 p-3 text-xs text-slate-700 whitespace-pre-wrap break-words">
-                          <span className="font-semibold text-slate-500">신청 사유 · </span>
+                        <div className="rounded-lg bg-surface border border-line p-3 text-xs text-body-strong whitespace-pre-wrap break-words">
+                          <span className="font-semibold text-body">신청 사유 · </span>
                           {r.reason}
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-2">
+                        <p className="text-[11px] text-body mt-2">
                           신청자 {memberName(r.requesterId)} · 최종 갱신 {formatKoreaTime(r.updatedAt)}
                           {r.executedAt ? ` · 실행 ${formatKoreaTime(r.executedAt)}` : ''}
                         </p>
@@ -685,23 +685,23 @@ export function ApprovalsView({
                       </div>
 
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div className="rounded-lg border border-slate-200 bg-white p-3">
-                          <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-2">
-                            <ListChecks className="w-3.5 h-3.5 text-indigo-600" />
+                        <div className="rounded-lg border border-line bg-surface p-3">
+                          <h3 className="text-xs font-semibold text-body-strong flex items-center gap-1.5 mb-2">
+                            <ListChecks className="w-3.5 h-3.5 text-brand" />
                             결재 단계
                           </h3>
                           {rSteps.length === 0 ? (
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] text-muted">
                               아직 생성된 결재 단계가 없습니다.
                             </p>
                           ) : (
                             <ol className="space-y-2">
                               {rSteps.map((s) => (
                                 <li key={s.id} className="flex flex-wrap items-center gap-2 text-[11px]">
-                                  <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold shrink-0">
+                                  <span className="w-5 h-5 rounded-full bg-brand-soft text-brand-strong flex items-center justify-center font-bold shrink-0">
                                     {s.sequence}
                                   </span>
-                                  <span className="text-slate-700">
+                                  <span className="text-body-strong">
                                     결재자 {memberName(s.approverId)}
                                   </span>
                                   {s.decision ? (
@@ -714,7 +714,7 @@ export function ApprovalsView({
                                     <span className="text-amber-600 font-semibold">대기중</span>
                                   )}
                                   {s.comment && (
-                                    <span className="w-full text-slate-500 break-words pl-7">
+                                    <span className="w-full text-body break-words pl-7">
                                       “{s.comment}”
                                     </span>
                                   )}
@@ -724,26 +724,26 @@ export function ApprovalsView({
                           )}
                         </div>
 
-                        <div className="rounded-lg border border-slate-200 bg-white p-3">
-                          <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-2">
-                            <History className="w-3.5 h-3.5 text-indigo-600" />
+                        <div className="rounded-lg border border-line bg-surface p-3">
+                          <h3 className="text-xs font-semibold text-body-strong flex items-center gap-1.5 mb-2">
+                            <History className="w-3.5 h-3.5 text-brand" />
                             이벤트 타임라인
                           </h3>
                           {rEvents.length === 0 ? (
-                            <p className="text-[11px] text-slate-400">기록된 이벤트가 없습니다.</p>
+                            <p className="text-[11px] text-muted">기록된 이벤트가 없습니다.</p>
                           ) : (
-                            <ol className="relative space-y-3 pl-4 border-l border-slate-200 ml-1">
+                            <ol className="relative space-y-3 pl-4 border-l border-line ml-1">
                               {rEvents.map((ev) => (
                                 <li key={ev.id} className="relative">
-                                  <span className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-indigo-400 border-2 border-white" />
-                                  <div className="text-[11px] font-semibold text-slate-800 break-words">
+                                  <span className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-brand-ring border-2 border-white" />
+                                  <div className="text-[11px] font-semibold text-ink break-words">
                                     {EVENT_LABELS[ev.eventType] ?? ev.eventType}
-                                    <span className="font-normal text-slate-500">
+                                    <span className="font-normal text-body">
                                       {' · '}
                                       {memberName(ev.actorId)} · {formatKoreaTime(ev.createdAt)}
                                     </span>
                                   </div>
-                                  <div className="text-[11px] text-slate-600 break-words">
+                                  <div className="text-[11px] text-body break-words">
                                     {ev.detail}
                                   </div>
                                 </li>
@@ -754,9 +754,9 @@ export function ApprovalsView({
                       </div>
 
                       {/* 상태별 액션 */}
-                      <div className="rounded-lg border border-indigo-200 bg-white p-3 space-y-3">
-                        <h3 className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                          <ShieldAlert className="w-3.5 h-3.5 text-indigo-600" />
+                      <div className="rounded-lg border border-brand-ring bg-surface p-3 space-y-3">
+                        <h3 className="text-xs font-semibold text-body-strong flex items-center gap-1.5">
+                          <ShieldAlert className="w-3.5 h-3.5 text-brand" />
                           신청 관리
                         </h3>
                         <div className="flex flex-wrap gap-2">
@@ -765,7 +765,7 @@ export function ApprovalsView({
                               type="button"
                               disabled={busyId === r.id}
                               onClick={() => void handleSubmitRequest(r)}
-                              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+                              className="px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
                             >
                               <Send className="w-3.5 h-3.5" />
                               제출
@@ -776,27 +776,27 @@ export function ApprovalsView({
                               type="button"
                               disabled={busyId === r.id}
                               onClick={() => void handleCancelRequest(r)}
-                              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 disabled:opacity-50 text-slate-600 text-xs font-semibold flex items-center gap-1.5"
+                              className="px-3 py-1.5 rounded-lg border border-line bg-surface hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 disabled:opacity-50 text-body text-xs font-semibold flex items-center gap-1.5"
                             >
                               <Ban className="w-3.5 h-3.5" />
                               취소
                             </button>
                           )}
                           {!canSubmit && !canCancel && !canExecute && (
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[11px] text-muted">
                               종료된 신청으로 추가 작업이 없습니다.
                             </span>
                           )}
                           {busyId === r.id && (
-                            <span className="text-[11px] text-slate-500 self-center">
+                            <span className="text-[11px] text-body self-center">
                               처리 중...
                             </span>
                           )}
                         </div>
 
                         {canExecute && (
-                          <div className="space-y-2 border-t border-slate-100 pt-3">
-                            <label className="block text-xs font-semibold text-slate-700">
+                          <div className="space-y-2 border-t border-line-soft pt-3">
+                            <label className="block text-xs font-semibold text-body-strong">
                               실행 증적 메모 (필수)
                             </label>
                             <textarea
@@ -806,7 +806,7 @@ export function ApprovalsView({
                                 setExecutionNotes((prev) => ({ ...prev, [r.id]: e.target.value }))
                               }
                               placeholder="예: CRM 조회권한 부여 완료 — 권한 부여 화면 캡처 첨부"
-                              className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                              className="w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                             />
                             <div className="flex flex-wrap items-center gap-2">
                               <button

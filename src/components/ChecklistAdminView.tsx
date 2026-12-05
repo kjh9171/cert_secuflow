@@ -444,29 +444,29 @@ export function ChecklistAdminView({
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-ink tracking-tight">
             점검항목 · 점검 스크립트 · 체크리스트 관리
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-body mt-0.5">
             기술 취약점 스캔 스크립트, ISMS-P 자가진단 문항, 퇴직 체크리스트 기본 템플릿, SoA 통제항목 기준을 통합 관리합니다.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0 tabular-nums text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 tabular-nums text-xs text-body">
           <span>
-            활성 스캔 스크립트 <strong className="text-slate-900">{enabledRulesCount}</strong>/
+            활성 스캔 스크립트 <strong className="text-ink">{enabledRulesCount}</strong>/
             {workspace.scanRules.length}
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            자가진단 <strong className="text-slate-900">{workspace.selfCheckQuestions.length}</strong>문항
+            자가진단 <strong className="text-ink">{workspace.selfCheckQuestions.length}</strong>문항
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            퇴직 템플릿 <strong className="text-slate-900">{enabledTemplatesCount}</strong>건
+            퇴직 템플릿 <strong className="text-ink">{enabledTemplatesCount}</strong>건
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            SoA 통제 <strong className="text-slate-900">{workspace.soaControls.length}</strong>개
+            SoA 통제 <strong className="text-ink">{workspace.soaControls.length}</strong>개
           </span>
         </div>
       </div>
@@ -483,7 +483,7 @@ export function ChecklistAdminView({
       )}
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
         {(
           [
             {
@@ -519,8 +519,8 @@ export function ChecklistAdminView({
               }}
               className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                 tab === item.key
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  ? 'bg-navy text-white'
+                  : 'bg-surface border border-line text-body hover:bg-canvas'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -533,22 +533,22 @@ export function ChecklistAdminView({
       {/* TAB 1: SCAN RULES & SCRIPTS */}
       {tab === 'RULES' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-surface rounded-xl p-4 border border-line flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-1 flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={ruleSearch}
                   onChange={(e) => setRuleSearch(e.target.value)}
                   placeholder="규칙 ID, 접두사(SRV), 점검명, 스크립트 내용 검색..."
-                  className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-10 pr-4 py-2 rounded-lg border border-line text-xs focus:outline-none focus:border-brand"
                 />
               </div>
               <select
                 value={ruleDomainFilter}
                 onChange={(e) => setRuleDomainFilter(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white text-slate-700"
+                className="px-3 py-2 rounded-lg border border-line text-xs bg-surface text-body-strong"
               >
                 <option value="ALL">전체 진단 영역</option>
                 {VULN_DOMAINS.map((d) => (
@@ -562,7 +562,7 @@ export function ChecklistAdminView({
               <button
                 type="button"
                 onClick={openCreateRuleForm}
-                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 새 점검 규칙·스크립트 추가
@@ -574,11 +574,11 @@ export function ChecklistAdminView({
           {ruleFormOpen && isAdmin && (
             <form
               onSubmit={(e) => void handleSaveRule(e)}
-              className="bg-white rounded-xl p-5 border border-indigo-200 space-y-4"
+              className="bg-surface rounded-xl p-5 border border-brand-ring space-y-4"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <Code2 className="w-4 h-4 text-indigo-600" />
+              <div className="flex items-center justify-between border-b border-line-soft pb-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-ink">
+                  <Code2 className="w-4 h-4 text-brand" />
                   <span>
                     {editingRuleId
                       ? `점검 규칙 · 스크립트 수정 (${editingRuleId})`
@@ -592,7 +592,7 @@ export function ChecklistAdminView({
                     setEditingRuleId(null);
                   }}
                   aria-label="닫기"
-                  className="text-slate-400 hover:text-slate-700 p-1"
+                  className="text-muted hover:text-body-strong p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -600,7 +600,7 @@ export function ChecklistAdminView({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     코드 접두사 (영문 대문자) *
                   </label>
                   <input
@@ -610,17 +610,17 @@ export function ChecklistAdminView({
                     value={ruleCodePrefix}
                     onChange={(e) => setRuleCodePrefix(e.target.value.toUpperCase())}
                     placeholder="SRV, NET, CLD, DB"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     진단 영역 *
                   </label>
                   <select
                     value={ruleDomain}
                     onChange={(e) => setRuleDomain(e.target.value as VulnDomain)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
                   >
                     {VULN_DOMAINS.map((d) => (
                       <option key={d} value={d}>
@@ -630,13 +630,13 @@ export function ChecklistAdminView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     심각도 *
                   </label>
                   <select
                     value={ruleSeverity}
                     onChange={(e) => setRuleSeverity(e.target.value as CiaGrade)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
                   >
                     <option value="상">상 (긴급)</option>
                     <option value="중">중 (보통)</option>
@@ -644,13 +644,13 @@ export function ChecklistAdminView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     스크립트 언어 *
                   </label>
                   <select
                     value={ruleLanguage}
                     onChange={(e) => setRuleLanguage(e.target.value as ScanScriptLanguage)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
                   >
                     {SCRIPT_LANGUAGES.map((lang) => (
                       <option key={lang} value={lang}>
@@ -662,20 +662,20 @@ export function ChecklistAdminView({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-body-strong mb-1.5">
                   자동 스캔 대상 자산 분류 (1개 이상 선택) *
                 </label>
                 <div className="flex flex-wrap gap-3">
                   {ASSET_CATEGORIES.map((cat) => (
                     <label
                       key={cat}
-                      className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs text-body-strong cursor-pointer"
                     >
                       <input
                         type="checkbox"
                         checked={ruleCategories.includes(cat)}
                         onChange={() => toggleRuleCategory(cat)}
-                        className="rounded text-indigo-600"
+                        className="rounded text-brand"
                       />
                       <span>{cat}</span>
                     </label>
@@ -690,7 +690,7 @@ export function ChecklistAdminView({
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     점검 항목명 *
                   </label>
                   <input
@@ -699,11 +699,11 @@ export function ChecklistAdminView({
                     value={ruleTitle}
                     onChange={(e) => setRuleTitle(e.target.value)}
                     placeholder="예: SSH root 원격 접속 제한 및 패스워드 인증 비활성화"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     KISA 기준 권고 조치 가이드 *
                   </label>
                   <input
@@ -712,13 +712,13 @@ export function ChecklistAdminView({
                     value={ruleGuide}
                     onChange={(e) => setRuleGuide(e.target.value)}
                     placeholder="예: PermitRootLogin no 설정 및 SSH 키 인증 강제"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   점검 실행 스크립트 본문 ({ruleLanguage}) *
                 </label>
                 <textarea
@@ -726,17 +726,17 @@ export function ChecklistAdminView({
                   rows={5}
                   value={ruleScriptBody}
                   onChange={(e) => setRuleScriptBody(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-950 text-emerald-300 font-mono text-xs leading-relaxed"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-line bg-navy text-emerald-300 font-mono text-xs leading-relaxed"
                 />
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-body-strong cursor-pointer">
                   <input
                     type="checkbox"
                     checked={ruleEnabled}
                     onChange={(e) => setRuleEnabled(e.target.checked)}
-                    className="rounded text-indigo-600"
+                    className="rounded text-brand"
                   />
                   <span>저장 즉시 자산 취약점 자동 스캔에 활성화</span>
                 </label>
@@ -747,14 +747,14 @@ export function ChecklistAdminView({
                       setRuleFormOpen(false);
                       setEditingRuleId(null);
                     }}
-                    className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                    className="px-4 py-2 rounded-lg border border-line text-xs font-semibold text-body"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
                     disabled={saving || ruleCategories.length === 0}
-                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-60 text-white text-xs font-semibold"
                   >
                     {saving ? '저장 중...' : editingRuleId ? '규칙·스크립트 수정' : '규칙·스크립트 등록'}
                   </button>
@@ -774,40 +774,40 @@ export function ChecklistAdminView({
               return (
                 <div
                   key={rule.id}
-                  className={`bg-white rounded-xl border p-5 space-y-3 ${
-                    rule.enabled ? 'border-slate-200' : 'border-slate-200 bg-slate-50/70 opacity-85'
+                  className={`bg-surface rounded-xl border p-5 space-y-3 ${
+                    rule.enabled ? 'border-line' : 'border-line bg-canvas/70 opacity-85'
                   }`}
                 >
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                        <span className="font-mono font-bold text-indigo-700">{rule.id}</span>
+                        <span className="font-mono font-bold text-brand-strong">{rule.id}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono font-semibold text-slate-700">
+                        <span className="font-mono font-semibold text-body-strong">
                           [{rule.codePrefix}]
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="text-slate-600 font-medium">{rule.domain}</span>
+                        <span className="text-body font-medium">{rule.domain}</span>
                         <span aria-hidden="true">·</span>
                         <StatusBadge label={`심각도 ${rule.severity}`} tone={sevTone} showIcon={false} />
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-slate-700 font-semibold">
+                        <span className="font-mono text-body-strong font-semibold">
                           {rule.scriptLanguage}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span
                           className={`font-semibold ${
-                            rule.enabled ? 'text-emerald-700' : 'text-slate-500'
+                            rule.enabled ? 'text-emerald-700' : 'text-body'
                           }`}
                         >
                           {rule.enabled ? '스캔 활성' : '비활성'}
                         </span>
                       </div>
 
-                      <h3 className="text-sm font-bold text-slate-900">{rule.title}</h3>
-                      <p className="text-xs text-slate-600">{rule.guide}</p>
-                      <div className="text-[11px] text-slate-500 tabular-nums">
-                        대상 분류: <span className="text-slate-700">{rule.categories.join(', ')}</span> · 최종 수정:{' '}
+                      <h3 className="text-sm font-bold text-ink">{rule.title}</h3>
+                      <p className="text-xs text-body">{rule.guide}</p>
+                      <div className="text-[11px] text-body tabular-nums">
+                        대상 분류: <span className="text-body-strong">{rule.categories.join(', ')}</span> · 최종 수정:{' '}
                         <span>{rule.updatedAt.slice(0, 10)}</span>
                       </div>
                     </div>
@@ -818,9 +818,9 @@ export function ChecklistAdminView({
                         onClick={() =>
                           setExpandedRuleIds((prev) => ({ ...prev, [rule.id]: !prev[rule.id] }))
                         }
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1 whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-canvas text-xs font-semibold text-body-strong flex items-center gap-1 whitespace-nowrap"
                       >
-                        <Terminal className="w-3.5 h-3.5 text-indigo-600" />
+                        <Terminal className="w-3.5 h-3.5 text-brand" />
                         <span>{isExpanded ? '스크립트 접기' : '스크립트 보기'}</span>
                         {isExpanded ? (
                           <ChevronUp className="w-3.5 h-3.5" />
@@ -839,7 +839,7 @@ export function ChecklistAdminView({
                             className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap ${
                               rule.enabled
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                : 'border-line bg-line-soft text-body hover:bg-line'
                             }`}
                           >
                             {rule.enabled ? '비활성화' : '활성화'}
@@ -847,7 +847,7 @@ export function ChecklistAdminView({
                           <button
                             type="button"
                             onClick={() => openEditRuleForm(rule)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1 whitespace-nowrap"
+                            className="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-canvas text-xs font-semibold text-body-strong flex items-center gap-1 whitespace-nowrap"
                           >
                             <Pencil className="w-3 h-3" />
                             수정
@@ -867,7 +867,7 @@ export function ChecklistAdminView({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteKey(null)}
-                                className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap"
+                                className="px-2 py-1.5 rounded-lg border border-line text-xs text-body whitespace-nowrap"
                               >
                                 취소
                               </button>
@@ -888,7 +888,7 @@ export function ChecklistAdminView({
                   </div>
 
                   {isExpanded && (
-                    <pre className="p-3.5 rounded-lg bg-slate-950 text-emerald-300 font-mono text-[11px] leading-relaxed overflow-x-auto border border-slate-800">
+                    <pre className="p-3.5 rounded-lg bg-navy text-emerald-300 font-mono text-[11px] leading-relaxed overflow-x-auto border border-navy-line">
                       <code>{rule.scriptBody}</code>
                     </pre>
                   )}
@@ -902,15 +902,15 @@ export function ChecklistAdminView({
       {/* TAB 2: SELF-CHECK QUESTIONS */}
       {tab === 'SELFCHECK' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-slate-600">
+          <div className="bg-surface rounded-xl p-4 border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-body">
               ISMS-P 사전 자가진단 문항과 SoA 통제항목 자동 매핑 기준을 추가·수정·삭제합니다.
             </div>
             {isAdmin && (
               <button
                 type="button"
                 onClick={openCreateScForm}
-                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <Plus className="w-4 h-4" />
                 새 자가진단 항목 추가
@@ -921,10 +921,10 @@ export function ChecklistAdminView({
           {scFormOpen && isAdmin && (
             <form
               onSubmit={(e) => void handleSaveSelfCheck(e)}
-              className="bg-white rounded-xl p-5 border border-indigo-200 space-y-4"
+              className="bg-surface rounded-xl p-5 border border-brand-ring space-y-4"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <span className="text-sm font-bold text-slate-900">
+              <div className="flex items-center justify-between border-b border-line-soft pb-3">
+                <span className="text-sm font-bold text-ink">
                   {editingScId ? `자가진단 항목 수정 (${editingScId})` : '신규 자가진단 항목 등록'}
                 </span>
                 <button
@@ -934,7 +934,7 @@ export function ChecklistAdminView({
                     setEditingScId(null);
                   }}
                   aria-label="닫기"
-                  className="text-slate-400 hover:text-slate-700 p-1"
+                  className="text-muted hover:text-body-strong p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -942,7 +942,7 @@ export function ChecklistAdminView({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     진단 영역 *
                   </label>
                   <input
@@ -952,7 +952,7 @@ export function ChecklistAdminView({
                     value={scDomain}
                     onChange={(e) => setScDomain(e.target.value)}
                     placeholder="예: 기술적 보호조치"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                   <datalist id="sc-domain-options">
                     {selfCheckDomains.map((d) => (
@@ -961,7 +961,7 @@ export function ChecklistAdminView({
                   </datalist>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     점검 질문 문구 *
                   </label>
                   <input
@@ -970,29 +970,29 @@ export function ChecklistAdminView({
                     value={scQuestion}
                     onChange={(e) => setScQuestion(e.target.value)}
                     placeholder="예: 클라우드 관리자 콘솔 접근 시 하드웨어 MFA 또는 OTP가 필수 적용되어 있습니까?"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-body-strong mb-1.5">
                   연동 ISMS-P 통제항목 (SoA 반영 대상)
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto p-3 rounded-lg border border-slate-200 bg-slate-50">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-44 overflow-y-auto p-3 rounded-lg border border-line bg-canvas">
                   {workspace.soaControls.map((ctrl) => (
                     <label
                       key={ctrl.code}
-                      className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer"
+                      className="flex items-start gap-2 text-xs text-body-strong cursor-pointer"
                     >
                       <input
                         type="checkbox"
                         checked={scMappedCodes.includes(ctrl.code)}
                         onChange={() => toggleScControlCode(ctrl.code)}
-                        className="mt-0.5 rounded text-indigo-600"
+                        className="mt-0.5 rounded text-brand"
                       />
                       <span className="leading-snug">
-                        <span className="font-mono font-bold text-indigo-700">{ctrl.code}</span>{' '}
+                        <span className="font-mono font-bold text-brand-strong">{ctrl.code}</span>{' '}
                         {ctrl.title}
                       </span>
                     </label>
@@ -1007,14 +1007,14 @@ export function ChecklistAdminView({
                     setScFormOpen(false);
                     setEditingScId(null);
                   }}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                  className="px-4 py-2 rounded-lg border border-line text-xs font-semibold text-body"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-60 text-white text-xs font-semibold"
                 >
                   {saving ? '저장 중...' : editingScId ? '항목 수정' : '항목 등록'}
                 </button>
@@ -1028,17 +1028,17 @@ export function ChecklistAdminView({
               return (
                 <div
                   key={q.id}
-                  className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="bg-surface rounded-xl border border-line p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
-                    <div className="text-[11px] font-medium text-slate-500 tabular-nums">
-                      <span className="font-mono font-bold text-slate-800">{q.id}</span> ·{' '}
-                      <span className="text-indigo-700 font-semibold">{q.domain}</span> · 연결 통제{' '}
+                    <div className="text-[11px] font-medium text-body tabular-nums">
+                      <span className="font-mono font-bold text-ink">{q.id}</span> ·{' '}
+                      <span className="text-brand-strong font-semibold">{q.domain}</span> · 연결 통제{' '}
                       <span className="font-mono">
                         {q.mappedControlCodes.length > 0 ? q.mappedControlCodes.join(', ') : '미연결'}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                    <p className="text-xs sm:text-sm font-semibold text-ink">
                       {idx + 1}. {q.question}
                     </p>
                   </div>
@@ -1047,7 +1047,7 @@ export function ChecklistAdminView({
                       <button
                         type="button"
                         onClick={() => openEditScForm(q)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1 whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-canvas text-xs font-semibold text-body-strong flex items-center gap-1 whitespace-nowrap"
                       >
                         <Pencil className="w-3 h-3" />
                         수정
@@ -1067,7 +1067,7 @@ export function ChecklistAdminView({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteKey(null)}
-                            className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap"
+                            className="px-2 py-1.5 rounded-lg border border-line text-xs text-body whitespace-nowrap"
                           >
                             취소
                           </button>
@@ -1094,15 +1094,15 @@ export function ChecklistAdminView({
       {/* TAB 3: OFFBOARDING TEMPLATES */}
       {tab === 'OFFBOARDING' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-slate-600">
+          <div className="bg-surface rounded-xl p-4 border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-body">
               신규 퇴직자 등록 시 보유 정보자산·섀도우 IT 항목 외에 자동으로 생성되는 공통 보안 체크리스트 표준 템플릿입니다.
             </div>
             {isAdmin && (
               <button
                 type="button"
                 onClick={openCreateTplForm}
-                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <Plus className="w-4 h-4" />
                 새 기본 체크리스트 추가
@@ -1113,10 +1113,10 @@ export function ChecklistAdminView({
           {tplFormOpen && isAdmin && (
             <form
               onSubmit={(e) => void handleSaveTemplate(e)}
-              className="bg-white rounded-xl p-5 border border-indigo-200 space-y-4"
+              className="bg-surface rounded-xl p-5 border border-brand-ring space-y-4"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <span className="text-sm font-bold text-slate-900">
+              <div className="flex items-center justify-between border-b border-line-soft pb-3">
+                <span className="text-sm font-bold text-ink">
                   {editingTplId
                     ? `퇴직 기본 체크리스트 수정 (${editingTplId})`
                     : '신규 퇴직 기본 체크리스트 등록'}
@@ -1128,7 +1128,7 @@ export function ChecklistAdminView({
                     setEditingTplId(null);
                   }}
                   aria-label="닫기"
-                  className="text-slate-400 hover:text-slate-700 p-1"
+                  className="text-muted hover:text-body-strong p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1136,13 +1136,13 @@ export function ChecklistAdminView({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     통제 구분 *
                   </label>
                   <select
                     value={tplType}
                     onChange={(e) => setTplType(e.target.value as TaskType)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
                   >
                     {Object.entries(TASK_TYPE_LABELS).map(([k, label]) => (
                       <option key={k} value={k}>
@@ -1152,7 +1152,7 @@ export function ChecklistAdminView({
                   </select>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     체크리스트 항목명 *
                   </label>
                   <input
@@ -1161,13 +1161,13 @@ export function ChecklistAdminView({
                     value={tplTitle}
                     onChange={(e) => setTplTitle(e.target.value)}
                     placeholder="예: 사내 GitHub · Jira 소스코드 저장소 및 PAT 토큰 전량 회수"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   점검 상세 안내
                 </label>
                 <input
@@ -1175,17 +1175,17 @@ export function ChecklistAdminView({
                   value={tplDescription}
                   onChange={(e) => setTplDescription(e.target.value)}
                   placeholder="담당자 확인 기준 및 증적 요구사항"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                 />
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-body-strong cursor-pointer">
                   <input
                     type="checkbox"
                     checked={tplEnabled}
                     onChange={(e) => setTplEnabled(e.target.checked)}
-                    className="rounded text-indigo-600"
+                    className="rounded text-brand"
                   />
                   <span>신규 퇴직 등록 시 자동 포함</span>
                 </label>
@@ -1196,14 +1196,14 @@ export function ChecklistAdminView({
                       setTplFormOpen(false);
                       setEditingTplId(null);
                     }}
-                    className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                    className="px-4 py-2 rounded-lg border border-line text-xs font-semibold text-body"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-60 text-white text-xs font-semibold"
                   >
                     {saving ? '저장 중...' : editingTplId ? '템플릿 수정' : '템플릿 등록'}
                   </button>
@@ -1218,14 +1218,14 @@ export function ChecklistAdminView({
               return (
                 <div
                   key={tpl.id}
-                  className={`bg-white rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                    tpl.enabled ? 'border-slate-200' : 'border-slate-200 bg-slate-50/70 opacity-85'
+                  className={`bg-surface rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    tpl.enabled ? 'border-line' : 'border-line bg-canvas/70 opacity-85'
                   }`}
                 >
                   <div className="space-y-1">
-                    <div className="text-[11px] font-medium text-slate-500 tabular-nums">
-                      <span className="font-mono font-bold text-slate-800">{tpl.id}</span> ·{' '}
-                      <span className="text-indigo-700 font-semibold">
+                    <div className="text-[11px] font-medium text-body tabular-nums">
+                      <span className="font-mono font-bold text-ink">{tpl.id}</span> ·{' '}
+                      <span className="text-brand-strong font-semibold">
                         {TASK_TYPE_LABELS[tpl.type]}
                       </span>{' '}
                       ·{' '}
@@ -1233,12 +1233,12 @@ export function ChecklistAdminView({
                         {tpl.enabled ? '자동 적용 중' : '비활성'}
                       </span>
                     </div>
-                    <div className="text-xs sm:text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                      <CheckSquare className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    <div className="text-xs sm:text-sm font-semibold text-ink flex items-center gap-1.5">
+                      <CheckSquare className="w-3.5 h-3.5 text-brand shrink-0" />
                       <span>{tpl.title}</span>
                     </div>
                     {tpl.description && (
-                      <p className="text-xs text-slate-500">{tpl.description}</p>
+                      <p className="text-xs text-body">{tpl.description}</p>
                     )}
                   </div>
                   {isAdmin && (
@@ -1251,7 +1251,7 @@ export function ChecklistAdminView({
                         className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap ${
                           tpl.enabled
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            : 'border-slate-200 bg-slate-100 text-slate-600'
+                            : 'border-line bg-line-soft text-body'
                         }`}
                       >
                         {tpl.enabled ? '비활성화' : '활성화'}
@@ -1259,7 +1259,7 @@ export function ChecklistAdminView({
                       <button
                         type="button"
                         onClick={() => openEditTplForm(tpl)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1 whitespace-nowrap"
+                        className="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-canvas text-xs font-semibold text-body-strong flex items-center gap-1 whitespace-nowrap"
                       >
                         <Pencil className="w-3 h-3" />
                         수정
@@ -1279,7 +1279,7 @@ export function ChecklistAdminView({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteKey(null)}
-                            className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 whitespace-nowrap"
+                            className="px-2 py-1.5 rounded-lg border border-line text-xs text-body whitespace-nowrap"
                           >
                             취소
                           </button>
@@ -1306,15 +1306,15 @@ export function ChecklistAdminView({
       {/* TAB 4: SOA CONTROLS MASTER */}
       {tab === 'SOA' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl p-4 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="text-xs text-slate-600">
+          <div className="bg-surface rounded-xl p-4 border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-body">
               ISMS-P 인증 기준 통제항목 마스터와 운영명세서 기본 구현 내용을 추가·수정·삭제합니다.
             </div>
             {isAdmin && (
               <button
                 type="button"
                 onClick={openCreateSoaForm}
-                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
+                className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 <Plus className="w-4 h-4" />
                 새 SoA 통제항목 추가
@@ -1325,10 +1325,10 @@ export function ChecklistAdminView({
           {soaFormOpen && isAdmin && (
             <form
               onSubmit={(e) => void handleSaveSoa(e)}
-              className="bg-white rounded-xl p-5 border border-indigo-200 space-y-4"
+              className="bg-surface rounded-xl p-5 border border-brand-ring space-y-4"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <span className="text-sm font-bold text-slate-900">
+              <div className="flex items-center justify-between border-b border-line-soft pb-3">
+                <span className="text-sm font-bold text-ink">
                   {editingSoaCode
                     ? `ISMS-P 통제항목 수정 (${editingSoaCode})`
                     : '신규 ISMS-P 통제항목 등록'}
@@ -1340,7 +1340,7 @@ export function ChecklistAdminView({
                     setEditingSoaCode(null);
                   }}
                   aria-label="닫기"
-                  className="text-slate-400 hover:text-slate-700 p-1"
+                  className="text-muted hover:text-body-strong p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1348,7 +1348,7 @@ export function ChecklistAdminView({
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     통제번호 *
                   </label>
                   <input
@@ -1358,11 +1358,11 @@ export function ChecklistAdminView({
                     value={soaCode}
                     onChange={(e) => setSoaCode(e.target.value)}
                     placeholder="예: 2.10.9"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono disabled:bg-slate-100"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs font-mono disabled:bg-line-soft"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     통제 영역 *
                   </label>
                   <input
@@ -1371,7 +1371,7 @@ export function ChecklistAdminView({
                     list="soa-domain-options"
                     value={soaDomain}
                     onChange={(e) => setSoaDomain(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                   <datalist id="soa-domain-options">
                     {SOA_DOMAINS.map((d) => (
@@ -1380,13 +1380,13 @@ export function ChecklistAdminView({
                   </datalist>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     적용 여부 *
                   </label>
                   <select
                     value={soaApplicable}
                     onChange={(e) => setSoaApplicable(e.target.value as '적용' | '미적용')}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs bg-surface"
                   >
                     <option value="적용">적용</option>
                     <option value="미적용">미적용</option>
@@ -1396,7 +1396,7 @@ export function ChecklistAdminView({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     통제항목명 *
                   </label>
                   <input
@@ -1405,11 +1405,11 @@ export function ChecklistAdminView({
                     value={soaTitle}
                     onChange={(e) => setSoaTitle(e.target.value)}
                     placeholder="예: 클라우드 보안 및 섀도우 IT 통제"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-body-strong mb-1">
                     기본 연결 증적 문서명
                   </label>
                   <input
@@ -1417,13 +1417,13 @@ export function ChecklistAdminView({
                     value={soaEvidence}
                     onChange={(e) => setSoaEvidence(e.target.value)}
                     placeholder="예: 클라우드_보안점검표_2026.pdf"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-body-strong mb-1">
                   운영명세서 현황 (구현 내용) *
                 </label>
                 <textarea
@@ -1432,7 +1432,7 @@ export function ChecklistAdminView({
                   value={soaStatement}
                   onChange={(e) => setSoaStatement(e.target.value)}
                   placeholder="통제항목의 구체적인 구현 방식 및 주기 설명"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-line text-xs"
                 />
               </div>
 
@@ -1443,14 +1443,14 @@ export function ChecklistAdminView({
                     setSoaFormOpen(false);
                     setEditingSoaCode(null);
                   }}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                  className="px-4 py-2 rounded-lg border border-line text-xs font-semibold text-body"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-60 text-white text-xs font-semibold"
                 >
                   {saving ? '저장 중...' : editingSoaCode ? '통제항목 수정' : '통제항목 등록'}
                 </button>
@@ -1458,11 +1458,11 @@ export function ChecklistAdminView({
             </form>
           )}
 
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="bg-surface rounded-xl border border-line overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[720px]">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-600">
+                  <tr className="border-b border-line bg-canvas text-[12px] font-semibold text-body">
                     <th className="py-3 px-4">통제번호</th>
                     <th className="py-3 px-4">영역 및 항목명</th>
                     <th className="py-3 px-3 text-center">적용</th>
@@ -1471,30 +1471,30 @@ export function ChecklistAdminView({
                     {isAdmin && <th className="py-3 px-4 text-right">관리</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-line-soft text-xs">
                   {workspace.soaControls.map((ctrl) => {
                     const deleteKey = `soa:${ctrl.code}`;
                     return (
-                      <tr key={ctrl.code} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4 font-mono font-bold text-indigo-700 tabular-nums whitespace-nowrap">
+                      <tr key={ctrl.code} className="hover:bg-canvas/70">
+                        <td className="py-3 px-4 font-mono font-bold text-brand-strong tabular-nums whitespace-nowrap">
                           {ctrl.code}
                         </td>
                         <td className="py-3 px-4">
-                          <div className="text-[11px] text-slate-400">{ctrl.domain}</div>
-                          <div className="font-semibold text-slate-900">{ctrl.title}</div>
+                          <div className="text-[11px] text-muted">{ctrl.domain}</div>
+                          <div className="font-semibold text-ink">{ctrl.title}</div>
                         </td>
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           {ctrl.applicable}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 max-w-sm">{ctrl.statement}</td>
-                        <td className="py-3 px-4 text-slate-600">{ctrl.evidence}</td>
+                        <td className="py-3 px-4 text-body-strong max-w-sm">{ctrl.statement}</td>
+                        <td className="py-3 px-4 text-body">{ctrl.evidence}</td>
                         {isAdmin && (
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => openEditSoaForm(ctrl)}
-                                className="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+                                className="px-2 py-1 rounded border border-line bg-surface hover:bg-canvas text-xs font-semibold text-body-strong"
                               >
                                 수정
                               </button>
@@ -1513,7 +1513,7 @@ export function ChecklistAdminView({
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteKey(null)}
-                                    className="px-2 py-1 rounded border border-slate-200 text-xs text-slate-600"
+                                    className="px-2 py-1 rounded border border-line text-xs text-body"
                                   >
                                     취소
                                   </button>

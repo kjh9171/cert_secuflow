@@ -36,29 +36,29 @@ export function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-800/80 transition-colors"
+        className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-navy-soft/80 transition-colors"
       >
         {/* 이름의 첫 글자를 원형 아이콘으로 보여 사용자 식별을 쉽게 함 */}
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
           {name.slice(0, 1)}
         </span>
         {/* 이름과 권한을 두 줄로 표시해 로그인 상태를 항상 확인할 수 있게 함 */}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-white">{name}</span>
-          <span className="block truncate text-[11px] text-slate-400">{roleLabel}</span>
+          <span className="block truncate text-[11px] text-muted">{roleLabel}</span>
         </span>
       </button>
       {/* 열려 있을 때만 메뉴 항목을 렌더링해 불필요한 요소를 줄임 */}
       {open && (
-        <div role="menu" className="absolute bottom-full left-0 right-0 mb-2 bg-slate-900 border border-slate-700 rounded-xl p-1.5 shadow-2xl z-50">
+        <div role="menu" className="absolute bottom-full left-0 right-0 mb-2 bg-navy border border-navy-line rounded-xl p-1.5 shadow-2xl z-50">
           {/* 내설정: 비밀번호 재설정 임시 비밀번호로 로그인한 사용자가 반드시 먼저 변경해야 하는 항목 */}
           <button
             type="button"
             role="menuitem"
             onClick={() => { setOpen(false); onChangePassword(); }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-300 hover:bg-slate-800 transition-colors"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-muted hover:bg-navy-soft transition-colors"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-brand-ring shrink-0" />
             내설정 · 비밀번호 변경
           </button>
           {/* 회사 설정: 기존 하단 카드의 워크스페이스·RBAC 설정 기능을 메뉴로 옮김 */}
@@ -67,9 +67,9 @@ export function AccountMenu({
               type="button"
               role="menuitem"
               onClick={() => { setOpen(false); onOpenTenantSettings(); }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-slate-300 hover:bg-slate-800 transition-colors"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-muted hover:bg-navy-soft transition-colors"
             >
-              <Settings className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Settings className="w-3.5 h-3.5 text-muted shrink-0" />
               회사 설정 (워크스페이스·RBAC)
             </button>
           )}
@@ -78,7 +78,7 @@ export function AccountMenu({
             type="button"
             role="menuitem"
             onClick={() => { setOpen(false); onLogout(); }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-rose-400 hover:bg-slate-800 transition-colors"
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-rose-400 hover:bg-navy-soft transition-colors"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             로그아웃

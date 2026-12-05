@@ -89,34 +89,34 @@ export function OnboardingChecklist({
   // 체크리스트 카드를 그림
   return (
     // 대시보드 최상단에 두어 신규 이용자가 가장 먼저 보게 함
-    <section className="rounded-2xl border border-indigo-200 bg-indigo-50 p-5" aria-label="시작하기">
+    <section className="rounded-xl border border-brand-ring bg-brand-soft p-5" aria-label="시작하기">
       {/* 제목과 진행률: "얼마나 남았는지"를 알려 부담을 줄임 */}
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-base font-bold text-slate-900">시작하기 · {doneCount}/{steps.length} 완료</h2>
+        <h2 className="text-base font-bold text-ink">시작하기 · {doneCount}/{steps.length} 완료</h2>
       </div>
       {/* 단계 목록: 완료된 항목은 체크 표시와 취소선으로 구분함 */}
       <ol className="space-y-2">
         {steps.map((s) => (
-          <li key={s.key} className="flex items-center gap-3 rounded-lg bg-white px-4 py-3">
+          <li key={s.key} className="flex items-center gap-3 rounded-lg bg-surface px-4 py-3">
             {/* 완료 여부를 텍스트로도 제공해 색에만 의존하지 않게 함 */}
-            <span aria-hidden="true" className={s.done ? 'text-emerald-600' : 'text-slate-300'}>
+            <span aria-hidden="true" className={s.done ? 'text-emerald-600' : 'text-muted'}>
               {s.done ? '✔' : '○'}
             </span>
             {/* 단계 제목과 설명 */}
             <span className="min-w-0 flex-1">
               <span
-                className={`block text-sm font-semibold ${s.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}
+                className={`block text-sm font-semibold ${s.done ? 'text-muted line-through' : 'text-ink'}`}
               >
                 {s.title}
               </span>
-              <span className="block text-xs text-slate-500">{s.hint}</span>
+              <span className="block text-xs text-body">{s.hint}</span>
             </span>
             {/* 미완료 단계에만 이동 버튼을 보여 다음 행동을 명확히 함 */}
             {!s.done && (
               <button
                 type="button"
                 onClick={s.go}
-                className="shrink-0 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                className="shrink-0 rounded-md bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-strong"
               >
                 시작
               </button>

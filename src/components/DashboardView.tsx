@@ -489,7 +489,7 @@ export function DashboardView({
         name: d.name,
         count: list.length,
         score: calcDeptCompliance(list),
-        barClass: 'bg-indigo-600',
+        barClass: 'bg-brand',
       });
     }
     return rows;
@@ -608,11 +608,11 @@ export function DashboardView({
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-body">
             정보자산 · 섀도우 IT · 퇴직 통제 · 취약점 · ISMS-P 운영명세서 실시간 연동 ·{' '}
-            <span className="text-indigo-600 font-semibold">{PERIOD_LABELS[periodFilter]}</span>
+            <span className="text-brand font-semibold">{PERIOD_LABELS[periodFilter]}</span>
           </p>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
+          <h1 className="text-2xl font-bold text-ink tracking-tight mt-0.5">
             통합 보안 대시보드
           </h1>
         </div>
@@ -620,7 +620,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onNavigate('ops')}
-            className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-strong text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
             <Send className="w-3.5 h-3.5" />
             운영현황 올리기
@@ -629,18 +629,18 @@ export function DashboardView({
             <button
               type="button"
               onClick={onOpenCopilot}
-              className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="px-3.5 py-2 rounded-lg bg-navy hover:bg-navy-soft text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+              <Sparkles className="w-3.5 h-3.5 text-brand-ring" />
               AI 보안 브리핑
             </button>
           )}
           <button
             type="button"
             onClick={onOpenNewAsset}
-            className="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 rounded-lg bg-surface border border-line hover:bg-canvas text-body-strong text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5 text-indigo-600" />
+            <Plus className="w-3.5 h-3.5 text-brand" />
             새 정보자산 등록
           </button>
         </div>
@@ -651,18 +651,18 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('offboarding')}
-          className="text-left bg-white rounded-xl p-5 border border-slate-200 hover:border-indigo-300 transition-colors group"
+          className="text-left bg-surface rounded-xl p-5 border border-line hover:border-brand-ring transition-colors group"
         >
           <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
               <UserMinus className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-medium text-slate-500">퇴직 · 자산연동</span>
+            <span className="text-[11px] font-medium text-body">퇴직 · 자산연동</span>
           </div>
           <div className="mt-4">
-            <div className="text-xs font-medium text-slate-500">진행 중 퇴직 / 미회수 계정</div>
+            <div className="text-xs font-medium text-body">진행 중 퇴직 / 미회수 계정</div>
             <div className="flex items-baseline gap-2.5 mt-1 tabular-nums">
-              <span className="text-2xl font-bold text-slate-900">
+              <span className="text-2xl font-bold text-ink">
                 {stats.activeOffs.length}건
               </span>
               <span className="text-xs font-semibold text-rose-600">
@@ -670,21 +670,21 @@ export function DashboardView({
               </span>
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs tabular-nums">
-            <span className="text-slate-500">
+          <div className="mt-4 pt-3 border-t border-line-soft flex items-center justify-between text-xs tabular-nums">
+            <span className="text-body">
               미반납 <strong className="text-amber-700">{stats.pendingAssets.length}건</strong> · 섀도우IT{' '}
               <strong className={stats.unapprovedShadowIts.length > 0 ? 'text-rose-600' : 'text-emerald-700'}>
                 {stats.unapprovedShadowIts.length}건
               </strong>
             </span>
-            <span className="font-semibold text-indigo-600">{stats.avgProgress > 0 ? `평균 ${stats.avgProgress}%` : '—'}</span>
+            <span className="font-semibold text-brand">{stats.avgProgress > 0 ? `평균 ${stats.avgProgress}%` : '—'}</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('vuln')}
-          className="text-left bg-white rounded-xl p-5 border border-rose-200 hover:border-rose-400 transition-colors group"
+          className="text-left bg-surface rounded-xl p-5 border border-rose-200 hover:border-rose-400 transition-colors group"
         >
           <div className="flex items-center justify-between">
             <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -696,7 +696,7 @@ export function DashboardView({
             />
           </div>
           <div className="mt-4">
-            <div className="text-xs font-medium text-slate-500">미조치 기술적 취약점</div>
+            <div className="text-xs font-medium text-body">미조치 기술적 취약점</div>
             <div className="flex items-baseline gap-2.5 mt-1 tabular-nums">
               <span className="text-2xl font-bold text-rose-600">
                 {stats.openVulns.length}건
@@ -707,7 +707,7 @@ export function DashboardView({
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-rose-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500">KISA 주요기반시설 기준</span>
+            <span className="text-body">KISA 주요기반시설 기준</span>
             <span className="font-semibold text-rose-600 flex items-center gap-1">
               취약점 조치 <ArrowRight className="w-3 h-3" />
             </span>
@@ -717,7 +717,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('risk')}
-          className="text-left bg-white rounded-xl p-5 border border-amber-200 hover:border-amber-400 transition-colors group"
+          className="text-left bg-surface rounded-xl p-5 border border-amber-200 hover:border-amber-400 transition-colors group"
         >
           <div className="flex items-center justify-between">
             <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
@@ -729,19 +729,19 @@ export function DashboardView({
             />
           </div>
           <div className="mt-4">
-            <div className="text-xs font-medium text-slate-500">수용불가 위험 자산</div>
+            <div className="text-xs font-medium text-body">수용불가 위험 자산</div>
             <div className="flex items-baseline gap-2.5 mt-1 tabular-nums">
               <span className="text-2xl font-bold text-amber-700">
                 {stats.unacceptableRisks.length}건
               </span>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-body">
                 DoA 기준 {workspace.tenant.doaThreshold}점
               </span>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-amber-100 flex items-center justify-between text-xs tabular-nums">
-            <span className="text-slate-500">
-              관리 자산 <strong className="text-slate-800">{workspace.assets.length}건</strong> 연동
+            <span className="text-body">
+              관리 자산 <strong className="text-ink">{workspace.assets.length}건</strong> 연동
             </span>
             <span className="font-semibold text-amber-700 flex items-center gap-1">
               위험처리계획 <ArrowRight className="w-3 h-3" />
@@ -752,28 +752,28 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('soa')}
-          className="text-left bg-white rounded-xl p-5 border border-slate-200 hover:border-indigo-300 transition-colors group"
+          className="text-left bg-surface rounded-xl p-5 border border-line hover:border-brand-ring transition-colors group"
         >
           <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-brand-soft text-brand flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
-            <span className="text-[11px] font-medium text-slate-500">SoA · 자가진단</span>
+            <span className="text-[11px] font-medium text-body">SoA · 자가진단</span>
           </div>
           <div className="mt-4">
-            <div className="text-xs font-medium text-slate-500">ISMS-P 통합 인증 준비율</div>
+            <div className="text-xs font-medium text-body">ISMS-P 통합 인증 준비율</div>
             <div className="flex items-baseline gap-2.5 mt-1 tabular-nums">
-              <span className="text-2xl font-bold text-indigo-600">
+              <span className="text-2xl font-bold text-brand">
                 {stats.soaTotal > 0 ? `${stats.combinedReadiness}%` : '데이터 없음'}
               </span>
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-xs font-medium text-body">
                 {stats.soaTotal > 0 ? `통제 이행 ${stats.soaDone}/${stats.soaTotal}건` : '통제 이행 —'}
               </span>
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs tabular-nums">
-            <span className="text-slate-500">
-              CIA 상 자산 <strong className="text-slate-800">{stats.highCia.length}건</strong>
+          <div className="mt-4 pt-3 border-t border-line-soft flex items-center justify-between text-xs tabular-nums">
+            <span className="text-body">
+              CIA 상 자산 <strong className="text-ink">{stats.highCia.length}건</strong>
             </span>
             <span
               className={`font-semibold ${
@@ -791,23 +791,23 @@ export function DashboardView({
         {/* Left: Today's Tasks & Approvals Pending */}
         <div className="lg:col-span-7 space-y-5">
           {/* Today's Tasks */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200">
+          <div className="bg-surface rounded-xl p-5 border border-line">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <ClipboardCheck className="w-4 h-4 text-indigo-600" />
-                <h2 className="text-base font-semibold text-slate-900">오늘 처리할 업무</h2>
+                <ClipboardCheck className="w-4 h-4 text-brand" />
+                <h2 className="text-base font-semibold text-ink">오늘 처리할 업무</h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('checklists')}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-0.5 whitespace-nowrap shrink-0"
+                className="text-xs font-semibold text-brand hover:text-brand-strong flex items-center gap-0.5 whitespace-nowrap shrink-0"
               >
                 전체보기 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-line-soft">
               {myTasks.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
+                <div className="py-6 text-center text-xs text-muted">
                   오늘 처리할 할당 업무가 없습니다.
                 </div>
               ) : (
@@ -829,11 +829,11 @@ export function DashboardView({
                           tone={task.priority === 'high' ? 'danger' : task.priority === 'medium' ? 'warning' : 'info'}
                           showIcon={false}
                         />
-                        <span className="text-xs font-semibold text-slate-900 leading-snug">
+                        <span className="text-xs font-semibold text-ink leading-snug">
                           {task.title}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                      <div className="text-[11px] text-body flex items-center gap-2">
                         <span>{task.sub}</span>
                         {task.dueDate && (
                           <>
@@ -848,7 +848,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={task.onAction}
-                      className="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-strong text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
                     >
                       처리하기
                     </button>
@@ -859,23 +859,23 @@ export function DashboardView({
           </div>
 
           {/* Approvals Pending */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200">
+          <div className="bg-surface rounded-xl p-5 border border-line">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Send className="w-4 h-4 text-amber-600" />
-                <h2 className="text-base font-semibold text-slate-900">승인 대기</h2>
+                <h2 className="text-base font-semibold text-ink">승인 대기</h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('approvals')}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-0.5 whitespace-nowrap shrink-0"
+                className="text-xs font-semibold text-brand hover:text-brand-strong flex items-center gap-0.5 whitespace-nowrap shrink-0"
               >
                 전체보기 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-line-soft">
               {myApprovalsPending.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
+                <div className="py-6 text-center text-xs text-muted">
                   내가 승인할 결재 건이 없습니다.
                 </div>
               ) : (
@@ -887,11 +887,11 @@ export function DashboardView({
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <StatusBadge label="승인대기" tone="warning" showIcon={false} />
-                        <span className="text-xs font-semibold text-slate-900 leading-snug">
+                        <span className="text-xs font-semibold text-ink leading-snug">
                           {appr.title}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                      <div className="text-[11px] text-body flex items-center gap-2">
                         <span>신청자: {appr.requester}</span>
                         <span aria-hidden="true">·</span>
                         <span>{appr.type}</span>
@@ -916,13 +916,13 @@ export function DashboardView({
         {/* Right: Risk Alerts & Ongoing Security Work */}
         <div className="lg:col-span-5 space-y-5">
           {/* Security Risk Alerts */}
-          <div className="bg-white rounded-xl p-5 border border-rose-200">
+          <div className="bg-surface rounded-xl p-5 border border-rose-200">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
                   <ShieldAlert className="w-4 h-4" />
                 </div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-ink">
                   위험 알림 (즉시 조치)
                 </h2>
               </div>
@@ -935,7 +935,7 @@ export function DashboardView({
               </button>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-line-soft">
               {securityRiskAlerts.length === 0 ? (
                 <div className="py-6 text-center text-xs text-emerald-700 font-medium">
                   현재 미조치 보안 위험 알림이 없습니다.
@@ -948,10 +948,10 @@ export function DashboardView({
                   >
                     <div className="space-y-1 min-w-0">
                       <StatusBadge label={al.badge} tone={al.tone} showIcon={false} />
-                      <div className="text-xs font-semibold text-slate-900 leading-snug">
+                      <div className="text-xs font-semibold text-ink leading-snug">
                         {al.title}
                       </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">{al.sub}</div>
+                      <div className="text-[11px] text-body tabular-nums">{al.sub}</div>
                     </div>
                     <button
                       type="button"
@@ -965,17 +965,17 @@ export function DashboardView({
               )}
             </div>
 
-            <div className="mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+            <div className="mt-3 pt-3 border-t border-line-soft text-[11px] text-body">
               미회수·미반납 항목이 남아 있으면 서버 검증 단계에서 최종 퇴직 결재가 차단됩니다.
             </div>
           </div>
 
           {/* Ongoing Security Work */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200">
+          <div className="bg-surface rounded-xl p-5 border border-line">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-amber-600" />
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-ink">
                   진행 중인 보안 업무
                 </h2>
               </div>
@@ -983,27 +983,27 @@ export function DashboardView({
 
             <div className="space-y-4">
               {ongoingSecurityWork.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400">
+                <div className="py-6 text-center text-xs text-muted">
                   진행 중인 보안 업무가 없습니다.
                 </div>
               ) : (
                 ongoingSecurityWork.map((work) => (
                   <div key={work.id} className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-900 truncate pr-2">
+                      <span className="text-xs font-semibold text-ink truncate pr-2">
                         {work.title}
                       </span>
-                      <span className="text-xs font-medium text-slate-600">{work.status}</span>
+                      <span className="text-xs font-medium text-body">{work.status}</span>
                     </div>
-                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-line-soft rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          work.progress === 100 ? 'bg-emerald-600' : 'bg-indigo-600'
+                          work.progress === 100 ? 'bg-emerald-600' : 'bg-brand'
                         }`}
                         style={{ width: `${work.progress}%` }}
                       />
                     </div>
-                    <div className="text-right text-[11px] text-slate-500">
+                    <div className="text-right text-[11px] text-body">
                       {work.progress}%
                     </div>
                   </div>
@@ -1011,13 +1011,13 @@ export function DashboardView({
               )}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100">
+            <div className="mt-4 pt-3 border-t border-line-soft">
               <button
                 type="button"
                 onClick={() => onNavigate('ops')}
-                className="w-full text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"
+                className="w-full text-left px-3 py-2 rounded-lg bg-canvas hover:bg-line-soft text-xs font-medium text-body-strong flex items-center gap-2"
               >
-                <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
+                <BarChart3 className="w-3.5 h-3.5 text-brand" />
                 운영현황 보고 센터에서 전체 현황 보기
               </button>
             </div>
@@ -1028,15 +1028,15 @@ export function DashboardView({
       {/* Bottom: Department Status & Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Department & CIA */}
-        <div className="lg:col-span-7 bg-white rounded-xl p-5 border border-slate-200">
+        <div className="lg:col-span-7 bg-surface rounded-xl p-5 border border-line">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <BarChart3 className="w-4 h-4 text-brand" />
+              <h2 className="text-base font-semibold text-ink">
                 부서별 정보자산 및 보안 통제 현황
               </h2>
             </div>
-            <span className="text-xs font-semibold text-indigo-700 tabular-nums">
+            <span className="text-xs font-semibold text-brand-strong tabular-nums">
               보안 준수율 {deptRows.length > 0 ? `${overallDeptCompliance}%` : '데이터 없음'}
             </span>
           </div>
@@ -1045,15 +1045,15 @@ export function DashboardView({
             {deptRows.map((d) => (
               <div key={d.name}>
                 <div className="flex items-center justify-between text-xs mb-1.5 tabular-nums">
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-ink">
                     {d.name}{' '}
-                    <span className="text-slate-400 font-normal ml-1">
+                    <span className="text-muted font-normal ml-1">
                       · {d.count}건 관리중
                     </span>
                   </span>
-                  <span className="font-bold text-slate-800">{d.score}%</span>
+                  <span className="font-bold text-ink">{d.score}%</span>
                 </div>
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div className="w-full h-2 bg-line-soft rounded-full overflow-hidden">
                   <div
                     className={`${d.barClass} h-full rounded-full transition-all duration-300`}
                     style={{ width: `${d.score}%` }}
@@ -1062,18 +1062,18 @@ export function DashboardView({
               </div>
             ))}
             {deptRows.length === 0 && (
-              <div className="py-6 text-center text-xs text-slate-400">
+              <div className="py-6 text-center text-xs text-muted">
                 등록된 부서가 없습니다. 조직·임직원 메뉴에서 부서를 추가하세요.
               </div>
             )}
           </div>
 
-          <div className="mt-5 pt-4 border-t border-slate-100">
+          <div className="mt-5 pt-4 border-t border-line-soft">
             <div className="flex items-center justify-between text-xs mb-2 tabular-nums">
-              <span className="font-semibold text-slate-700">
+              <span className="font-semibold text-body-strong">
                 정보자산 보안중요도(CIA) 등급 분포
               </span>
-              <span className="text-slate-500">
+              <span className="text-body">
                 {hasAssets ? (
                   <>
                     상 {stats.highCia.length}건 ({highPct}%) · 중 {stats.midCia.length}건 (
@@ -1084,7 +1084,7 @@ export function DashboardView({
                 )}
               </span>
             </div>
-            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+            <div className="w-full h-2.5 bg-line-soft rounded-full overflow-hidden flex">
               {hasAssets && (
                 <>
                   <div style={{ width: `${highPct}%` }} className="bg-rose-500 h-full" />
@@ -1093,7 +1093,7 @@ export function DashboardView({
                 </>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-4 mt-2.5 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-4 mt-2.5 text-[11px] text-body">
               <span>상: 핵심 인프라·개인정보</span>
               <span aria-hidden="true">·</span>
               <span>중: 일반 업무 단말</span>
@@ -1104,22 +1104,22 @@ export function DashboardView({
         </div>
 
         {/* Right: Quick Actions */}
-        <div className="lg:col-span-5 bg-white rounded-xl p-5 border border-slate-200 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-surface rounded-xl p-5 border border-line flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-4">
-              <Zap className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">빠른 보안 작업</h2>
+              <Zap className="w-4 h-4 text-brand" />
+              <h2 className="text-base font-semibold text-ink">빠른 보안 작업</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => onNavigate('ops')}
-                className="p-3.5 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors flex flex-col items-center text-center gap-1.5"
+                className="p-3.5 rounded-lg border border-line hover:border-brand-ring hover:bg-canvas transition-colors flex flex-col items-center text-center gap-1.5"
               >
-                <Send className="w-4 h-4 text-indigo-600" />
-                <span className="text-xs font-semibold text-slate-800">운영현황 보고</span>
-                <span className="text-[11px] text-slate-400 tabular-nums">
+                <Send className="w-4 h-4 text-brand" />
+                <span className="text-xs font-semibold text-ink">운영현황 보고</span>
+                <span className="text-[11px] text-muted tabular-nums">
                   관찰·접수 {stats.opsOpen}건
                 </span>
               </button>
@@ -1127,11 +1127,11 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('compliance')}
-                className="p-3.5 rounded-lg border border-slate-200 hover:border-amber-300 hover:bg-slate-50 transition-colors flex flex-col items-center text-center gap-1.5"
+                className="p-3.5 rounded-lg border border-line hover:border-amber-300 hover:bg-canvas transition-colors flex flex-col items-center text-center gap-1.5"
               >
                 <Scale className="w-4 h-4 text-amber-600" />
-                <span className="text-xs font-semibold text-slate-800">법규 컴플라이언스</span>
-                <span className="text-[11px] text-slate-400 tabular-nums">
+                <span className="text-xs font-semibold text-ink">법규 컴플라이언스</span>
+                <span className="text-[11px] text-muted tabular-nums">
                   보완 {stats.compGaps}건 · 24h/72h
                 </span>
               </button>
@@ -1139,11 +1139,11 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('shadowit')}
-                className="p-3.5 rounded-lg border border-slate-200 hover:border-rose-300 hover:bg-slate-50 transition-colors flex flex-col items-center text-center gap-1.5"
+                className="p-3.5 rounded-lg border border-line hover:border-rose-300 hover:bg-canvas transition-colors flex flex-col items-center text-center gap-1.5"
               >
                 <EyeOff className="w-4 h-4 text-rose-600" />
-                <span className="text-xs font-semibold text-slate-800">섀도우 IT 통제</span>
-                <span className="text-[11px] text-slate-400 tabular-nums">
+                <span className="text-xs font-semibold text-ink">섀도우 IT 통제</span>
+                <span className="text-[11px] text-muted tabular-nums">
                   미승인 {stats.unapprovedShadowIts.length}건 점검
                 </span>
               </button>
@@ -1151,44 +1151,44 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('stats')}
-                className="p-3.5 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors flex flex-col items-center text-center gap-1.5"
+                className="p-3.5 rounded-lg border border-line hover:border-brand-ring hover:bg-canvas transition-colors flex flex-col items-center text-center gap-1.5"
               >
-                <BarChart3 className="w-4 h-4 text-indigo-600" />
-                <span className="text-xs font-semibold text-slate-800">기간별 통계·결산</span>
-                <span className="text-[11px] text-slate-400">반기·연도별 관리</span>
+                <BarChart3 className="w-4 h-4 text-brand" />
+                <span className="text-xs font-semibold text-ink">기간별 통계·결산</span>
+                <span className="text-[11px] text-muted">반기·연도별 관리</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('vuln')}
-                className="p-3.5 rounded-lg border border-slate-200 hover:border-rose-300 hover:bg-slate-50 transition-colors flex flex-col items-center text-center gap-1.5"
+                className="p-3.5 rounded-lg border border-line hover:border-rose-300 hover:bg-canvas transition-colors flex flex-col items-center text-center gap-1.5"
               >
                 <Bug className="w-4 h-4 text-rose-600" />
-                <span className="text-xs font-semibold text-slate-800">취약점 진단</span>
-                <span className="text-[11px] text-slate-400">KISA 규칙 스캔</span>
+                <span className="text-xs font-semibold text-ink">취약점 진단</span>
+                <span className="text-[11px] text-muted">KISA 규칙 스캔</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('print')}
-                className="p-3.5 rounded-lg border border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-colors flex flex-col items-center text-center gap-1.5"
+                className="p-3.5 rounded-lg border border-line hover:border-line-strong hover:bg-canvas transition-colors flex flex-col items-center text-center gap-1.5"
               >
-                <Printer className="w-4 h-4 text-slate-700" />
-                <span className="text-xs font-semibold text-slate-800">결재 문서 출력</span>
-                <span className="text-[11px] text-slate-400">스냅샷·PDF 양식</span>
+                <Printer className="w-4 h-4 text-body-strong" />
+                <span className="text-xs font-semibold text-ink">결재 문서 출력</span>
+                <span className="text-[11px] text-muted">스냅샷·PDF 양식</span>
               </button>
             </div>
           </div>
 
-          <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <div className="text-[11px] text-slate-500">
-              <strong className="text-slate-800 block">정보자산 대장 CSV 내보내기</strong>
+          <div className="mt-4 pt-4 border-t border-line-soft flex items-center justify-between">
+            <div className="text-[11px] text-body">
+              <strong className="text-ink block">정보자산 대장 CSV 내보내기</strong>
               <span>현재 자산 목록 기준 다운로드</span>
             </div>
             <button
               type="button"
               onClick={onExportAssetsCsv}
-              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-surface border border-line hover:bg-canvas text-xs font-semibold text-body-strong flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               CSV
@@ -1199,56 +1199,56 @@ export function DashboardView({
 
       {/* 5-Step Getting Started Guide (for new workspaces) */}
       {workspace.assets.length === 0 && workspace.members.length <= 1 && (
-        <div className="mt-6 bg-white rounded-xl p-5 border border-indigo-200">
+        <div className="mt-6 bg-surface rounded-xl p-5 border border-brand-ring">
           <div className="flex items-center gap-2 mb-4">
-            <Sparkles className="w-4 h-4 text-indigo-600" />
-            <h2 className="text-base font-semibold text-slate-900">5단계 시작 가이드</h2>
+            <Sparkles className="w-4 h-4 text-brand" />
+            <h2 className="text-base font-semibold text-ink">5단계 시작 가이드</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <button
               type="button"
               onClick={() => onNavigate('organization')}
-              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+              className="p-3 rounded-lg border border-line hover:border-brand-ring hover:bg-canvas transition-colors text-left"
             >
-              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">1</div>
-              <span className="text-xs font-semibold text-slate-800">회사·부서 설정</span>
-              <p className="text-[11px] text-slate-500 mt-1">조직도와 부서 구성</p>
+              <div className="w-6 h-6 rounded-full bg-brand-soft text-brand flex items-center justify-center text-xs font-bold mb-2">1</div>
+              <span className="text-xs font-semibold text-ink">회사·부서 설정</span>
+              <p className="text-[11px] text-body mt-1">조직도와 부서 구성</p>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('organization')}
-              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+              className="p-3 rounded-lg border border-line hover:border-brand-ring hover:bg-canvas transition-colors text-left"
             >
-              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">2</div>
-              <span className="text-xs font-semibold text-slate-800">임직원 등록</span>
-              <p className="text-[11px] text-slate-500 mt-1">구성원 정보 입력</p>
+              <div className="w-6 h-6 rounded-full bg-brand-soft text-brand flex items-center justify-center text-xs font-bold mb-2">2</div>
+              <span className="text-xs font-semibold text-ink">임직원 등록</span>
+              <p className="text-[11px] text-body mt-1">구성원 정보 입력</p>
             </button>
             <button
               type="button"
               onClick={onOpenNewAsset}
-              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+              className="p-3 rounded-lg border border-line hover:border-brand-ring hover:bg-canvas transition-colors text-left"
             >
-              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">3</div>
-              <span className="text-xs font-semibold text-slate-800">자산 등록</span>
-              <p className="text-[11px] text-slate-500 mt-1">정보자산 대장 작성</p>
+              <div className="w-6 h-6 rounded-full bg-brand-soft text-brand flex items-center justify-center text-xs font-bold mb-2">3</div>
+              <span className="text-xs font-semibold text-ink">자산 등록</span>
+              <p className="text-[11px] text-body mt-1">정보자산 대장 작성</p>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('checklists')}
-              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+              className="p-3 rounded-lg border border-line hover:border-brand-ring hover:bg-canvas transition-colors text-left"
             >
-              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">4</div>
-              <span className="text-xs font-semibold text-slate-800">첫 점검 실행</span>
-              <p className="text-[11px] text-slate-500 mt-1">보안 체크리스트 시작</p>
+              <div className="w-6 h-6 rounded-full bg-brand-soft text-brand flex items-center justify-center text-xs font-bold mb-2">4</div>
+              <span className="text-xs font-semibold text-ink">첫 점검 실행</span>
+              <p className="text-[11px] text-body mt-1">보안 체크리스트 시작</p>
             </button>
             <button
               type="button"
               onClick={() => onNavigate('soa')}
-              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+              className="p-3 rounded-lg border border-line hover:border-brand-ring hover:bg-canvas transition-colors text-left"
             >
-              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">5</div>
-              <span className="text-xs font-semibold text-slate-800">인증 준비율 확인</span>
-              <p className="text-[11px] text-slate-500 mt-1">ISMS-P 현황 점검</p>
+              <div className="w-6 h-6 rounded-full bg-brand-soft text-brand flex items-center justify-center text-xs font-bold mb-2">5</div>
+              <span className="text-xs font-semibold text-ink">인증 준비율 확인</span>
+              <p className="text-[11px] text-body mt-1">ISMS-P 현황 점검</p>
             </button>
           </div>
         </div>
