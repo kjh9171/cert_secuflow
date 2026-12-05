@@ -7,6 +7,8 @@ import {
   toPublicMember,
   verifyPassword,
 } from './server/auth.ts';
+import { createAuthMember, findAuthMemberByEmail } from './server/repositories.ts';
+import { isPrismaEnabled } from './server/prismaClient.ts';
 import { loadSessionSecret } from './server/session-secret.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -339,6 +341,28 @@ export async function createApiApp() {
       res.status(429).json({ code: 'LOGIN_LOCKED', message: '로그인 실패가 누적되어 15분간 잠겼습니다.' });
       return;
     }
+    // ── PostgreSQL(Prisma) 영속 저장 경로: DATABASE_URL이 설정된 경우 실DB를 사용한다 ──
+    if (isPrismaEnabled()) {
+      const found = await findAuthMemberByEmail(email);
+      if (found && found.passwordHash && verifyPassword(password, found.passwordHash)) {
+        await clearLoginFailures(email);
+        const member: Member = {
+          id: found.id,
+          name: found.name,
+          email: found.email,
+          dept: found.dept,
+          roleTitle: '임직원',
+          rbacRole: found.rbacRole as RbacRole,
+          status: found.status as MemberStatus,
+          passwordHash: found.passwordHash,
+        };
+        res.json({ token: signSessionToken(member.id, db.tenant.id, 0), member: toPublicMember(member) });
+        return;
+      }
+      await recordLoginFailure(email);
+      res.status(401).json({ code: 'INVALID_CREDENTIALS', message: '이메일 또는 비밀번호가 올바르지 않습니다.' });
+      return;
+    }
     const member = db.members.find((m) => m.email.toLowerCase() === email);
     if (!member || member.status === '퇴직완료' || !verifyPassword(password, member.passwordHash)) {
       await recordLoginFailure(email);
@@ -498,7 +522,7 @@ export async function createApiApp() {
   });
 
   // ── 가입: 공개 가입은 기본 차단. 최초 관리자(등록 코드)만 예외이며 임직원은 관리자가 등록한다 ──
-  app.post('/api/auth/signup', (req: Request, res: Response) => {
+  app.post('/api/auth/signup', async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
@@ -563,6 +587,36 @@ export async function createApiApp() {
 
     if (db.members.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
       res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });
+      return;
+    }
+
+    // ── PostgreSQL(Prisma) 영속 저장 경로: DATABASE_URL이 설정된 경우 실DB를 사용한다 ──
+    if (isPrismaEnabled()) {
+      const existingPrisma = await findAuthMemberByEmail(email);
+      if (existingPrisma) {
+        res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });
+        return;
+      }
+      const orgName = (typeof req.body?.orgName === 'string' && req.body.orgName.trim()) || email.split('@')[0];
+      const createdPrisma = await createAuthMember({
+        email,
+        password,
+        name,
+        dept: dept || '일반',
+        orgName,
+        rbacRole: finalRole,
+      });
+      const createdMember: Member = {
+        id: createdPrisma.id,
+        name: createdPrisma.name,
+        email: createdPrisma.email,
+        dept: createdPrisma.dept,
+        roleTitle: '임직원',
+        rbacRole: createdPrisma.rbacRole as RbacRole,
+        status: createdPrisma.status as MemberStatus,
+        passwordHash: createdPrisma.passwordHash,
+      };
+      res.status(201).json({ token: signSessionToken(createdMember.id, db.tenant.id, 0), member: toPublicMember(createdMember) });
       return;
     }
 
