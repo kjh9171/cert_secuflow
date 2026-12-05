@@ -43,6 +43,7 @@ import {
 } from './server/ai.ts';
 import type { PersistedDatabase } from './server/store.ts';
 import { analyzeConfig, DiagnosticDomain } from './server/diagnostics.ts';
+import { sendTelegramAlert } from './server/telegram.ts';
 import { calculateAssetRisk, calculateSelfCheckStats } from './src/shared/risk.ts';
 import type {
   AssetCategory,
@@ -362,10 +363,21 @@ export async function createApiApp() {
       if (!process.env.VERCEL && process.env.NODE_ENV !== 'production') {
         devToken = token;
       }
+      // 관리자 알림: 계정 상세 정보를 텔레그램으로 전달해, 관리자가 본인 확인 후
+      // 초기 비밀번호를 재설정하고 사용자에게 수동 전달하도록 한다. 미발송(미설정 등)해도
+      // 요청 처리는 계속 성공한다(sendTelegramAlert은 노오프 설계).
+      await sendTelegramAlert(
+        '🔐 [비밀번호 재설정 요청] SecuFlow\n' +
+          `이메일: ${member.email}\n` +
+          `성명: ${member.name} (${member.dept})\n` +
+          `권한 등급: ${member.rbacRole}\n` +
+          `계정 상태: ${member.status}\n\n` +
+          '본인 확인 후 초기 비밀번호를 재설정해 사용자에게 전달하세요. 사용자가 로그인한 뒤 "내설정"에서 비밀번호 변경을 유도합니다.'
+      );
     }
     const body: { ok: boolean; message: string; token?: string } = {
       ok: true,
-      message: '해당 이메일로 비밀번호 재설정 안내가 발송되었습니다(가입된 계정인 경우).',
+      message: '관리자에게 비밀번호 재설정 요청이 접수되었습니다. 관리자가 텔레그램으로 연락해 본인 확인 후 새(초기) 비밀번호를 전달해 드립니다.',
     };
     if (devToken) body.token = devToken;
     res.json(body);
@@ -401,25 +413,33 @@ export async function createApiApp() {
     res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 새로운 비밀번호로 로그인하세요.' });
   });
 
-  // 계정 찾기 (이메일로 가입된 계정 정보 조회)
-  app.post('/api/auth/find-account', (req: Request, res: Response) => {
+  // 계정 찾기: 이메일로 가입된 계정이 있으면 관리자에게 텔레그램으로 상세 정보 전달.
+  // 보안: 응답에 계정 상세(성명·부서·권한 등급 등)를 반환하지 않아, 미인증 사용자가
+  // 이메일로 계정의 존재/정보를 열거(인포메이션 리크)할 수 없게 한다. 존재 여부에
+  // 관계없이 동일한 일반성 응답을 반환한다(비밀번호 찾기 경로와 동일한 방식).
+  app.post('/api/auth/find-account', async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     if (!email) {
       res.status(400).json({ code: 'MISSING_EMAIL', message: '이메일을 입력해 주세요.' });
       return;
     }
     const member = db.members.find((m) => m.email.toLowerCase() === email);
-    if (!member) {
-      res.status(404).json({ code: 'NOT_FOUND', message: '해당 이메일로 가입된 계정이 없습니다.' });
-      return;
+    if (member) {
+      // 관리자 알림: 계정 상세를 텔레그램으로 전달해, 관리자가 본인 확인 후 정보를
+      // 전달하거나 초기 비밀번호를 재설정하도록 한다. 미발송(미설정 등)해도
+      // 요청 처리는 계속 성공한다(sendTelegramAlert은 노오프 설계).
+      await sendTelegramAlert(
+        '🔎 [계정 조회 요청] SecuFlow\n' +
+          `이메일: ${member.email}\n` +
+          `성명: ${member.name} (${member.dept})\n` +
+          `권한 등급: ${member.rbacRole}\n` +
+          `계정 상태: ${member.status}\n\n` +
+          '본인 확인 후 계정 정보를 전달하거나, 초기 비밀번호를 재설정해 사용자에게 전달하세요.'
+      );
     }
     res.json({
-      id: member.id,
-      name: member.name,
-      email: member.email,
-      dept: member.dept,
-      rbacRole: member.rbacRole,
-      status: member.status,
+      ok: true,
+      message: '관리자에게 계정 조회 요청이 접수되었습니다. 관리자가 텔레그램으로 연락해 본인 확인 후 계정 정보를 전달해 드립니다.',
     });
   });
 

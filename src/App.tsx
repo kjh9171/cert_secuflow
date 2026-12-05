@@ -16,7 +16,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { AccountMenu } from './components/AccountMenu';
 import { AiCopilotDrawer } from './components/AiCopilotDrawer';
 import { ApprovalsView } from './components/ApprovalsView';
 import { AssetsView } from './components/AssetsView';
@@ -201,7 +200,8 @@ export default function App() {
   const [findEmail, setFindEmail] = useState('');
   const [findingAccount, setFindingAccount] = useState(false);
   const [findError, setFindError] = useState<string | null>(null);
-  const [foundAccount, setFoundAccount] = useState<{ id: string; name: string; email: string; dept: string; rbacRole: RbacRole; status: string } | null>(null);
+  // 계정 찾기 결과: 서버는 이제 관리자 전달 안내 메시지만 반환한다(계정 상세 리크 방지).
+  const [foundAccount, setFoundAccount] = useState<{ message: string } | null>(null);
 
   const [drawerOffboardingId, setDrawerOffboardingId] = useState<string | null>(null);
   const [offboardingModalOpen, setOffboardingModalOpen] = useState(false);
@@ -389,7 +389,8 @@ export default function App() {
     setResetDone(false);
   }, []);
 
-  // 계정 찾기: 이메일로 가입된 계정 정보 조회
+  // 계정 찾기: 이메일로 가입된 계정이 있으면 관리자에게 텔레그램으로 상세 정보를 전달하고,
+  // 클라이언트에는 접수 완료 안내만 보여 준다(계정 상세 리크 방지).
   const handleFindAccount = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
@@ -397,7 +398,7 @@ export default function App() {
       setFindError(null);
       try {
         const res = await findAccount(findEmail);
-        setFoundAccount(res);
+        setFoundAccount({ message: res.message });
       } catch (err) {
         setFindError(err instanceof Error ? err.message : '계정 찾기에 실패했습니다.');
       } finally {
@@ -691,8 +692,10 @@ export default function App() {
               </>
             ) : (
               <>
-                <p className="text-xs text-slate-500">
-                  가입된 이메일을 입력하시면 비밀번호 재설정 안내를 발송해 드립니다.
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  가입된 이메일을 입력하시면 관리자에게 비밀번호 재설정 요청이 접수됩니다.
+                  관리자가 텔레그램으로 연락해 본인 확인 후 새(초기) 비밀번호를 전달해 드립니다.
+                  로그인 후에는 <strong className="text-slate-700">내설정</strong>에서 비밀번호 변경이 필요합니다.
                 </p>
                 <form onSubmit={(e) => void handleRequestPasswordReset(e)} className="space-y-3">
                   <label className="block text-xs font-semibold text-slate-700">
@@ -743,7 +746,10 @@ export default function App() {
               <Search className="w-5 h-5 text-indigo-600" />
               <h2 className="text-base font-bold text-strong">계정 찾기</h2>
             </div>
-            <p className="text-xs text-slate-500">가입된 이메일을 입력하시면 계정 정보를 확인할 수 있습니다.</p>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              가입된 이메일을 입력하시면 관리자에게 계정 조회 요청이 접수됩니다.
+              관리자가 텔레그램으로 연락해 본인 확인 후 계정 정보를 전달해 드립니다.
+            </p>
             <form onSubmit={(e) => void handleFindAccount(e)} className="space-y-3">
               <label className="block text-xs font-semibold text-slate-700">
                 이메일
@@ -763,13 +769,13 @@ export default function App() {
                 </p>
               )}
               {foundAccount && (
-                <div className="bg-slate-50 rounded-lg p-3 space-y-1.5">
-                  <p className="text-xs font-semibold text-strong">계정 정보</p>
-                  <p className="text-xs text-slate-600"><strong>이름:</strong> {foundAccount.name}</p>
-                  <p className="text-xs text-slate-600"><strong>이메일:</strong> {foundAccount.email}</p>
-                  <p className="text-xs text-slate-600"><strong>부서:</strong> {foundAccount.dept}</p>
-                  <p className="text-xs text-slate-600"><strong>권한:</strong> {foundAccount.rbacRole}</p>
-                  <p className="text-xs text-slate-600"><strong>상태:</strong> {foundAccount.status}</p>
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                  <p className="text-xs font-semibold text-emerald-800">요청 접수 완료</p>
+                  <p className="mt-1 text-xs text-emerald-700 leading-relaxed">{foundAccount.message}</p>
+                  <p className="mt-2 text-[11px] text-emerald-700/80 leading-relaxed">
+                    계정 상세 정보는 본인 확인 후 관리자가 텔레그램으로 전달합니다. 보안을 위해
+                    이메일만으로 계정 정보를 화면에 표시하지 않습니다.
+                  </p>
                 </div>
               )}
               <div className="flex items-center gap-2">
@@ -1045,6 +1051,8 @@ export default function App() {
         mobileSidebarOpen={mobileSidebarOpen}
         onCloseMobileSidebar={() => setMobileSidebarOpen(false)}
         onOpenTenantSettings={() => setTenantModalOpen(true)}
+        onChangePassword={() => setPasswordModalOpen(true)}
+        onLogout={handleLogout}
       />
 
       {/* 비밀번호 변경 모달 */}
@@ -1053,8 +1061,12 @@ export default function App() {
           <div className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-xl p-6 space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base font-bold text-strong">비밀번호 변경</h2>
+              <h2 className="text-base font-bold text-strong">내설정 · 비밀번호 변경</h2>
             </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              관리자에게 전달받은 초기 비밀번호로 로그인했다면 지금 새 비밀번호(12자 이상)로
+              변경하세요. 사이드바 하단의 이름을 클릭하면 언제든 다시 열 수 있습니다.
+            </p>
             <form onSubmit={(e) => void handlePasswordChange(e)} className="space-y-3">
               <label className="block text-xs font-semibold text-slate-700">
                 현재 비밀번호

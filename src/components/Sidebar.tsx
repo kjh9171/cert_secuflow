@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AccountMenu } from './AccountMenu';
 import {
   Activity,
   BarChart3,
@@ -115,6 +116,10 @@ interface SidebarProps {
   mobileSidebarOpen: boolean;
   onCloseMobileSidebar: () => void;
   onOpenTenantSettings: () => void;
+  // 내설정(비밀번호 변경) 모달을 여는 동작: 재설정 임시 비밀번호로 로그인한 사용자가 사용한다
+  onChangePassword: () => void;
+  // 로그아웃 동작(기존에 정의만 되어 있던 핸들러를 사이드바에서 연결)
+  onLogout: () => void;
 }
 
 const TAB_LABELS: Record<NavTab, string> = {
@@ -182,6 +187,8 @@ export function Sidebar({
   mobileSidebarOpen,
   onCloseMobileSidebar,
   onOpenTenantSettings,
+  onChangePassword,
+  onLogout,
 }: SidebarProps) {
   const activeTopMenu = useMemo(() => getMenuForTab(activeTab), [activeTab]);
   const [expandedMenus, setExpandedMenus] = useState<Set<TopLevelMenuId>>(new Set([activeTopMenu].filter(Boolean) as TopLevelMenuId[]));
@@ -391,12 +398,14 @@ export function Sidebar({
           </nav>
         </div>
 
-        {/* Footer: 내 계정 메뉴 + Real Chain Integrity */}
+        {/* Footer: 내설정(비밀번호 변경)·회사 설정·로그아웃 메뉴 + Real Chain Integrity */}
         <div className="p-3 space-y-2.5 border-t border-slate-800">
-          <AccountMenuSummary
+          <AccountMenu
             name={currentMember?.name ?? ''}
             roleLabel={`${currentMember?.rbacRole ?? ''} · ${currentMember?.dept ?? ''}`}
-            onOpenSettings={onOpenTenantSettings}
+            onChangePassword={onChangePassword}
+            onLogout={onLogout}
+            onOpenTenantSettings={onOpenTenantSettings}
           />
 
           <button

@@ -170,9 +170,11 @@ export function confirmPasswordReset(token: string, newPassword: string) {
   });
 }
 
-// 계정 찾기 (이메일로 가입된 계정 정보 조회)
+// 계정 찾기: 이메일로 가입된 계정이 있으면 관리자에게 텔레그램으로 상세 정보를 전달한다.
+// 보안: 미인증 사용자에게 계정 상세(성명·부서·권한 등급 등)를 반환하지 않고,
+// 접수 완료 안내 메시지만 반환해 계정의 존재/정보 열거를 막는다.
 export function findAccount(email: string) {
-  return request<{ id: string; name: string; email: string; dept: string; rbacRole: RbacRole; status: string }>('/api/auth/find-account', {
+  return request<{ ok: boolean; message: string }>('/api/auth/find-account', {
     method: 'POST',
     body: JSON.stringify({ email }),
   });
