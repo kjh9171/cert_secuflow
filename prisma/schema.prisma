@@ -1,0 +1,215 @@
+// SecuFlow — Enterprise B2B 보안 SaaS 운영 데이터 모델 (1차 스키마)
+// 목적: 기존 인메모리 JSON 상태를 실제 PostgreSQL 기반 멀티테넌트 운영으로 전환한다.
+// 규칙: 모든 비즈니스 테이블은 org_id(Organization) 경계를 가져야 하며,
+//       업무 데이터와 로그인 계정은 org_members 조인으로 별도 관리한다.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum OrgMemberRole {
+  OWNER
+  SECURITY_MANAGER
+  DEPT_HEAD
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  OFFBOARDING
+  RETIRED
+}
+
+enum AssetCategory {
+  HARDWARE
+  SOFTWARE
+  CLOUD_SAAS
+  NETWORK
+  DOCUMENT
+}
+
+enum AssetStatus {
+  IN_USE
+  RETURN_PENDING
+  AVAILABLE
+  DISPOSED
+}
+
+enum Severity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum VulnStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum RiskTreatmentStrategy {
+  MITIGATE
+  ACCEPT
+  TRANSFER
+  AVOID
+}
+
+enum OffboardingStatus {
+  IN_PROGRESS
+  DELAYED
+  COMPLETED
+}
+
+enum OffboardingApprovalStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  domain    String?
+  docPrefix String   @default("SEC")
+  planTier  PlanTier @default(FREE)
+  createdAt DateTime @default(now()) @db.Timestamp(3)
+  updatedAt DateTime @updatedAt @db.Timestamp(3)
+
+  members      OrgMember[]
+  assets       Asset[]
+  offboardings Offboarding[]
+  auditLogs    AuditLog[]
+}
+
+model User {
+  id           String      @id @default(uuid()) @db.Uuid
+  email        String      @unique
+  passwordHash String
+  name         String
+  phone        String?
+  createdAt    DateTime    @default(now()) @db.Timestamp(3)
+  orgMembers   OrgMember[]
+  auditLogs    AuditLog[]
+}
+
+model OrgMember {
+  id              String        @id @default(uuid()) @db.Uuid
+  orgId           String        @db.Uuid
+  userId          String        @db.Uuid
+  department      String
+  position        String?
+  role            OrgMemberRole @default(MEMBER)
+  status          MemberStatus  @default(ACTIVE)
+  resignationDate DateTime?
+  createdAt       DateTime      @default(now()) @db.Timestamp(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamp(3)
+
+  organization Organization  @relation(fields: [orgId], references: [id])
+  user         User          @relation(fields: [userId], references: [id])
+  assets       Asset[]
+  offboardings Offboarding[]
+
+  @@unique([orgId, userId])
+}
+
+model Asset {
+  id                 String        @id @default(uuid()) @db.Uuid
+  orgId              String        @db.Uuid
+  assetCode          String
+  category           AssetCategory
+  name               String
+  specModel          String?
+  serialNumber       String?
+  location           String?
+  ownerMemberId      String?       @db.Uuid
+  ciaConfidentiality Int           @default(1)
+  ciaIntegrity       Int           @default(1)
+  ciaAvailability    Int           @default(1)
+  ciaGrade           String        @default("LOW")
+  status             AssetStatus   @default(IN_USE)
+  acquiredAt         DateTime      @default(now()) @db.Timestamp(3)
+
+  organization    Organization      @relation(fields: [orgId], references: [id])
+  ownerMember     OrgMember?        @relation(fields: [ownerMemberId], references: [id])
+  vulnerabilities Vulnerability[]
+  offboardings    OffboardingTask[]
+
+  @@unique([orgId, assetCode])
+}
+
+model Offboarding {
+  id             String                    @id @default(uuid()) @db.Uuid
+  orgId          String                    @db.Uuid
+  targetMemberId String                    @db.Uuid
+  dueDate        DateTime                  @db.Timestamp(3)
+  status         OffboardingStatus         @default(IN_PROGRESS)
+  approvalStatus OffboardingApprovalStatus @default(DRAFT)
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime                  @default(now()) @db.Timestamp(3)
+
+  organization Organization      @relation(fields: [orgId], references: [id])
+  targetMember OrgMember         @relation(fields: [targetMemberId], references: [id])
+  tasks        OffboardingTask[]
+}
+
+model OffboardingTask {
+  id            String    @id @default(uuid()) @db.Uuid
+  orgId         String    @db.Uuid
+  offboardingId String    @db.Uuid
+  linkedAssetId String?   @db.Uuid
+  taskType      String
+  title         String
+  isCompleted   Boolean   @default(false)
+  completedById String?
+  completedAt   DateTime?
+  evidenceNote  String?
+
+  offboarding Offboarding @relation(fields: [offboardingId], references: [id])
+  linkedAsset Asset?      @relation(fields: [linkedAssetId], references: [id])
+}
+
+model Vulnerability {
+  id                String                @id @default(uuid()) @db.Uuid
+  orgId             String                @db.Uuid
+  assetId           String                @db.Uuid
+  vulnTitle         String
+  severity          Severity
+  vulnStatus        VulnStatus            @default(OPEN)
+  threatScore       Int                   @default(1)
+  vulnScore         Int                   @default(1)
+  riskScore         Int                   @default(0)
+  treatmentStrategy RiskTreatmentStrategy
+  ismsControlCode   String?
+
+  asset Asset @relation(fields: [assetId], references: [id])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  orgId       String   @db.Uuid
+  actorUserId String?
+  actorEmail  String
+  action      String
+  targetType  String
+  targetId    String
+  metadata    Json?
+  prevHash    String?
+  currentHash String?
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  organization Organization @relation(fields: [orgId], references: [id])
+  users        User[]
+}
