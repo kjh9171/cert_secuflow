@@ -22,6 +22,7 @@ import {
   UserMinus,
   Zap,
 } from 'lucide-react';
+import type { Member } from '../shared/types';
 import {
   PERIOD_LABELS,
   calculateAssetRisk,
@@ -64,6 +65,18 @@ export type NavTab =
   | 'members'
   | 'partners';
 
+/** 사이드바·헤더 배지용 집계 타입 (App.tsx badges useMemo 반환형) */
+export interface BadgeCounts {
+  offboarding: number;
+  assets: number;
+  shadowit: number;
+  vuln: number;
+  risk: number;
+  ops: number;
+  compliance: number;
+  alerts: Array<{ id: string; title: string; sub: string; tab: NavTab }>;
+}
+
 interface DashboardViewProps {
   workspace: WorkspaceSnapshot;
   periodFilter: PeriodPreset;
@@ -76,6 +89,7 @@ interface DashboardViewProps {
   onQuickBlockShadowIt: (shadowId: string) => Promise<void>;
   onExportAssetsCsv: () => void;
   onOpenTenantSettings?: () => void;
+  currentMemberId: string;
 }
 
 export function DashboardView({
@@ -90,6 +104,7 @@ export function DashboardView({
   onQuickBlockShadowIt,
   onExportAssetsCsv,
   onOpenTenantSettings,
+  currentMemberId,
 }: DashboardViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -197,6 +212,246 @@ export function DashboardView({
       compTotal: compApplicable.length,
     };
   }, [workspace, scoped]);
+
+  // 업무 중심 데이터: 내 할 일, 승인 대기, 위험 알림, 진행 중인 보안 업무
+  const myTasks = useMemo(() => {
+    const tasks: Array<{
+      id: string;
+      type: 'checklist' | 'offboarding' | 'approval';
+      title: string;
+      sub: string;
+      dueDate?: string;
+      priority: 'high' | 'medium' | 'low';
+      onAction: () => void;
+    }> = [];
+
+    // 내 체크리스트 태스크 (진행중, 미착수)
+    for (const instance of workspace.checklistInstances) {
+      if (instance.memberId !== currentMemberId && instance.status !== '완료') continue;
+      for (const task of workspace.checklistTasks) {
+        if (task.instanceId !== instance.id) continue;
+        if (task.status === '완료' || task.status === '해당없음') continue;
+        if (task.assigneeId && task.assigneeId !== currentMemberId) continue;
+        tasks.push({
+          id: `checklist-${task.id}`,
+          type: 'checklist',
+          title: task.title,
+          sub: `체크리스트: ${workspace.checklistTemplates.find(t => t.id === instance.templateId)?.name ?? instance.templateId}`,
+          dueDate: task.dueDate,
+          priority: task.dueDate ? (new Date(task.dueDate) < new Date() ? 'high' : 'medium') : 'low',
+          onAction: () => onNavigate('checklists'),
+        });
+      }
+    }
+
+    // 퇴직자 태스크 — 역할 게이트: OWNER/SECURITY_ADMIN(전 부서)·ASSET_OWNER(본인 부서 자산 회수)만.
+    // VIEWER/AUDITOR는 퇴직 통제 업무가 개인 업무 목록에 섞이지 않도록 제외(메뉴에서도 숨김).
+    const myRole = workspace.members.find((m) => m.id === currentMemberId)?.rbacRole;
+    const isOffboardingAdmin = myRole === 'OWNER' || myRole === 'SECURITY_ADMIN';
+    if (isOffboardingAdmin) {
+      for (const off of workspace.offboardings) {
+        if (off.status === '승인완료') continue;
+        for (const t of off.tasks) {
+          if (t.completed) continue;
+          tasks.push({
+            id: `offboarding-${off.id}-${t.id}`,
+            type: 'offboarding',
+            title: t.title,
+            sub: `퇴직자: ${workspace.members.find(m => m.id === off.memberId)?.name ?? off.memberId} · ${t.type}`,
+            dueDate: off.resignationDate,
+            priority: 'high',
+            onAction: () => onOpenOffboardingDrawer(off.id),
+          });
+        }
+      }
+    } else if (myRole === 'ASSET_OWNER') {
+      const myDept = workspace.members.find((m) => m.id === currentMemberId)?.dept;
+      for (const off of workspace.offboardings) {
+        if (off.status === '승인완료') continue;
+        const offDept = workspace.members.find((m) => m.id === off.memberId)?.dept;
+        if (offDept !== myDept) continue; // 본인 부서 퇴직 건만(자산 회수 업무)
+        for (const t of off.tasks) {
+          if (t.completed) continue;
+          tasks.push({
+            id: `offboarding-${off.id}-${t.id}`,
+            type: 'offboarding',
+            title: t.title,
+            sub: `퇴직자: ${workspace.members.find(m => m.id === off.memberId)?.name ?? off.memberId} · ${t.type}`,
+            dueDate: off.resignationDate,
+            priority: 'high',
+            onAction: () => onOpenOffboardingDrawer(off.id),
+          });
+        }
+      }
+    }
+
+    // 마감일 기준 정렬 (긴급한 것 먼저)
+    return tasks
+      .sort((a, b) => {
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      })
+      .slice(0, 5);
+  }, [workspace, currentMemberId, onNavigate, onOpenOffboardingDrawer]);
+
+  const myApprovalsPending = useMemo(() => {
+    const approvals: Array<{
+      id: string;
+      title: string;
+      requester: string;
+      type: string;
+      requestedAt: string;
+      onAction: () => void;
+    }> = [];
+
+    // 승인자로 지정된 대기 중인 결재 (결재 단계는 workspace.approvalSteps에 requestId로 저장됨)
+    for (const req of workspace.approvalRequests) {
+      if (req.status !== 'reviewing' && req.status !== 'submitted') continue;
+      const currentStep = workspace.approvalSteps.find(
+        (s) => s.requestId === req.id && s.sequence === req.currentStep,
+      );
+      if (!currentStep) continue; // 결재 단계 미생성(결재자 지정 대기)
+      if (currentStep.approverId !== currentMemberId) continue;
+      if (currentStep.decision) continue; // 이미 처리함
+      approvals.push({
+        id: req.id,
+        title: req.title,
+        requester: workspace.members.find(m => m.id === req.requesterId)?.name ?? req.requesterId,
+        type: req.type,
+        requestedAt: req.createdAt,
+        onAction: () => onNavigate('approvals'),
+      });
+    }
+
+    return approvals.slice(0, 5);
+  }, [workspace, currentMemberId, onNavigate]);
+
+  const securityRiskAlerts = useMemo(() => {
+    const list: Array<{
+      id: string;
+      badge: string;
+      tone: 'danger' | 'warning';
+      title: string;
+      sub: string;
+      btnText: string;
+      onAction: () => void;
+    }> = [];
+
+    for (const off of scoped.offboardings) {
+      if (off.status === '승인완료') continue;
+      const emp = workspace.members.find((m) => m.id === off.memberId);
+      const dday = computeDdayInfo(off.resignationDate, off.status);
+      for (const t of off.tasks) {
+        if (!t.completed) {
+          list.push({
+            id: `${off.id}-${t.id}`,
+            badge:
+              t.linkedShadowItId
+                ? '퇴직자 섀도우 IT 미해지'
+                : t.type === 'ACCOUNT_REVOKE'
+                  ? '퇴직자 계정 미회수'
+                  : '퇴직자 자산 미반납',
+            tone: t.type === 'ACCOUNT_REVOKE' ? 'danger' : 'warning',
+            title: `${emp?.name ?? off.memberId} (${emp?.dept ?? '-'}) · ${t.title}`,
+            sub: `퇴직예정일 ${off.resignationDate} · ${dday.label}`,
+            btnText: t.type === 'ACCOUNT_REVOKE' ? '즉시 회수' : '반납 확인',
+            onAction: () => void onQuickCompleteTask(off.id, t.id),
+          });
+        }
+      }
+    }
+
+    for (const s of stats.unapprovedShadowIts) {
+      if (s.riskLevel === '상') {
+        const user = workspace.members.find((m) => m.id === s.userId);
+        list.push({
+          id: `shadow-${s.id}`,
+          badge: `비인가 섀도우 IT · ${s.id}`,
+          tone: 'warning',
+          title: `${s.appName} (${user?.name ?? s.userId} · ${s.dept})`,
+          sub: `${s.discoveredVia} 탐지 · ${s.dataExposure}`,
+          btnText: '차단·회수',
+          onAction: () => void onQuickBlockShadowIt(s.id),
+        });
+      }
+    }
+
+    for (const v of stats.highOpenVulns) {
+      const ast = workspace.assets.find((a) => a.id === v.assetId);
+      list.push({
+        id: `vuln-${v.id}`,
+        badge: `취약점 상 · ${v.id}`,
+        tone: 'danger',
+        title: `[${v.assetId} ${ast?.name ?? ''}] ${v.title}`,
+        sub: `${v.domain} · 조치 완료 시 위험도 자동 재계산`,
+        btnText: '조치 완료',
+        onAction: () => void onQuickCloseVuln(v.id),
+      });
+    }
+    return list.slice(0, 4);
+  }, [
+    scoped.offboardings,
+    workspace.members,
+    workspace.assets,
+    stats.highOpenVulns,
+    stats.unapprovedShadowIts,
+    onQuickCompleteTask,
+    onQuickCloseVuln,
+    onQuickBlockShadowIt,
+  ]);
+
+  const ongoingSecurityWork = useMemo(() => {
+    const work: Array<{
+      id: string;
+      title: string;
+      progress: number;
+      status: string;
+      onAction: () => void;
+    }> = [];
+
+    // 진행 중인 퇴직 건
+    for (const off of workspace.offboardings) {
+      if (off.status === '승인완료') continue;
+      const done = off.tasks.filter((t) => t.completed).length;
+      const total = off.tasks.length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      work.push({
+        id: `off-${off.id}`,
+        title: `퇴직 처리: ${workspace.members.find(m => m.id === off.memberId)?.name ?? off.memberId}`,
+        progress: pct,
+        status: off.status,
+        onAction: () => onOpenOffboardingDrawer(off.id),
+      });
+    }
+
+    // 진행 중인 운영현황 보고
+    for (const ops of workspace.opsReports) {
+      if (ops.stage === '보고완료') continue;
+      work.push({
+        id: `ops-${ops.id}`,
+        title: `운영현황: ${ops.title}`,
+        progress: ops.stage === '정리완료' ? 75 : ops.stage === '관찰중' ? 50 : 25,
+        status: ops.stage,
+        onAction: () => onNavigate('ops'),
+      });
+    }
+
+    // 진행 중인 취약점 조치
+    for (const v of stats.openVulns) {
+      if (v.status === '조치완료' || v.status === '예외승인') continue;
+      work.push({
+        id: `vuln-${v.id}`,
+        title: `취약점 조치: ${v.title}`,
+        progress: v.status === '조치중' ? 50 : 0,
+        status: v.status,
+        onAction: () => onNavigate('vuln'),
+      });
+    }
+
+    return work.slice(0, 4);
+  }, [workspace, stats.openVulns, onNavigate, onOpenOffboardingDrawer]);
 
   const deptRows = useMemo(() => {
     // 신규 워크스페이스는 등록된 부서가 없으므로 빈 목록을 반환한다(U-01).
@@ -339,6 +594,7 @@ export function DashboardView({
   return (
     <div className="space-y-6">
       {/* 시작 체크리스트: 신규 워크스페이스에서 다음 행동을 안내한다(U-02). */}
+      {/* Onboarding Checklist for new workspace */}
       <OnboardingChecklist
         departmentCount={workspace.departments.length}
         memberCount={workspace.members.length}
@@ -390,9 +646,8 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Top 4 KPI Summary Strip */}
+      {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* KPI 1 */}
         <button
           type="button"
           onClick={() => onNavigate('offboarding')}
@@ -426,7 +681,6 @@ export function DashboardView({
           </div>
         </button>
 
-        {/* KPI 2 */}
         <button
           type="button"
           onClick={() => onNavigate('vuln')}
@@ -460,7 +714,6 @@ export function DashboardView({
           </div>
         </button>
 
-        {/* KPI 3 */}
         <button
           type="button"
           onClick={() => onNavigate('risk')}
@@ -496,7 +749,6 @@ export function DashboardView({
           </div>
         </button>
 
-        {/* KPI 4 */}
         <button
           type="button"
           onClick={() => onNavigate('soa')}
@@ -534,93 +786,289 @@ export function DashboardView({
         </button>
       </div>
 
-      {/* Operational Reporting & Korean Legal Compliance Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('ops')}
-          className="text-left bg-white rounded-xl p-5 border border-slate-200 hover:border-indigo-300 transition-colors flex items-center justify-between gap-4"
-        >
-          <div>
-            <div className="text-xs font-semibold text-indigo-600">
-              운영현황 업로드 · 관찰 · 정리 · 보고
-            </div>
-            <div className="text-base font-bold text-slate-900 mt-1 tabular-nums">
-              관찰·접수 {stats.opsOpen}건 · 보고완료 {stats.opsReported}건
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              점검 로그·특이사항을 올리면 AI가 자동 분류·요약하고 CISO 결재 보고서를 생성합니다.
-            </p>
-          </div>
-          <span className="px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0">
-            센터 열기 <ChevronRight className="w-3.5 h-3.5" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('compliance')}
-          className="text-left bg-white rounded-xl p-5 border border-slate-200 hover:border-indigo-300 transition-colors flex items-center justify-between gap-4"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-              <Scale className="w-3.5 h-3.5 text-indigo-600" />
-              개인정보보호법 · 정보통신망법 · AI 기본법 준수
-            </div>
-            <div className="text-base font-bold text-slate-900 mt-1 tabular-nums">
-              법규 준수율 {stats.compTotal > 0 ? formatRate(stats.compDone, stats.compTotal) : '데이터 없음'} · 보완 필요 {stats.compGaps}건
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              침해 24h(KISA) · 유출 72h(개인정보위) 신고 시한 계산기 및 AI 법무 Gap 진단 제공
-            </p>
-          </div>
-          <span className="px-3 py-2 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold flex items-center gap-1 whitespace-nowrap shrink-0">
-            법규 대응 <ChevronRight className="w-3.5 h-3.5" />
-          </span>
-        </button>
-      </div>
-
-      {/* Middle Row: Department Status & Real-time Security Alerts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* Left: Department & CIA */}
-        <div className="lg:col-span-7 bg-white rounded-xl p-6 border border-slate-200 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-5">
+      {/* Work-centric Main Row: Today's Tasks, Approvals Pending, Risk Alerts, Ongoing Work */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left: Today's Tasks & Approvals Pending */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* Today's Tasks */}
+          <div className="bg-white rounded-xl p-5 border border-slate-200">
+            <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-indigo-600" />
+                <ClipboardCheck className="w-4 h-4 text-indigo-600" />
+                <h2 className="text-base font-semibold text-slate-900">오늘 처리할 업무</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('checklists')}
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-0.5 whitespace-nowrap shrink-0"
+              >
+                전체보기 <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {myTasks.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  오늘 처리할 할당 업무가 없습니다.
+                </div>
+              ) : (
+                myTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <StatusBadge
+                          label={
+                            task.type === 'checklist'
+                              ? '체크리스트'
+                              : task.type === 'offboarding'
+                              ? '퇴직 업무'
+                              : '결재'
+                          }
+                          tone={task.priority === 'high' ? 'danger' : task.priority === 'medium' ? 'warning' : 'info'}
+                          showIcon={false}
+                        />
+                        <span className="text-xs font-semibold text-slate-900 leading-snug">
+                          {task.title}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                        <span>{task.sub}</span>
+                        {task.dueDate && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className={new Date(task.dueDate) < new Date() ? 'text-rose-600 font-semibold' : ''}>
+                              마감: {new Date(task.dueDate).toLocaleDateString('ko-KR')}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={task.onAction}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
+                    >
+                      처리하기
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Approvals Pending */}
+          <div className="bg-white rounded-xl p-5 border border-slate-200">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Send className="w-4 h-4 text-amber-600" />
+                <h2 className="text-base font-semibold text-slate-900">승인 대기</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('approvals')}
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-0.5 whitespace-nowrap shrink-0"
+              >
+                전체보기 <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {myApprovalsPending.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  내가 승인할 결재 건이 없습니다.
+                </div>
+              ) : (
+                myApprovalsPending.map((appr) => (
+                  <div
+                    key={appr.id}
+                    className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <StatusBadge label="승인대기" tone="warning" showIcon={false} />
+                        <span className="text-xs font-semibold text-slate-900 leading-snug">
+                          {appr.title}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                        <span>신청자: {appr.requester}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{appr.type}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{new Date(appr.requestedAt).toLocaleDateString('ko-KR')}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={appr.onAction}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
+                    >
+                      검토하기
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Risk Alerts & Ongoing Security Work */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Security Risk Alerts */}
+          <div className="bg-white rounded-xl p-5 border border-rose-200">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <ShieldAlert className="w-4 h-4" />
+                </div>
                 <h2 className="text-base font-semibold text-slate-900">
-                  부서별 정보자산 및 보안 통제 현황
+                  위험 알림 (즉시 조치)
                 </h2>
               </div>
-              <span className="text-xs font-semibold text-indigo-700 tabular-nums">
-                보안 준수율 {deptRows.length > 0 ? `${overallDeptCompliance}%` : '데이터 없음'}
-              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('offboarding')}
+                className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-0.5 whitespace-nowrap shrink-0"
+              >
+                전체보기 <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {securityRiskAlerts.length === 0 ? (
+                <div className="py-6 text-center text-xs text-emerald-700 font-medium">
+                  현재 미조치 보안 위험 알림이 없습니다.
+                </div>
+              ) : (
+                securityRiskAlerts.map((al) => (
+                  <div
+                    key={al.id}
+                    className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <StatusBadge label={al.badge} tone={al.tone} showIcon={false} />
+                      <div className="text-xs font-semibold text-slate-900 leading-snug">
+                        {al.title}
+                      </div>
+                      <div className="text-[11px] text-slate-500 tabular-nums">{al.sub}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={al.onAction}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
+                    >
+                      {al.btnText}
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+              미회수·미반납 항목이 남아 있으면 서버 검증 단계에서 최종 퇴직 결재가 차단됩니다.
+            </div>
+          </div>
+
+          {/* Ongoing Security Work */}
+          <div className="bg-white rounded-xl p-5 border border-slate-200">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-amber-600" />
+                <h2 className="text-base font-semibold text-slate-900">
+                  진행 중인 보안 업무
+                </h2>
+              </div>
             </div>
 
             <div className="space-y-4">
-              {deptRows.map((d) => (
-                <div key={d.name}>
-                  <div className="flex items-center justify-between text-xs mb-1.5 tabular-nums">
-                    <span className="font-semibold text-slate-800">
-                      {d.name}{' '}
-                      <span className="text-slate-400 font-normal ml-1">
-                        · {d.count}건 관리중
-                      </span>
-                    </span>
-                    <span className="font-bold text-slate-800">{d.score}%</span>
-                  </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`${d.barClass} h-full rounded-full transition-all duration-300`}
-                      style={{ width: `${d.score}%` }}
-                    />
-                  </div>
+              {ongoingSecurityWork.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  진행 중인 보안 업무가 없습니다.
                 </div>
-              ))}
+              ) : (
+                ongoingSecurityWork.map((work) => (
+                  <div key={work.id} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-900 truncate pr-2">
+                        {work.title}
+                      </span>
+                      <span className="text-xs font-medium text-slate-600">{work.status}</span>
+                    </div>
+                    <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          work.progress === 100 ? 'bg-emerald-600' : 'bg-indigo-600'
+                        }`}
+                        style={{ width: `${work.progress}%` }}
+                      />
+                    </div>
+                    <div className="text-right text-[11px] text-slate-500">
+                      {work.progress}%
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => onNavigate('ops')}
+                className="w-full text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-2"
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
+                운영현황 보고 센터에서 전체 현황 보기
+              </button>
             </div>
           </div>
+        </div>
+      </div>
 
-          <div className="mt-6 pt-5 border-t border-slate-100">
+      {/* Bottom: Department Status & Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Department & CIA */}
+        <div className="lg:col-span-7 bg-white rounded-xl p-5 border border-slate-200">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-indigo-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                부서별 정보자산 및 보안 통제 현황
+              </h2>
+            </div>
+            <span className="text-xs font-semibold text-indigo-700 tabular-nums">
+              보안 준수율 {deptRows.length > 0 ? `${overallDeptCompliance}%` : '데이터 없음'}
+            </span>
+          </div>
+
+          <div className="space-y-4">
+            {deptRows.map((d) => (
+              <div key={d.name}>
+                <div className="flex items-center justify-between text-xs mb-1.5 tabular-nums">
+                  <span className="font-semibold text-slate-800">
+                    {d.name}{' '}
+                    <span className="text-slate-400 font-normal ml-1">
+                      · {d.count}건 관리중
+                    </span>
+                  </span>
+                  <span className="font-bold text-slate-800">{d.score}%</span>
+                </div>
+                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className={`${d.barClass} h-full rounded-full transition-all duration-300`}
+                    style={{ width: `${d.score}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+            {deptRows.length === 0 && (
+              <div className="py-6 text-center text-xs text-slate-400">
+                등록된 부서가 없습니다. 조직·임직원 메뉴에서 부서를 추가하세요.
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-slate-100">
             <div className="flex items-center justify-between text-xs mb-2 tabular-nums">
               <span className="font-semibold text-slate-700">
                 정보자산 보안중요도(CIA) 등급 분포
@@ -655,209 +1103,8 @@ export function DashboardView({
           </div>
         </div>
 
-        {/* Right: Real-time Security Risk Alerts */}
-        <div className="lg:col-span-5 bg-white rounded-xl p-6 border border-rose-200 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
-                  <ShieldAlert className="w-4 h-4" />
-                </div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  보안 위험 알림 (즉시 조치)
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('offboarding')}
-                className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-0.5 whitespace-nowrap shrink-0"
-              >
-                전체보기 <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="divide-y divide-slate-100">
-              {alerts.length === 0 ? (
-                <div className="py-10 text-center text-xs text-emerald-700 font-medium">
-                  현재 미조치 보안 위험 알림이 없습니다.
-                </div>
-              ) : (
-                alerts.slice(0, 4).map((al) => (
-                  <div
-                    key={al.id}
-                    className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <StatusBadge label={al.badge} tone={al.tone} showIcon={false} />
-                      <div className="text-xs font-semibold text-slate-900 leading-snug">
-                        {al.title}
-                      </div>
-                      <div className="text-[11px] text-slate-500 tabular-nums">{al.sub}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={al.onAction}
-                      className="shrink-0 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition-colors whitespace-nowrap"
-                    >
-                      {al.btnText}
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
-            미회수·미반납 항목이 남아 있으면 서버 검증 단계에서 최종 퇴직 결재가 차단됩니다.
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Row: Active Offboarding Table + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Table */}
-        <div className="lg:col-span-8 bg-white rounded-xl p-6 border border-slate-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4 text-indigo-600" />
-              <h2 className="text-base font-semibold text-slate-900">
-                퇴직자 업무 및 연동 자산 회수 현황
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="퇴직자명, 부서 검색..."
-                  className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:border-indigo-500 w-44 sm:w-48"
-                />
-              </div>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none focus:border-indigo-500"
-              >
-                <option value="ALL">전체 상태</option>
-                <option value="진행중">진행중</option>
-                <option value="지연">지연 (위험)</option>
-                <option value="승인대기">승인대기</option>
-                <option value="승인완료">승인완료</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[720px]">
-              <thead>
-                <tr className="border-b border-slate-200 text-[12px] font-semibold text-slate-500 bg-slate-50/70">
-                  <th className="py-2.5 px-3">퇴직자 / 부서</th>
-                  <th className="py-2.5 px-3">퇴직예정일</th>
-                  <th className="py-2.5 px-3">연동 자산</th>
-                  <th className="py-2.5 px-3">진행률</th>
-                  <th className="py-2.5 px-3">상태</th>
-                  <th className="py-2.5 px-3 text-right">통제 관리</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredOffboardings.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
-                      조건에 해당하는 퇴직 건이 없습니다.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredOffboardings.map((off) => {
-                    const emp = workspace.members.find((m) => m.id === off.memberId);
-                    const done = off.tasks.filter((t) => t.completed).length;
-                    const total = off.tasks.length;
-                    const pct = total > 0 ? Math.round((done / total) * 100) : 100;
-                    const linkedCount = off.tasks.filter((t) => t.linkedAssetId).length;
-                    const dday = computeDdayInfo(off.resignationDate, off.status);
-
-                    const tone =
-                      off.status === '승인완료'
-                        ? 'success'
-                        : off.status === '지연' || dday.isOverdue
-                          ? 'danger'
-                          : off.status === '승인대기'
-                            ? 'warning'
-                            : 'info';
-
-                    return (
-                      <tr
-                        key={off.id}
-                        onClick={() => onOpenOffboardingDrawer(off.id)}
-                        className="hover:bg-slate-50 transition-colors cursor-pointer"
-                      >
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-900">
-                            {emp?.name ?? off.memberId}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {emp?.dept ?? '-'} · {emp?.roleTitle ?? '-'}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 tabular-nums">
-                          <div className="font-medium text-slate-800">{off.resignationDate}</div>
-                          <div
-                            className={`text-[11px] ${
-                              dday.isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-400'
-                            }`}
-                          >
-                            {dday.label}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 tabular-nums">
-                          <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
-                            <Link2 className="w-3.5 h-3.5 text-indigo-600" />
-                            {linkedCount}건
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 w-36 tabular-nums">
-                          <div className="flex items-center justify-between text-[11px] mb-1">
-                            <span className="font-semibold text-slate-700">{pct}%</span>
-                            <span className="text-slate-400">
-                              {done}/{total}
-                            </span>
-                          </div>
-                          <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                pct === 100 ? 'bg-emerald-600' : 'bg-indigo-600'
-                              }`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <StatusBadge label={off.status} tone={tone} />
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onOpenOffboardingDrawer(off.id);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-indigo-600 font-semibold text-[11px] whitespace-nowrap shrink-0"
-                          >
-                            체크리스트 열기
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
         {/* Right: Quick Actions */}
-        <div className="lg:col-span-4 bg-white rounded-xl p-6 border border-slate-200 flex flex-col justify-between">
+        <div className="lg:col-span-5 bg-white rounded-xl p-5 border border-slate-200 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-4">
               <Zap className="w-4 h-4 text-indigo-600" />
@@ -949,6 +1196,63 @@ export function DashboardView({
           </div>
         </div>
       </div>
+
+      {/* 5-Step Getting Started Guide (for new workspaces) */}
+      {workspace.assets.length === 0 && workspace.members.length <= 1 && (
+        <div className="mt-6 bg-white rounded-xl p-5 border border-indigo-200">
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-base font-semibold text-slate-900">5단계 시작 가이드</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('organization')}
+              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+            >
+              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">1</div>
+              <span className="text-xs font-semibold text-slate-800">회사·부서 설정</span>
+              <p className="text-[11px] text-slate-500 mt-1">조직도와 부서 구성</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('organization')}
+              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+            >
+              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">2</div>
+              <span className="text-xs font-semibold text-slate-800">임직원 등록</span>
+              <p className="text-[11px] text-slate-500 mt-1">구성원 정보 입력</p>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenNewAsset}
+              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+            >
+              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">3</div>
+              <span className="text-xs font-semibold text-slate-800">자산 등록</span>
+              <p className="text-[11px] text-slate-500 mt-1">정보자산 대장 작성</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('checklists')}
+              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+            >
+              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">4</div>
+              <span className="text-xs font-semibold text-slate-800">첫 점검 실행</span>
+              <p className="text-[11px] text-slate-500 mt-1">보안 체크리스트 시작</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('soa')}
+              className="p-3 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-slate-50 transition-colors text-left"
+            >
+              <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold mb-2">5</div>
+              <span className="text-xs font-semibold text-slate-800">인증 준비율 확인</span>
+              <p className="text-[11px] text-slate-500 mt-1">ISMS-P 현황 점검</p>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
