@@ -218,10 +218,10 @@ export function Sidebar({
   const navBtnClass = (tab: NavTab, isSubMenu = false) =>
     `w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
       activeTab === tab
-        ? 'bg-indigo-600 text-white'
+        ? 'bg-[#2563EB] text-white'
         : isSubMenu
-        ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
-        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+        ? 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+        : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
     }`;
 
   return (
@@ -241,7 +241,7 @@ export function Sidebar({
           {/* Brand Header */}
           <div className="h-16 flex items-center justify-between px-5 border-b border-slate-800">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
+              <div className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <span className="text-white font-bold text-base tracking-tight whitespace-nowrap">
@@ -275,8 +275,8 @@ export function Sidebar({
                     onClick={() => toggleMenu(menu.id)}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                       isExpanded || hasActiveChild
-                        ? 'bg-indigo-600/50 text-indigo-100'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                        ? 'bg-[#2563EB]/30 text-white'
+                        : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
                     }`}
                     aria-expanded={isExpanded}
                   >
@@ -477,10 +477,10 @@ function AccountMenuSummary({
     <button
       type="button"
       onClick={onOpenSettings}
-      className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg hover:bg-slate-800/80 transition-colors"
+      className="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg hover:bg-white/5 transition-colors"
       aria-label="내 계정 및 설정"
     >
-      <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold text-white border border-slate-600 shrink-0">
+      <div className="w-8 h-8 rounded-full bg-[#2563EB] flex items-center justify-center text-xs font-bold text-white border border-white/10 shrink-0">
         {name.slice(0, 1)}
       </div>
       <div className="text-left min-w-0 flex-1">
