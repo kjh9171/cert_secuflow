@@ -664,7 +664,7 @@ export default function App() {
                       value={resetPw}
                       onChange={(e) => setResetPw(e.target.value)}
                       placeholder="12자 이상 입력"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                     />
                   </label>
                   <label className="block text-xs font-semibold text-slate-700">
@@ -677,7 +677,7 @@ export default function App() {
                       value={resetPwConfirm}
                       onChange={(e) => setResetPwConfirm(e.target.value)}
                       placeholder="새 비밀번호 재입력"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                     />
                   </label>
                   {forgotError && (
@@ -720,7 +720,7 @@ export default function App() {
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
                       placeholder="name@company.com"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                     />
                   </label>
                   {forgotError && (
@@ -773,7 +773,7 @@ export default function App() {
                   value={findEmail}
                   onChange={(e) => setFindEmail(e.target.value)}
                   placeholder="name@company.com"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                 />
               </label>
               {findError && (
@@ -819,42 +819,75 @@ export default function App() {
     const isSignup = authMode === 'signup';
     return (
       <div className="min-h-screen bg-app flex flex-col lg:flex-row">
-        {/* 좌측: 서비스 브랜딩 패널 (좌우 스플릿) */}
-        <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-indigo-950 via-indigo-900 to-indigo-800 text-white flex-col justify-between p-12">
-          <div>
+        {/* 좌측: 서비스 브랜딩 패널 — Deep Slate Navy + 미세 도트 그리드 (Production B2B) */}
+        <div className="hidden lg:flex lg:w-1/2 bg-[#0F172A] text-white flex-col justify-between p-10 sm:p-12 relative overflow-hidden">
+          <div
+            aria-hidden
+            className="absolute inset-0 opacity-50"
+            style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.16) 1px, transparent 0)' }}
+          />
+          <div className="relative">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-6 h-6 text-indigo-300" />
-              <span className="text-xs font-bold tracking-widest text-indigo-200">SECUFLOW</span>
+              <ShieldCheck className="w-6 h-6 text-[#2563EB]" />
+              <span className="text-xs font-bold tracking-[0.2em] text-slate-300">SECUFLOW</span>
             </div>
             <h2 className="mt-8 text-2xl font-bold leading-snug text-white">
-              통합 정보자산 및 퇴직자 보안 통제
+              정보자산과 퇴직자 통제, 감사 증적까지 한 워크스페이스에서
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-indigo-100/80">
-              정보자산(CIA) · 섀도우 IT · 퇴직자 보안 통제 · ISMS-P 자가진단을 하나의 워크스페이스에서
-              통합 운영합니다.
+            <p className="mt-3 text-sm leading-relaxed text-slate-400">
+              정보자산(CIA) · 섀도우 IT · 퇴직자 보안 통제 · ISMS-P 운영명세서를 하나의 B2B 보안
+              거버넌스 플랫폼에서 통합 운영합니다.
             </p>
           </div>
-          <ul className="space-y-3 text-xs leading-relaxed text-indigo-100/90">
-            <li>· CIA 등급 기반 정보자산 관리</li>
-            <li>· 퇴직자 계정·자산 회수 D-Day 관리</li>
-            <li>· ISMS-P 대응 통제 매핑</li>
-          </ul>
+          <div className="relative space-y-4">
+            <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
+              <p className="text-[10px] font-semibold tracking-widest text-slate-400">GOVERNED WORKSPACE</p>
+              <p className="mt-1 text-sm font-semibold text-white">조직 단위 멀티테넌트 운영</p>
+            </div>
+            <ul className="space-y-2 text-xs leading-relaxed text-slate-400">
+              <li>· CIA 등급 기반 정보자산 관리</li>
+              <li>· 퇴직자 계정·자산 회수 D-Day 관리</li>
+              <li>· ISMS-P 대응 통제 매핑 · SHA-256 무결 감사 체인</li>
+            </ul>
+          </div>
         </div>
 
         {/* 우측: 로그인/회원가입 폼 */}
         <div className="flex-1 flex items-center justify-center p-6">
         <form
           onSubmit={isSignup ? handleSignup : handleLogin}
-          className="w-full max-w-sm bg-card rounded-2xl border border-default shadow-sm p-7 space-y-5"
+          className="w-full max-w-md bg-card rounded-xl border border-default shadow-xs p-8 space-y-6"
         >
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-6 h-6 text-indigo-600" />
+            <ShieldCheck className="w-6 h-6 text-[#2563EB]" />
             <div>
               <h1 className="text-lg font-bold text-strong">
                 {isSignup ? 'SecuFlow 회원가입' : 'SecuFlow 로그인'}
               </h1>
-              <p className="text-xs text-slate-500">통합 보안 거버넌스 워크스페이스</p>
+              <p className="text-xs text-body">통합 보안 거버넌스 워크스페이스</p>
             </div>
+          </div>
+
+          {/* 모드 전환: 로그인 / 회원가입 세그먼트 컨트롤 */}
+          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1" role="tablist" aria-label="인증 모드">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isSignup}
+              onClick={() => { setAuthMode('login'); setLoadError(null); }}
+              className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${!isSignup ? 'bg-white text-[#0F172A] shadow-xs' : 'text-slate-500'}`}
+            >
+              로그인
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isSignup}
+              onClick={() => { setAuthMode('signup'); setLoadError(null); }}
+              className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${isSignup ? 'bg-white text-[#0F172A] shadow-xs' : 'text-slate-500'}`}
+            >
+              회원가입
+            </button>
           </div>
           <div className="space-y-3">
             {isSignup && (
@@ -866,7 +899,7 @@ export default function App() {
                   value={signupName}
                   onChange={(e) => setSignupName(e.target.value)}
                   placeholder="홍길동"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                 />
               </label>
             )}
@@ -881,7 +914,7 @@ export default function App() {
                   isSignup ? setSignupEmail(e.target.value) : setLoginEmail(e.target.value)
                 }
                 placeholder="name@company.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
               />
             </label>
             <label className="block text-xs font-semibold text-slate-700">
@@ -896,7 +929,7 @@ export default function App() {
                   isSignup ? setSignupPassword(e.target.value) : setLoginPassword(e.target.value)
                 }
                 placeholder={isSignup ? '12자 이상 입력' : '비밀번호 입력'}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
               />
             </label>
             {isSignup && (
@@ -907,7 +940,7 @@ export default function App() {
                   value={signupDept}
                   onChange={(e) => setSignupDept(e.target.value)}
                   placeholder="보안팀"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                 />
               </label>
             )}
@@ -924,7 +957,7 @@ export default function App() {
                     value={signupBootstrapToken}
                     onChange={(e) => setSignupBootstrapToken(e.target.value)}
                     placeholder="설정된 경우에만 입력"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                   />
                 </label>
               </>
@@ -938,7 +971,7 @@ export default function App() {
           <button
             type="submit"
             disabled={loggingIn || signingUp}
-            className="w-full rounded-lg bg-brand text-white text-sm font-semibold py-2.5 disabled:opacity-60"
+            className="w-full rounded-lg bg-[#2563EB] text-white text-sm font-semibold py-2.5 disabled:opacity-60"
           >
             {isSignup
               ? signingUp
@@ -954,7 +987,7 @@ export default function App() {
                 계정이 없나요?{' '}
                 <button
                   type="button"
-                  className="text-indigo-600 font-semibold"
+                  className="text-[#2563EB] font-semibold"
                   onClick={() => {
                     setAuthMode('signup');
                     setLoadError(null);
@@ -966,14 +999,14 @@ export default function App() {
               <div className="flex justify-center gap-4 text-xs">
                 <button
                   type="button"
-                  className="text-indigo-600 hover:underline"
+                  className="text-[#2563EB] hover:underline"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowForgotPassword(true); }}
                 >
                   비밀번호 찾기
                 </button>
                 <button
                   type="button"
-                  className="text-indigo-600 hover:underline"
+                  className="text-[#2563EB] hover:underline"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowFindAccount(true); }}
                 >
                   계정 찾기
@@ -986,7 +1019,7 @@ export default function App() {
               이미 계정이 있나요?{' '}
               <button
                 type="button"
-                className="text-indigo-600 font-semibold"
+                className="text-[#2563EB] font-semibold"
                 onClick={() => {
                   setAuthMode('login');
                   setLoadError(null);
@@ -1097,7 +1130,7 @@ export default function App() {
                   value={pwOld}
                   onChange={(e) => setPwOld(e.target.value)}
                   placeholder="현재 비밀번호 입력"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                 />
               </label>
               <label className="block text-xs font-semibold text-slate-700">
@@ -1110,7 +1143,7 @@ export default function App() {
                   value={pwNew}
                   onChange={(e) => setPwNew(e.target.value)}
                   placeholder="12자 이상 입력"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#2563EB]"
                 />
               </label>
               {pwError && (

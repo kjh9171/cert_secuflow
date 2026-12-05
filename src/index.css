@@ -3,13 +3,14 @@
 @layer base {
   :root {
     /* SecuFlow 시맨틱 디자인 토큰 (Design Definition B2) */
-    --bg-app: #f8fafc; /* 앱 배경 */
-    --bg-card: #ffffff; /* 카드·표 */
-    --border: #e2e8f0; /* 구분선 */
-    --text-strong: #0f172a; /* 제목·본문 강조 */
-    --text-body: #334155; /* 보조 본문 */
+    --bg-app: #f8fafc; /* 앱 배경 (Canvas) */
+    --bg-card: #ffffff; /* 카드·표 (흰색 + 1px 헤어라인) */
+    --border: #e2e8f0; /* 구분선 (헤어라인) */
+    --text-strong: #0f172a; /* Primary */
+    --text-body: #475569; /* Secondary */
     --text-muted: #94a3b8; /* 본문 금지 · 큰 글자·아이콘 전용 */
-    --brand: #4f46e5; /* 주요 버튼·활성 메뉴 */
+    --brand: #2563eb; /* Precision Cobalt — 주요 버튼·활성 메뉴 */
+    --accent: #0f172a; /* Deep Slate Navy — 브랜드·강조 */
     --danger: #e11d48; /* 수용불가·지연·미조치 */
     --warning: #d97706; /* 조치중·부분이행·경고 */
     --success: #059669; /* 이행완료·승인완료 */
@@ -40,6 +41,7 @@
   .text-muted { color: var(--text-muted); }
   .border-default { border-color: var(--border); }
   .bg-brand { background-color: var(--brand); }
+  .text-accent { color: var(--accent); }
   .text-danger { color: var(--danger); }
   .text-warning { color: var(--warning); }
   .text-success { color: var(--success); }
