@@ -11,6 +11,7 @@ const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-pwflag-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData;
 process.env.SESSION_SECRET = 'c'.repeat(48);
 process.env.OWNER_BOOTSTRAP_TOKEN = 'b'.repeat(40);
+process.env.ALLOW_PUBLIC_SIGNUP = 'true'; // 기존 회귀 테스트는 공개 가입 흐름을 사용한다
 process.env.VERCEL = '1'; // import 시 3000번 포트 자동 기동 방지
 
 const serverModule = await import('../server.ts');
@@ -114,7 +115,17 @@ test('관리자 재발급 비밀번호도 강제 변경 플래그를 다시 설�
   assert.equal(updated.status, 200);
   assert.equal((updated.json.member as { mustChangePassword?: boolean }).mustChangePassword, true);
 
-  const blocked = await api('GET', '/api/departments', undefined, memberToken);
+  // 토큰 버전이 올라가므로 기존 토큰은 만료 전에도 즉시 폐기된다.
+  const revoked = await api('GET', '/api/departments', undefined, memberToken);
+  assert.equal(revoked.status, 401);
+  assert.equal(revoked.json.code, 'SESSION_REVOKED');
+
+  // 새 비밀번호로 재로그인하면 임시 자격증명이므로 변경 전까지는 403이 유지된다.
+  const relogin = await api('POST', '/api/auth/session', {
+    email: 'temp@pwflag-test.co.kr', password: 'ResetPassword!2026',
+  });
+  assert.equal(relogin.status, 200);
+  const blocked = await api('GET', '/api/departments', undefined, relogin.json.token as string);
   assert.equal(blocked.status, 403);
   assert.equal(blocked.json.code, 'PASSWORD_CHANGE_REQUIRED');
 });

@@ -159,17 +159,22 @@ cp .env.example .env      # 필요한 값만 채움 (DATABASE_URL 등)
 npm run lint              # 타입 검사
 PORT=3001 npm run dev     # http://localhost:3001
 ```
-- 로그인은 **이메일 + 비밀번호**로만 가능합니다. 실제 계정은 `회원가입`(`/api/auth/signup`)으로
-  생성하며, 로그인 후 `/api/auth/password`로 변경하세요(새 비밀번호 12자 이상).
-- 공개 회원가입은 기본 `VIEWER` 권한입니다. 최초 Owner를 만들려면 Vercel 환경변수
-  `OWNER_BOOTSTRAP_TOKEN`에 32자 이상 임의 값을 설정하고, 최초 가입 화면에 같은 값을 입력하세요.
-  최초 멤버 생성 후 해당 환경변수를 제거하거나 회전하세요. 이후 특권 역할은 인증된 Owner가
-  임직원 관리 화면에서 부여합니다.
+- 로그인은 **이메일 + 비밀번호**로만 가능하며, 로그인 후 `/api/auth/password`로 비밀번호를 변경하세요(12자 이상).
+- **공개 회원가입은 기본 차단**(`SIGNUP_DISABLED`)입니다. 임직원은 Owner가 `조직·임직원 > 임직원 등록`에서
+  초기 비밀번호를 발급하고, 해당 사용자는 첫 로그인 시 내설정에서 비밀번호를 변경해야 합니다.
+- 최초 Owner를 만들려면 Vercel 환경변수 `OWNER_BOOTSTRAP_TOKEN`에 32자 이상 임의 값을 설정하고,
+  최초 가입 화면에 같은 값을 입력하세요. 최초 멤버 생성 후 해당 환경변수를 제거하거나 회전하세요.
+  이후 특권 역할은 인증된 Owner가 임직원 관리 화면에서 부여합니다.
+- 공개 가입을 의도적으로 열어야 하는 경우에만 `ALLOW_PUBLIC_SIGNUP=true`를 설정하세요.
+  이때 가입 권한은 `VIEWER`이며 IP당 1시간 5회로 제한됩니다(인스턴스 단위 완화책).
 
 ### 배포 (Vercel)
 - GitHub `main` 푸시 시 자동 배포 (`buildCommand: npm run build`, `outputDirectory: dist`).
 - Vercel 대시보드 → Settings → Environment Variables에 `DATABASE_URL`, `SESSION_SECRET` 등록.
-- 환경변수 변경 후에는 **재배포**가 필요합니다(빌드 시점 주입).
+- **운영에서는 `DATABASE_URL`이 없으면 서버가 기동을 거부**합니다(휘발 저장 `/tmp` 허용 안 함).
+- 최초 관리자용 `OWNER_BOOTSTRAP_TOKEN`(32자 이상)을 설정한 뒤, 최초 가입으로 Owner를 만들고
+  **해당 토큰을 제거·회전**하세요. 이후에는 가입 경로가 완전히 관리자 발급으로 돌아갑니다.
+- `ALLOW_PUBLIC_SIGNUP`은 설정하지 않는 것이 기본(차단)입니다.
 
 ### 데이터베이스 스키마
 Neon에 단 한 테이블만 생성됩니다(최초 실행 시 자동):

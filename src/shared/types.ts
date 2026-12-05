@@ -36,6 +36,8 @@ export interface Member {
   // 초기/재설정(임시) 비밀번호로 로그인한 사용자: 내설정에서 비밀번호를 바꿀 때까지
   // 다른 API 사용이 차단된다. 공개 멤버 객체에는 포함되어 UI가 강제 모달을 띄울 수 있게 한다.
   mustChangePassword?: boolean;
+  // 서버 측 세션 폐기 카운터: 로그아웃·비밀번호 재설정마다 1씩 올라 기존 토큰을 무효화한다.
+  tokenVersion?: number; // 없으면 0으로 간주해 기존 계정과 이미 발급된 토큰이 그대로 호환된다
 }
 
 export type AssetCategory =

@@ -105,17 +105,20 @@ interface SessionPayload {
   // P0 (S2) 세션-테넌트 바인딩: 토큰을 발급한 테넌트를 명시해
   // 다른 활성 인스턴스(다른 고객)에서 재사용되는 것을 차단한다.
   tenantId?: string;
+  // 서버 측 세션 폐기용 버전: 멤버의 tokenVersion과 다르면 즉시 무효 처리한다.
+  tv?: number; // 발급 당시 멤버의 tokenVersion이다(없으면 0으로 본다)
 }
 
 interface AuthenticatedRequest extends Request {
   currentMember?: Member;
 }
 
-function signSessionToken(memberId: string, tenantId?: string): string {
+function signSessionToken(memberId: string, tenantId?: string, tokenVersion = 0): string {
   const payload: SessionPayload = {
     memberId,
     iat: Date.now(),
     exp: Date.now() + 1000 * 60 * 60 * 12,
+    tv: tokenVersion, // 현재 멤버의 세션 버전을 함께 봉인한다
     ...(tenantId ? { tenantId } : {}),
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -206,6 +209,15 @@ function requireAuth(
     });
     return;
   }
+  // 로그아웃·비밀번호 재설정으로 올라간 tokenVersion보다 낮은 토큰은
+  // 만료 전이라도 거부한다(무상태 토큰에 서버 측 폐기 기능을 부여한다).
+  if ((payload.tv ?? 0) !== (member.tokenVersion ?? 0)) {
+    res.status(401).json({
+      code: 'SESSION_REVOKED',
+      message: '로그아웃되었거나 비밀번호가 변경된 세션입니다. 다시 로그인해 주세요.',
+    });
+    return;
+  }
   // P0: 임시(초기·재설정) 비밀번호로 로그인한 사용자는 비밀번호를 바꾸기 전까지
   // 다른 데이터 접근을 차단한다. 워크스페이스 로드·비밀번호 변경·로그아웃만 예외로
   // 허용해 화면이 정상 뜨고 내설정 모달을 띄울 수 있게 한다.
@@ -241,10 +253,30 @@ export async function createApiApp() {
   if (ownerBootstrapToken.length < 32) {
     console.warn('[SecuFlow] OWNER_BOOTSTRAP_TOKEN이 없거나 32자 미만입니다. 최초 관리자 등록이 제한됩니다.');
   }
+  // 운영(Vercel)에서 DATABASE_URL도 명시적 데이터 디렉터리도 없으면 /tmp 휘발 저장으로
+  // 데이터가 사라지므로, 조용히 기동하지 않고 즉시 실패시킨다.
+  if ((process.env.VERCEL || process.env.NODE_ENV === 'production') && !process.env.DATABASE_URL && !process.env.SECUFLOW_DATA_DIR) {
+    throw new Error('DATABASE_URL이 필요합니다. 운영에서는 휘발성 저장을 허용하지 않습니다.');
+  }
   // 서버리스 콜드스타트마다 원격 KV 상태를 먼저 복원한 뒤 라우트를 등록한다
   await initializePersistence(db);
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  // 공개 가입 IP별 고정 창 카운터(인스턴스 단위). 서버리스에서는 인스턴스마다 따로
+  // 세므로 완전한 차단이 아닌 완화책이며, 핵심 통제는 공개 가입 기본 차단이다.
+  const signupHits = new Map<string, { count: number; start: number }>();
+  function signupRateLimited(req: Request): boolean {
+    const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? 'unknown').split(',')[0].trim();
+    const now = Date.now();
+    const rec = signupHits.get(ip);
+    if (!rec || now - rec.start > 3_600_000) {
+      signupHits.set(ip, { count: 1, start: now });
+      return false;
+    }
+    rec.count += 1;
+    return rec.count > 5; // 한 IP당 1시간에 5회까지 허용
+  }
 
   // 응답을 보내기 전에 상태 커밋을 끝내고, 실패하면 성공으로 응답하지 않는다
   app.use((_req: Request, res: Response, next: NextFunction) => {
@@ -315,15 +347,15 @@ export async function createApiApp() {
       return;
     }
     await clearLoginFailures(email);
-    res.json({ token: signSessionToken(member.id, db.tenant.id), member: toPublicMember(member) });
+    res.json({ token: signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
   });
 
-  // 로그아웃: 현재 Bearer 세션 토큰을 폐기하고 클라이언트 세션을 종료한다(U-04).
-  // 실제 토큰 폐기(무효화)는 멤버별 tokenVersion 도입 후 서버 세션 스토어와 연결한다.
+  // 로그아웃: 멤버의 tokenVersion을 올려 이미 발급된 모든 토큰을 서버에서 즉시 폐기한다.
   app.post('/api/auth/logout', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-    // requireAuth가 Bearer 서명·만료·회원 상태를 검증했으므로, 클라이언트에 토큰을 반드시
-    // 버리도록 안내하고 세션 스토어 무효화는 tokenVersion 도입 시점에 반영한다.
-    res.json({ ok: true });
+    const actor = req.currentMember!; // requireAuth가 검증한 현재 멤버다
+    actor.tokenVersion = (actor.tokenVersion ?? 0) + 1; // 다른 기기의 세션까지 함께 무효화한다
+    saveDatabase(db); // 변경된 버전을 영속 저장한다
+    res.json({ ok: true }); // 클라이언트는 응답 후 로컬 토큰을 지운다
   });
 
   // 개발 환경 전용 운영자 전환(프로덕션/Vercel에서는 비활성)
@@ -337,7 +369,7 @@ export async function createApiApp() {
       res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '멤버를 찾을 수 없습니다.' });
       return;
     }
-    res.json({ token: signSessionToken(member.id, db.tenant.id), member: toPublicMember(member) });
+    res.json({ token: signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
   });
 
   // 본인 비밀번호 변경(실제 계정 대상 — 새 비밀번호는 12자 이상)
@@ -429,6 +461,7 @@ export async function createApiApp() {
     member.passwordHash = hashPassword(newPassword);
     // 재설정 토큰으로 만든 비밀번호는 임시 자격증명 — 로그인 후 내설정에서 반드시 교체하게 한다.
     member.mustChangePassword = true;
+    member.tokenVersion = (member.tokenVersion ?? 0) + 1; // 이전에 발급된 모든 세션을 폐기한다
     saveDatabase(db);
     appendAuditRow(db, member.id, `${member.name} (${member.dept})`, '비밀번호재설정', '비밀번호 재설정 토큰으로 비밀번호 변경');
     res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 새 비밀번호로 변경해 주세요.' });
@@ -464,7 +497,7 @@ export async function createApiApp() {
     });
   });
 
-  // ── 자기 회원가입: 이메일/비밀번호로 임직원 계정 생성(관리자 승인 불필요) ──
+  // ── 가입: 공개 가입은 기본 차단. 최초 관리자(등록 코드)만 예외이며 임직원은 관리자가 등록한다 ──
   app.post('/api/auth/signup', (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -483,7 +516,7 @@ export async function createApiApp() {
       res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
       return;
     }
-    // 공개 회원가입은 기본 VIEWER. 최초 Owner는 환경변수 비밀값으로 명시적 부트스트랩한 경우에만 생성한다.
+    // 최초 Owner는 환경변수 비밀값(32자 이상)으로 명시적 부트스트랩한 경우에만 생성한다.
     const expectedBootstrap = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
     const supplied = Buffer.from(bootstrapToken, 'utf8');
     const expected = Buffer.from(expectedBootstrap, 'utf8');
@@ -511,6 +544,20 @@ export async function createApiApp() {
         code: 'BOOTSTRAP_REJECTED',
         message: '등록 코드가 올바르지 않거나 이미 관리자가 등록되어 있습니다.',
       });
+      return;
+    }
+    // 운영 기본값: 공개 가입 차단. 최초 관리자(등록 코드)만 예외이며,
+    // 임직원은 관리자가 조직·임직원 메뉴에서 초기 비밀번호를 발급한다.
+    if (!validBootstrap && process.env.ALLOW_PUBLIC_SIGNUP !== 'true') {
+      res.status(403).json({
+        code: 'SIGNUP_DISABLED',
+        message: '공개 가입은 지원하지 않습니다. 소속 조직의 관리자에게 계정 발급을 요청해 주세요.',
+      });
+      return;
+    }
+    // 공개 가입을 연 경우에도 같은 IP의 반복 가입을 1시간 5회로 제한한다.
+    if (!validBootstrap && signupRateLimited(req)) {
+      res.status(429).json({ code: 'RATE_LIMITED', message: '가입 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
       return;
     }
 
@@ -541,7 +588,7 @@ export async function createApiApp() {
       `신규 임직원 ${newMember.name}(${newMember.dept}) 가입 — 권한 등급 [${finalRole}]`
     );
     saveDatabase(db);
-    res.status(201).json({ token: signSessionToken(newMember.id, db.tenant.id), member: toPublicMember(newMember) });
+    res.status(201).json({ token: signSessionToken(newMember.id, db.tenant.id, newMember.tokenVersion ?? 0), member: toPublicMember(newMember) });
   });
 
   app.get('/api/workspace', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -697,6 +744,7 @@ export async function createApiApp() {
       target.passwordHash = hashPassword(password);
       // 관리자가 재발급한 비밀번호도 임시 자격증명이므로 변경을 강제한다.
       target.mustChangePassword = true;
+      target.tokenVersion = (target.tokenVersion ?? 0) + 1; // 대상 계정의 기존 세션을 즉시 폐기한다
     }
 
     // P1 (임직원 이력): 수정 전 값을 먼저 확보(이벤트 기록용)
@@ -2939,6 +2987,7 @@ export async function createApiApp() {
       m.passwordHash = hashPassword(password);
       // 일괄 재발급 비밀번호도 임시 자격증명 — 각 사용자가 내설정에서 교체해야 한다.
       m.mustChangePassword = true;
+      m.tokenVersion = (m.tokenVersion ?? 0) + 1; // 비밀번호 재발급 시 기존 세션을 함께 폐기한다
     }
     // (S1·S6) 일괄 비밀번호 변경은 민감 작업 — 누가·언제·몇 명에게 했는지 감사 로그에 기록한다.
     appendAuditRow(

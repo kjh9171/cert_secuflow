@@ -9,6 +9,7 @@ const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-approval-test-')
 process.env.SECUFLOW_DATA_DIR = tmpData;
 process.env.SESSION_SECRET = 'e'.repeat(48);
 process.env.OWNER_BOOTSTRAP_TOKEN = 'f'.repeat(40);
+process.env.ALLOW_PUBLIC_SIGNUP = 'true'; // 기존 회귀 테스트는 공개 가입 흐름을 사용한다
 process.env.VERCEL = '1';
 
 const { createApiApp } = await import('../server.ts');
