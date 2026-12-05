@@ -94,14 +94,16 @@ model Organization {
 }
 
 model User {
-  id           String      @id @default(uuid()) @db.Uuid
-  email        String      @unique
-  passwordHash String
-  name         String
-  phone        String?
-  createdAt    DateTime    @default(now()) @db.Timestamp(3)
-  orgMembers   OrgMember[]
-  auditLogs    AuditLog[]
+  id                 String      @id @default(uuid()) @db.Uuid
+  email              String      @unique
+  passwordHash       String
+  name               String
+  phone              String?
+  // 임시(초기·재설정) 비밀번호 상태: 내설정에서 변경할 때까지 API 접근을 제한한다.
+  mustChangePassword Boolean     @default(false)
+  createdAt          DateTime    @default(now()) @db.Timestamp(3)
+  orgMembers         OrgMember[]
+  auditLogs          AuditLog[]
 }
 
 model OrgMember {
@@ -113,6 +115,8 @@ model OrgMember {
   role            OrgMemberRole @default(MEMBER)
   status          MemberStatus  @default(ACTIVE)
   resignationDate DateTime?
+  // 서버 측 세션 폐기 카운터: 로그아웃·비밀번호 재설정 시 증가해 기존 JWT를 무효화한다.
+  tokenVersion    Int           @default(0)
   createdAt       DateTime      @default(now()) @db.Timestamp(3)
   updatedAt       DateTime      @updatedAt @db.Timestamp(3)
 
@@ -195,6 +199,43 @@ model Vulnerability {
   ismsControlCode   String?
 
   asset Asset @relation(fields: [assetId], references: [id])
+}
+
+// 비밀번호 재설정 토큰: 원문 대신 SHA-256 해시만 저장해 DB 유출 시 재사용을 막는다.
+model PasswordResetToken {
+  tokenHash String   @id
+  email     String
+  expiresAt DateTime @db.Timestamp(3)
+  createdAt DateTime @default(now()) @db.Timestamp(3)
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+// 운영사(설계 파트너) CRM: 운영 워크스페이스 전용 데이터.
+model DesignPartner {
+  id                      String   @id
+  tenantId                String
+  companyName             String
+  segment                 String
+  headcount               Int
+  contactRole             String
+  stage                   String
+  targetTier              String
+  wtpMonthlyManwon        Int
+  baselineTierPriceManwon Int
+  offboardingCasesTested  Int
+  approvalBlocksTriggered Int
+  preventedLeakRisks      Int
+  avgTimeSavedHours       Float
+  valueValidationScore    Int
+  interviewSummary        String
+  keyObjectionOrRequest   String
+  lastInterviewAt         String
+  createdAt               DateTime @default(now()) @db.Timestamp(3)
+  updatedAt               DateTime @updatedAt @db.Timestamp(3)
+
+  @@index([tenantId])
 }
 
 model AuditLog {

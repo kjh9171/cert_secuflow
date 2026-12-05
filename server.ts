@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { SignJWT, jwtVerify } from 'jose';
 import {
   clearLoginFailures,
   hashPassword,
@@ -7,7 +8,19 @@ import {
   toPublicMember,
   verifyPassword,
 } from './server/auth.ts';
-import { createAuthMember, findAuthMemberByEmail } from './server/repositories.ts';
+import {
+  consumePasswordResetToken,
+  createAuthMember,
+  createPasswordResetToken,
+  deleteDesignPartner,
+  findAuthMemberByEmail,
+  findAuthMemberById,
+  incrementAuthTokenVersion,
+  listDesignPartners,
+  updateAuthPassword,
+  updateAuthPasswordsForMembers,
+  upsertDesignPartner,
+} from './server/repositories.ts';
 import { isPrismaEnabled } from './server/prismaClient.ts';
 import { loadSessionSecret } from './server/session-secret.ts';
 import fs from 'node:fs';
@@ -115,22 +128,25 @@ interface AuthenticatedRequest extends Request {
   currentMember?: Member;
 }
 
-function signSessionToken(memberId: string, tenantId?: string, tokenVersion = 0): string {
-  const payload: SessionPayload = {
-    memberId,
-    iat: Date.now(),
-    exp: Date.now() + 1000 * 60 * 60 * 12,
+// jose(HS256 JWT) 서명 키. SESSION_SECRET 검증은 loadSessionSecret이 담당한다.
+const SESSION_KEY = new TextEncoder().encode(SESSION_SECRET);
+const SESSION_TTL = '12h';
+
+async function signSessionToken(memberId: string, tenantId?: string, tokenVersion = 0): Promise<string> {
+  return new SignJWT({
     tv: tokenVersion, // 현재 멤버의 세션 버전을 함께 봉인한다
     ...(tenantId ? { tenantId } : {}),
-  };
-  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = createHmac('sha256', SESSION_SECRET)
-    .update(encoded)
-    .digest('base64url');
-  return `${encoded}.${sig}`;
+  })
+    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setSubject(memberId)
+    .setIssuedAt()
+    .setExpirationTime(SESSION_TTL)
+    .sign(SESSION_KEY);
 }
 
-function verifySessionToken(token: string): SessionPayload | null {
+// 배포 전(2-part HMAC) 토큰 호환 검증: 최대 12시간 뒤 자연 만료되므로
+// 전환 기간에만 허용하고 신규 발급은 JWT로만 한다.
+function verifyLegacySessionToken(token: string): SessionPayload | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [encoded, sig] = parts;
@@ -156,17 +172,37 @@ function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
+async function verifySessionToken(token: string): Promise<SessionPayload | null> {
+  // 레거시 2-part 토큰은 전환 기간에만 검증한다.
+  if (token.split('.').length === 2) return verifyLegacySessionToken(token);
+  try {
+    const { payload } = await jwtVerify(token, SESSION_KEY, { algorithms: ['HS256'] });
+    const memberId = typeof payload.sub === 'string' ? payload.sub : '';
+    const exp = typeof payload.exp === 'number' ? payload.exp * 1000 : 0;
+    if (!memberId || exp < Date.now()) return null;
+    return {
+      memberId,
+      iat: typeof payload.iat === 'number' ? payload.iat * 1000 : 0,
+      exp,
+      tenantId: typeof payload.tenantId === 'string' ? payload.tenantId : undefined,
+      tv: typeof payload.tv === 'number' ? payload.tv : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 let db: PersistedDatabase = loadDatabase();
 
 // P0 (S4) 멀티테넌트 영속 복원: 레지스트리에 등록된 고객 테넌트를 전용 파일에서
 // 다시 로드해 재기동 시에도 데이터가 소실되지 않도록 한다.
 hydrateTenantStates();
 
-function requireAuth(
+async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({
@@ -176,7 +212,7 @@ function requireAuth(
     return;
   }
   const token = authHeader.slice('Bearer '.length).trim();
-  const payload = verifySessionToken(token);
+  const payload = await verifySessionToken(token);
   if (!payload) {
     res.status(401).json({
       code: 'INVALID_TOKEN',
@@ -203,8 +239,35 @@ function requireAuth(
     });
     return;
   }
-  const member = db.members.find((m) => m.id === payload.memberId);
-  if (!member || member.status === '퇴직완료') {
+  let member = db.members.find((m) => m.id === payload.memberId);
+  // Prisma가 계정 원본인 경우(서버리스 재기동·가입 직후 메모리 미적재) DB 기준으로 세션을 검증한다.
+  let effectiveStatus = member?.status;
+  let effectiveTokenVersion = member?.tokenVersion ?? 0;
+  let effectiveMustChangePassword = member?.mustChangePassword === true;
+  if (isPrismaEnabled()) {
+    const record = await findAuthMemberById(payload.memberId);
+    if (record) {
+      effectiveStatus = record.status as MemberStatus;
+      effectiveTokenVersion = record.tokenVersion;
+      effectiveMustChangePassword = record.mustChangePassword;
+      if (!member) {
+        // 메모리에 없는 Prisma 전용 계정도 인증을 통과할 수 있도록 최소 멤버 뷰를 만든다.
+        member = {
+          id: record.id,
+          name: record.name,
+          email: record.email,
+          dept: record.dept,
+          roleTitle: '임직원',
+          rbacRole: record.rbacRole as RbacRole,
+          status: record.status as MemberStatus,
+          passwordHash: record.passwordHash,
+          tokenVersion: record.tokenVersion,
+          mustChangePassword: record.mustChangePassword,
+        };
+      }
+    }
+  }
+  if (!member || effectiveStatus === '퇴직완료') {
     res.status(401).json({
       code: 'SESSION_REVOKED',
       message: '사용할 수 없는 계정입니다. 관리자에게 문의해 주세요.',
@@ -213,7 +276,7 @@ function requireAuth(
   }
   // 로그아웃·비밀번호 재설정으로 올라간 tokenVersion보다 낮은 토큰은
   // 만료 전이라도 거부한다(무상태 토큰에 서버 측 폐기 기능을 부여한다).
-  if ((payload.tv ?? 0) !== (member.tokenVersion ?? 0)) {
+  if ((payload.tv ?? 0) !== effectiveTokenVersion) {
     res.status(401).json({
       code: 'SESSION_REVOKED',
       message: '로그아웃되었거나 비밀번호가 변경된 세션입니다. 다시 로그인해 주세요.',
@@ -223,7 +286,7 @@ function requireAuth(
   // P0: 임시(초기·재설정) 비밀번호로 로그인한 사용자는 비밀번호를 바꾸기 전까지
   // 다른 데이터 접근을 차단한다. 워크스페이스 로드·비밀번호 변경·로그아웃만 예외로
   // 허용해 화면이 정상 뜨고 내설정 모달을 띄울 수 있게 한다.
-  if (member.mustChangePassword) {
+  if (effectiveMustChangePassword) {
     const path = req.path;
     const allowed =
       path === '/api/auth/password' ||
@@ -262,6 +325,15 @@ export async function createApiApp() {
   }
   // 서버리스 콜드스타트마다 원격 KV 상태를 먼저 복원한 뒤 라우트를 등록한다
   await initializePersistence(db);
+  // 운영사 CRM: Prisma 원장에 설계 파트너가 있으면 메모리 스냅샷을 DB 기준으로 복원한다.
+  if (isPrismaEnabled()) {
+    try {
+      const persistedPartners = await listDesignPartners();
+      if (persistedPartners.length > 0) db.designPartners = persistedPartners;
+    } catch (err) {
+      console.warn('[SecuFlow] 설계 파트너 복원 실패:', err);
+    }
+  }
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
@@ -311,10 +383,16 @@ export async function createApiApp() {
   app.use('/api/ai', (req: Request, res: Response, next: NextFunction) => {
     // 토큰의 memberId를 key로 사용(검증은 라우트의 requireAuth가 수행)
     const auth = req.headers.authorization ?? '';
-    const encoded = auth.startsWith('Bearer ') ? auth.slice(7).split('.')[0] : '';
+    // JWT(3-part)는 payload가 두 번째 세그먼트이고 sub에 memberId가 있다.
+    // 레거시(2-part) 토큰은 첫 세그먼트의 memberId를 사용한다(전환 기간 호환).
+    const parts = auth.startsWith('Bearer ') ? auth.slice(7).split('.') : [];
+    const encoded = parts.length === 3 ? parts[1] : parts[0] ?? '';
     let tokenMember = 'anonymous';
     try {
-      if (encoded) tokenMember = (JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { memberId?: string }).memberId ?? tokenMember;
+      if (encoded) {
+        const claims = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as { sub?: string; memberId?: string };
+        tokenMember = claims.sub ?? claims.memberId ?? tokenMember;
+      }
     } catch {
       tokenMember = 'anonymous';
     }
@@ -355,8 +433,14 @@ export async function createApiApp() {
           rbacRole: found.rbacRole as RbacRole,
           status: found.status as MemberStatus,
           passwordHash: found.passwordHash,
+          // 세션 폐기 카운터·임시 비밀번호 플래그를 응답과 토큰에 그대로 반영한다.
+          tokenVersion: found.tokenVersion,
+          mustChangePassword: found.mustChangePassword,
         };
-        res.json({ token: signSessionToken(member.id, db.tenant.id, 0), member: toPublicMember(member) });
+        res.json({
+          token: await signSessionToken(member.id, db.tenant.id, found.tokenVersion),
+          member: toPublicMember(member),
+        });
         return;
       }
       await recordLoginFailure(email);
@@ -371,19 +455,33 @@ export async function createApiApp() {
       return;
     }
     await clearLoginFailures(email);
-    res.json({ token: signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
+    res.json({ token: await signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
   });
 
   // 로그아웃: 멤버의 tokenVersion을 올려 이미 발급된 모든 토큰을 서버에서 즉시 폐기한다.
-  app.post('/api/auth/logout', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!; // requireAuth가 검증한 현재 멤버다
+    // Prisma 경로: DB의 tokenVersion도 올려 다른 인스턴스에서 재사용되는 것을 막는다.
+    // 폐기 저장에 실패하면 성공으로 응답하지 않는다(세션이 살아남는 것을 방지).
+    if (isPrismaEnabled()) {
+      try {
+        await incrementAuthTokenVersion(actor.id);
+      } catch (err) {
+        console.error('[SecuFlow] 로그아웃 세션 폐기 저장 실패:', err);
+        res.status(503).json({
+          code: 'STATE_WRITE_FAILED',
+          message: '세션 폐기를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        });
+        return;
+      }
+    }
     actor.tokenVersion = (actor.tokenVersion ?? 0) + 1; // 다른 기기의 세션까지 함께 무효화한다
     saveDatabase(db); // 변경된 버전을 영속 저장한다
     res.json({ ok: true }); // 클라이언트는 응답 후 로컬 토큰을 지운다
   });
 
   // 개발 환경 전용 운영자 전환(프로덕션/Vercel에서는 비활성)
-  app.post('/api/auth/impersonate', (req: Request, res: Response) => {
+  app.post('/api/auth/impersonate', async (req: Request, res: Response) => {
     if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
       res.status(404).json({ code: 'NOT_FOUND', message: '개발 환경에서만 사용할 수 있습니다.' });
       return;
@@ -393,11 +491,11 @@ export async function createApiApp() {
       res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '멤버를 찾을 수 없습니다.' });
       return;
     }
-    res.json({ token: signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
+    res.json({ token: await signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
   });
 
   // 본인 비밀번호 변경(실제 계정 대상 — 새 비밀번호는 12자 이상)
-  app.post('/api/auth/password', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const oldPassword = typeof req.body?.oldPassword === 'string' ? req.body.oldPassword : '';
     const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
@@ -409,7 +507,21 @@ export async function createApiApp() {
       res.status(401).json({ code: 'INVALID_PASSWORD', message: '현재 비밀번호가 일치하지 않습니다.' });
       return;
     }
-    actor.passwordHash = hashPassword(newPassword);
+    const passwordHash = hashPassword(newPassword);
+    // Prisma 경로: DB 해시·플래그를 먼저 갱신해야 재기동 후에도 새 비밀번호가 유지된다.
+    if (isPrismaEnabled()) {
+      try {
+        await updateAuthPassword(actor.id, passwordHash, { mustChangePassword: false });
+      } catch (err) {
+        console.error('[SecuFlow] 비밀번호 변경 저장 실패:', err);
+        res.status(503).json({
+          code: 'STATE_WRITE_FAILED',
+          message: '비밀번호를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        });
+        return;
+      }
+    }
+    actor.passwordHash = passwordHash;
     // 임시 비밀번호로 로그인한 경우: 변경 완료 시 강제 플래그를 해제한다.
     actor.mustChangePassword = false;
     saveDatabase(db);
@@ -424,13 +536,34 @@ export async function createApiApp() {
       res.status(400).json({ code: 'MISSING_EMAIL', message: '이메일을 입력해 주세요.' });
       return;
     }
-    const member = db.members.find((m) => m.email.toLowerCase() === email);
+    // 메모리 우선, 없으면 Prisma(서버리스 재기동 후 메모리 미적재) 계정을 조회한다.
+    let account:
+      | { email: string; name: string; dept: string; rbacRole: string; status: string }
+      | undefined = db.members.find((m) => m.email.toLowerCase() === email);
+    if (!account && isPrismaEnabled()) {
+      const record = await findAuthMemberByEmail(email);
+      if (record) {
+        account = {
+          email: record.email,
+          name: record.name,
+          dept: record.dept,
+          rbacRole: record.rbacRole,
+          status: record.status,
+        };
+      }
+    }
     // 계정 존재 여부를 숨기기 위해 항상 성공 응답
     let devToken: string | undefined;
-    if (member) {
-      const { generateResetToken, storeResetToken } = await import('./server/auth.ts');
-      const token = generateResetToken();
-      await storeResetToken(token, email);
+    if (account) {
+      let token: string;
+      if (isPrismaEnabled()) {
+        // Prisma 경로: 해시된 1회용 토큰을 DB에 저장한다.
+        token = await createPasswordResetToken(email);
+      } else {
+        const { generateResetToken, storeResetToken } = await import('./server/auth.ts');
+        token = generateResetToken();
+        await storeResetToken(token, email);
+      }
       // 실제 운영에서는 이메일로 토큰 링크 발송.
       // P0 (S9) 민감정보 로그 노출 금지: 토큰 전체가 아니라 앞 6자만 마스킹해 남긴다.
       console.log(`[Password Reset] ${email} -> token: ${token.slice(0, 6)}… (마스킹)`);
@@ -443,10 +576,10 @@ export async function createApiApp() {
       // 요청 처리는 계속 성공한다(sendTelegramAlert은 노오프 설계).
       await sendTelegramAlert(
         '🔐 [비밀번호 재설정 요청] SecuFlow\n' +
-          `이메일: ${member.email}\n` +
-          `성명: ${member.name} (${member.dept})\n` +
-          `권한 등급: ${member.rbacRole}\n` +
-          `계정 상태: ${member.status}\n\n` +
+          `이메일: ${account.email}\n` +
+          `성명: ${account.name} (${account.dept})\n` +
+          `권한 등급: ${account.rbacRole}\n` +
+          `계정 상태: ${account.status}\n\n` +
           '본인 확인 후 초기 비밀번호를 재설정해 사용자에게 전달하세요. 사용자가 로그인한 뒤 "내설정"에서 비밀번호 변경을 유도합니다.'
       );
     }
@@ -470,19 +603,61 @@ export async function createApiApp() {
       res.status(400).json({ code: 'WEAK_PASSWORD', message: '새 비밀번호는 12자 이상이어야 합니다.' });
       return;
     }
-    const { consumeResetToken } = await import('./server/auth.ts');
-    const email = await consumeResetToken(token);
+    // Prisma 토큰을 우선 소비하고, 전환 기간에는 레거시(Neon SQL) 토큰도 허용한다.
+    let email: string | null = isPrismaEnabled() ? await consumePasswordResetToken(token) : null;
+    if (!email) {
+      const { consumeResetToken } = await import('./server/auth.ts');
+      email = await consumeResetToken(token);
+    }
     if (!email) {
       res.status(400).json({ code: 'INVALID_TOKEN', message: '유효하지 않거나 만료된 토큰입니다.' });
       return;
     }
+    const passwordHash = hashPassword(newPassword);
     const member = db.members.find((m) => m.email.toLowerCase() === email);
+    // Prisma 전용 계정(메모리 미적재): DB에서 직접 비밀번호를 갱신하고 세션을 폐기한다.
+    if (!member && isPrismaEnabled()) {
+      const record = await findAuthMemberByEmail(email);
+      if (record) {
+        try {
+          await updateAuthPassword(record.id, passwordHash, {
+            mustChangePassword: true,
+            incrementTokenVersion: true,
+          });
+        } catch (err) {
+          console.error('[SecuFlow] 비밀번호 재설정 저장 실패:', err);
+          res.status(503).json({
+            code: 'STATE_WRITE_FAILED',
+            message: '비밀번호를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+          });
+          return;
+        }
+        appendAuditRow(db, record.id, `${record.name} (${record.dept})`, '비밀번호재설정', '비밀번호 재설정 토큰으로 비밀번호 변경');
+        res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 새 비밀번호로 변경해 주세요.' });
+        return;
+      }
+    }
     if (!member) {
       res.status(404).json({ code: 'MEMBER_NOT_FOUND', message: '계정을 찾을 수 없습니다.' });
       return;
     }
-    const { hashPassword } = await import('./server/auth.ts');
-    member.passwordHash = hashPassword(newPassword);
+    // Prisma 경로를 먼저 반영해, 실패 시 메모리만 바뀌는 부분 성공을 막는다.
+    if (isPrismaEnabled()) {
+      try {
+        await updateAuthPassword(member.id, passwordHash, {
+          mustChangePassword: true,
+          incrementTokenVersion: true,
+        });
+      } catch (err) {
+        console.error('[SecuFlow] 비밀번호 재설정 저장 실패:', err);
+        res.status(503).json({
+          code: 'STATE_WRITE_FAILED',
+          message: '비밀번호를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        });
+        return;
+      }
+    }
+    member.passwordHash = passwordHash;
     // 재설정 토큰으로 만든 비밀번호는 임시 자격증명 — 로그인 후 내설정에서 반드시 교체하게 한다.
     member.mustChangePassword = true;
     member.tokenVersion = (member.tokenVersion ?? 0) + 1; // 이전에 발급된 모든 세션을 폐기한다
@@ -501,17 +676,32 @@ export async function createApiApp() {
       res.status(400).json({ code: 'MISSING_EMAIL', message: '이메일을 입력해 주세요.' });
       return;
     }
-    const member = db.members.find((m) => m.email.toLowerCase() === email);
-    if (member) {
+    // 메모리 우선, 없으면 Prisma 계정을 조회한다(서버리스 재기동 대응).
+    let account:
+      | { email: string; name: string; dept: string; rbacRole: string; status: string }
+      | undefined = db.members.find((m) => m.email.toLowerCase() === email);
+    if (!account && isPrismaEnabled()) {
+      const record = await findAuthMemberByEmail(email);
+      if (record) {
+        account = {
+          email: record.email,
+          name: record.name,
+          dept: record.dept,
+          rbacRole: record.rbacRole,
+          status: record.status,
+        };
+      }
+    }
+    if (account) {
       // 관리자 알림: 계정 상세를 텔레그램으로 전달해, 관리자가 본인 확인 후 정보를
       // 전달하거나 초기 비밀번호를 재설정하도록 한다. 미발송(미설정 등)해도
       // 요청 처리는 계속 성공한다(sendTelegramAlert은 노오프 설계).
       await sendTelegramAlert(
         '🔎 [계정 조회 요청] SecuFlow\n' +
-          `이메일: ${member.email}\n` +
-          `성명: ${member.name} (${member.dept})\n` +
-          `권한 등급: ${member.rbacRole}\n` +
-          `계정 상태: ${member.status}\n\n` +
+          `이메일: ${account.email}\n` +
+          `성명: ${account.name} (${account.dept})\n` +
+          `권한 등급: ${account.rbacRole}\n` +
+          `계정 상태: ${account.status}\n\n` +
           '본인 확인 후 계정 정보를 전달하거나, 초기 비밀번호를 재설정해 사용자에게 전달하세요.'
       );
     }
@@ -616,7 +806,7 @@ export async function createApiApp() {
         status: createdPrisma.status as MemberStatus,
         passwordHash: createdPrisma.passwordHash,
       };
-      res.status(201).json({ token: signSessionToken(createdMember.id, db.tenant.id, 0), member: toPublicMember(createdMember) });
+      res.status(201).json({ token: await signSessionToken(createdMember.id, db.tenant.id, 0), member: toPublicMember(createdMember) });
       return;
     }
 
@@ -642,7 +832,7 @@ export async function createApiApp() {
       `신규 임직원 ${newMember.name}(${newMember.dept}) 가입 — 권한 등급 [${finalRole}]`
     );
     saveDatabase(db);
-    res.status(201).json({ token: signSessionToken(newMember.id, db.tenant.id, newMember.tokenVersion ?? 0), member: toPublicMember(newMember) });
+    res.status(201).json({ token: await signSessionToken(newMember.id, db.tenant.id, newMember.tokenVersion ?? 0), member: toPublicMember(newMember) });
   });
 
   app.get('/api/workspace', requireAuth, (req: AuthenticatedRequest, res: Response) => {
@@ -740,7 +930,7 @@ export async function createApiApp() {
   });
 
   // 멤버 정보 수정(관리자: MEMBER_WRITE) — 권한 등급·연락처·초기 비밀번호 변경 가능
-  app.put('/api/members/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/members/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -795,7 +985,24 @@ export async function createApiApp() {
         });
         return;
       }
-      target.passwordHash = hashPassword(password);
+      const passwordHash = hashPassword(password);
+      // Prisma 경로: DB 계정에 먼저 반영하고, 실패하면 메모리도 바꾸지 않는다.
+      if (isPrismaEnabled()) {
+        try {
+          await updateAuthPassword(target.id, passwordHash, {
+            mustChangePassword: true,
+            incrementTokenVersion: true,
+          });
+        } catch (err) {
+          console.error('[SecuFlow] 관리자 비밀번호 재발급 저장 실패:', err);
+          res.status(503).json({
+            code: 'STATE_WRITE_FAILED',
+            message: '비밀번호를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+          });
+          return;
+        }
+      }
+      target.passwordHash = passwordHash;
       // 관리자가 재발급한 비밀번호도 임시 자격증명이므로 변경을 강제한다.
       target.mustChangePassword = true;
       target.tokenVersion = (target.tokenVersion ?? 0) + 1; // 대상 계정의 기존 세션을 즉시 폐기한다
@@ -3021,7 +3228,7 @@ export async function createApiApp() {
     res.json({ id: state.tenant.id, name: state.tenant.name, plan: state.tenant.plan });
   });
 
-  app.put('/api/admin/tenants/:id/password', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/admin/tenants/:id/password', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -3037,8 +3244,23 @@ export async function createApiApp() {
       res.status(400).json({ code: 'WEAK_PASSWORD', message: '12자 이상의 비밀번호를 입력해 주세요.' });
       return;
     }
+    // bcrypt는 의도적으로 느리므로 한 번만 해시해 전체 멤버에 적용한다.
+    const bulkHash = hashPassword(password);
+    // Prisma 경로: 해당 테넌트 소속으로 DB에 존재하는 계정을 먼저 일괄 갱신·세션 폐기한다.
+    if (isPrismaEnabled()) {
+      try {
+        await updateAuthPasswordsForMembers(state.members.map((m) => m.id), bulkHash);
+      } catch (err) {
+        console.error('[SecuFlow] 일괄 비밀번호 재발급 저장 실패:', err);
+        res.status(503).json({
+          code: 'STATE_WRITE_FAILED',
+          message: '비밀번호를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        });
+        return;
+      }
+    }
     for (const m of state.members) {
-      m.passwordHash = hashPassword(password);
+      m.passwordHash = bulkHash;
       // 일괄 재발급 비밀번호도 임시 자격증명 — 각 사용자가 내설정에서 교체해야 한다.
       m.mustChangePassword = true;
       m.tokenVersion = (m.tokenVersion ?? 0) + 1; // 비밀번호 재발급 시 기존 세션을 함께 폐기한다
@@ -4287,7 +4509,7 @@ export async function createApiApp() {
     });
   });
 
-  app.post('/api/partners', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/partners', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'PARTNER_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -4386,6 +4608,16 @@ export async function createApiApp() {
       lastInterviewAt: new Date().toISOString().slice(0, 10),
     };
 
+    // Prisma 경로: 운영사 CRM 원장에 먼저 기록하고, 실패하면 메모리도 바꾸지 않는다.
+    if (isPrismaEnabled()) {
+      try {
+        await upsertDesignPartner(partner);
+      } catch (err) {
+        console.error('[SecuFlow] 설계 파트너 저장 실패:', err);
+        res.status(503).json({ code: 'STATE_WRITE_FAILED', message: '파트너를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+        return;
+      }
+    }
     db.designPartners.push(partner);
     appendAuditRow(
       db,
@@ -4398,7 +4630,7 @@ export async function createApiApp() {
     res.status(201).json({ partner, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.patch('/api/partners/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/partners/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'PARTNER_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -4410,6 +4642,8 @@ export async function createApiApp() {
       res.status(404).json({ code: 'NOT_FOUND', message: '설계 파트너를 찾을 수 없습니다.' });
       return;
     }
+    // Prisma 저장 실패 시 메모리 변경을 되돌리기 위한 스냅샷
+    const partnerBefore = { ...partner };
 
     const validStages: PartnerPilotStage[] = [
       '인터뷰대기',
@@ -4460,6 +4694,16 @@ export async function createApiApp() {
     }
     partner.lastInterviewAt = new Date().toISOString().slice(0, 10);
 
+    if (isPrismaEnabled()) {
+      try {
+        await upsertDesignPartner(partner);
+      } catch (err) {
+        Object.assign(partner, partnerBefore); // 부분 반영 방지
+        console.error('[SecuFlow] 설계 파트너 갱신 실패:', err);
+        res.status(503).json({ code: 'STATE_WRITE_FAILED', message: '파트너를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+        return;
+      }
+    }
     appendAuditRow(
       db,
       actor.id,
@@ -4471,7 +4715,7 @@ export async function createApiApp() {
     res.json({ partner, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.delete('/api/partners/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/partners/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'PARTNER_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -4482,6 +4726,16 @@ export async function createApiApp() {
     if (idx === -1) {
       res.status(404).json({ code: 'NOT_FOUND', message: '설계 파트너를 찾을 수 없습니다.' });
       return;
+    }
+    // Prisma 경로: DB 삭제가 성공한 뒤에만 메모리에서 제거한다.
+    if (isPrismaEnabled()) {
+      try {
+        await deleteDesignPartner(db.designPartners[idx].id);
+      } catch (err) {
+        console.error('[SecuFlow] 설계 파트너 삭제 실패:', err);
+        res.status(503).json({ code: 'STATE_WRITE_FAILED', message: '파트너를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+        return;
+      }
     }
     const [removed] = db.designPartners.splice(idx, 1);
 

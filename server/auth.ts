@@ -1,9 +1,12 @@
 // 인증 모듈: 비밀번호 해시/검증과 로그인 시도 제한을 한 곳에서 처리
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { neon } from '@neondatabase/serverless';
 import type { Member } from '../src/shared/types.ts';
 
 const DATABASE_URL = process.env.DATABASE_URL ?? '';
+// OWASP 권장 수준의 bcrypt work factor. 값이 높을수록 무차별 대입 비용이 커진다.
+const BCRYPT_ROUNDS = 12;
 let sql: ReturnType<typeof neon> | null = null;
 const memoryAttempts = new Map<string, { failures: number; windowStart: number }>();
 const MAX_FAILURES = 5;
@@ -14,16 +17,29 @@ function getSql() {
   return sql;
 }
 
-// 무작위 salt와 scrypt로 비밀번호 해시를 만들어 저장 문자열을 반환
+// bcrypt(salt 내장)로 비밀번호 해시를 만든다.
 export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const derived = scryptSync(password, salt, 64).toString('hex');
-  return `scrypt$${salt}$${derived}`;
+  return bcrypt.hashSync(password, BCRYPT_ROUNDS);
+}
+
+// 레거시(scrypt) 해시 여부: 배포 전 발급된 자격증명은 검증만 허용하고,
+// 다음 비밀번호 변경 시 bcrypt로 자연 전환한다.
+export function isLegacyPasswordHash(stored: string | undefined): boolean {
+  return Boolean(stored?.startsWith('scrypt$'));
 }
 
 // 저장된 해시가 없으면 검증하지 않는다(실제 가입·관리자 발급 계정만 허용)
 export function verifyPassword(password: string, stored: string | undefined): boolean {
   if (!stored) return false;
+  // 신규: bcrypt ($2a$/$2b$/$2y$)
+  if (stored.startsWith('$2a$') || stored.startsWith('$2b$') || stored.startsWith('$2y$')) {
+    try {
+      return bcrypt.compareSync(password, stored);
+    } catch {
+      return false;
+    }
+  }
+  // 레거시: scrypt (마이그레이션 기간 동안 검증만 지원, 신규 발급은 bcrypt)
   const [scheme, salt, hash] = stored.split('$');
   if (scheme !== 'scrypt' || !salt || !hash) return false;
   try {

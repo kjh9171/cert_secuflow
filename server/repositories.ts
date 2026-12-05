@@ -1,8 +1,14 @@
 // Prisma 기반 인증/멤버 리포지토리: DATABASE_URL이 설정된 경우 실DB(PostgreSQL)를 사용한다.
 // 기존 in-memory 저장소(store.ts)는 isPrismaEnabled()가 false일 때(로컬/테스트) 폴백으로 사용한다.
+import { createHash, randomBytes } from 'node:crypto';
 import { getPrismaClient, isPrismaEnabled } from './prismaClient.ts';
 import { verifyPassword, hashPassword } from './auth.ts';
-import { OrgMemberRole, PlanTier } from '@prisma/client';
+import { OrgMemberRole, PlanTier, Prisma } from '@prisma/client';
+import type { DesignPartner } from '../src/shared/types.ts';
+
+// 운영사 CRM(설계 파트너)은 특정 고객 테넌트가 아니라 플랫폼 공통 데이터다.
+const PLATFORM_TENANT = 'platform';
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 export interface AuthMemberRecord {
   id: string;
@@ -12,6 +18,10 @@ export interface AuthMemberRecord {
   rbacRole: string;
   status: string;
   passwordHash?: string;
+  // 서버 측 세션 폐기 카운터 (JWT의 tv 클레임과 비교)
+  tokenVersion: number;
+  // 임시 비밀번호 상태: 변경 전까지 다른 API 접근을 제한한다.
+  mustChangePassword: boolean;
 }
 
 function toMemberRecord(
@@ -21,7 +31,9 @@ function toMemberRecord(
   userPasswordHash: string | null,
   department: string,
   role: string,
-  status: string
+  status: string,
+  tokenVersion: number,
+  mustChangePassword: boolean
 ): AuthMemberRecord | null {
   if (!memberId) return null;
   return {
@@ -32,6 +44,8 @@ function toMemberRecord(
     rbacRole: role,
     status,
     passwordHash: userPasswordHash ?? undefined,
+    tokenVersion,
+    mustChangePassword,
   };
 }
 
@@ -52,7 +66,9 @@ export async function findAuthMemberByEmail(email: string): Promise<AuthMemberRe
     user.passwordHash,
     membership.department,
     membership.role,
-    membership.status
+    membership.status,
+    membership.tokenVersion,
+    user.mustChangePassword
   );
 }
 
@@ -72,7 +88,9 @@ export async function findAuthMemberById(memberId: string): Promise<AuthMemberRe
     membership.user.passwordHash,
     membership.department,
     membership.role,
-    membership.status
+    membership.status,
+    membership.tokenVersion,
+    membership.user.mustChangePassword
   );
 }
 
@@ -121,13 +139,15 @@ export async function createAuthMember(input: {
     user.passwordHash,
     member.department,
     member.role,
-    member.status
+    member.status,
+    member.tokenVersion,
+    user.mustChangePassword
   );
   if (!record) throw new Error('멤버 생성에 실패했습니다.');
   return record;
 }
 
-// 비밀번호 검증: Prisma 멤버 레코드에서 해시를 꺼내 scrypt 검증에 사용한다.
+// 비밀번호 검증: Prisma 멤버 레코드에서 해시를 꺼내 bcrypt/레거시 scrypt 검증에 사용한다.
 export async function verifyAuthMemberPassword(
   email: string,
   password: string
@@ -138,4 +158,177 @@ export async function verifyAuthMemberPassword(
   if (!ok) return { ok: false };
   const { passwordHash: _passwordHash, ...safe } = member;
   return { ok: true, member: safe };
+}
+
+// 로그아웃: 서버 측 세션 폐기 카운터를 원자적으로 증가시킨다.
+// Prisma에 없는(메모리 전용) 멤버는 null을 반환하고 메모리 경로가 처리한다.
+export async function incrementAuthTokenVersion(memberId: string): Promise<number | null> {
+  if (!isPrismaEnabled()) return null;
+  const prisma = getPrismaClient();
+  try {
+    const updated = await prisma.orgMember.update({
+      where: { id: memberId },
+      data: { tokenVersion: { increment: 1 } },
+      select: { tokenVersion: true },
+    });
+    return updated.tokenVersion;
+  } catch (err) {
+    // 레코드 없음(P2025)은 메모리 전용 계정이므로 폴백하고, 그 외 DB 오류는 호출자가 처리한다.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') return null;
+    throw err;
+  }
+}
+
+// 비밀번호 변경/재설정/관리자 재발급: 해시와 임시 플래그를 갱신하고,
+// 필요 시 tokenVersion까지 올려 기존 세션을 즉시 폐기한다.
+export async function updateAuthPassword(
+  memberId: string,
+  passwordHash: string,
+  options: { mustChangePassword?: boolean; incrementTokenVersion?: boolean } = {}
+): Promise<boolean> {
+  if (!isPrismaEnabled()) return false;
+  const prisma = getPrismaClient();
+  const membership = await prisma.orgMember.findUnique({
+    where: { id: memberId },
+    select: { userId: true },
+  });
+  if (!membership) return false;
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: membership.userId },
+      data: {
+        passwordHash,
+        ...(options.mustChangePassword !== undefined
+          ? { mustChangePassword: options.mustChangePassword }
+          : {}),
+      },
+    }),
+    ...(options.incrementTokenVersion
+      ? [
+          prisma.orgMember.update({
+            where: { id: memberId },
+            data: { tokenVersion: { increment: 1 } },
+          }),
+        ]
+      : []),
+  ]);
+  return true;
+}
+
+// 관리자 일괄 재발급: 해당 테넌트 멤버들의 비밀번호를 한 번에 갱신하고 세션을 폐기한다.
+export async function updateAuthPasswordsForMembers(
+  memberIds: string[],
+  passwordHash: string
+): Promise<number> {
+  if (!isPrismaEnabled() || memberIds.length === 0) return 0;
+  const prisma = getPrismaClient();
+  const memberships = await prisma.orgMember.findMany({
+    where: { id: { in: memberIds } },
+    select: { id: true, userId: true },
+  });
+  if (memberships.length === 0) return 0;
+  const ids = memberships.map((m) => m.id);
+  const userIds = memberships.map((m) => m.userId);
+  await prisma.$transaction([
+    prisma.user.updateMany({
+      where: { id: { in: userIds } },
+      data: { passwordHash, mustChangePassword: true },
+    }),
+    prisma.orgMember.updateMany({
+      where: { id: { in: ids } },
+      data: { tokenVersion: { increment: 1 } },
+    }),
+  ]);
+  return memberships.length;
+}
+
+// 비밀번호 재설정 토큰: 원문은 메일로만 전달하고 DB에는 SHA-256 해시만 저장한다.
+export async function createPasswordResetToken(email: string): Promise<string> {
+  if (!isPrismaEnabled()) throw new Error('Prisma 저장소가 비활성화되어 있습니다.');
+  const prisma = getPrismaClient();
+  const token = randomBytes(32).toString('hex');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const key = email.toLowerCase();
+  await prisma.passwordResetToken.deleteMany({ where: { email: key } }); // 기존 토큰 무효화
+  await prisma.passwordResetToken.create({
+    data: { tokenHash, email: key, expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS) },
+  });
+  return token;
+}
+
+// 토큰 소비: 1회용 삭제 후 만료 여부를 확인하고 이메일을 반환한다.
+export async function consumePasswordResetToken(token: string): Promise<string | null> {
+  if (!isPrismaEnabled()) return null;
+  const prisma = getPrismaClient();
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const row = await prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+  if (!row) return null;
+  await prisma.passwordResetToken.delete({ where: { tokenHash } }).catch(() => undefined);
+  if (row.expiresAt.getTime() < Date.now()) return null;
+  return row.email;
+}
+
+// ── 설계 파트너(운영사 CRM) Prisma 경로 ──
+
+export async function listDesignPartners(): Promise<DesignPartner[]> {
+  if (!isPrismaEnabled()) return [];
+  const prisma = getPrismaClient();
+  const rows = await prisma.designPartner.findMany({
+    where: { tenantId: PLATFORM_TENANT },
+    orderBy: { id: 'asc' },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    companyName: row.companyName,
+    segment: row.segment as DesignPartner['segment'],
+    headcount: row.headcount,
+    contactRole: row.contactRole,
+    stage: row.stage as DesignPartner['stage'],
+    targetTier: row.targetTier as DesignPartner['targetTier'],
+    wtpMonthlyManwon: row.wtpMonthlyManwon,
+    baselineTierPriceManwon: row.baselineTierPriceManwon,
+    offboardingCasesTested: row.offboardingCasesTested,
+    approvalBlocksTriggered: row.approvalBlocksTriggered,
+    preventedLeakRisks: row.preventedLeakRisks,
+    avgTimeSavedHours: row.avgTimeSavedHours,
+    valueValidationScore: row.valueValidationScore as DesignPartner['valueValidationScore'],
+    interviewSummary: row.interviewSummary,
+    keyObjectionOrRequest: row.keyObjectionOrRequest,
+    lastInterviewAt: row.lastInterviewAt,
+  }));
+}
+
+export async function upsertDesignPartner(partner: DesignPartner): Promise<void> {
+  if (!isPrismaEnabled()) return;
+  const prisma = getPrismaClient();
+  const data = {
+    tenantId: PLATFORM_TENANT,
+    companyName: partner.companyName,
+    segment: partner.segment,
+    headcount: partner.headcount,
+    contactRole: partner.contactRole,
+    stage: partner.stage,
+    targetTier: partner.targetTier,
+    wtpMonthlyManwon: partner.wtpMonthlyManwon,
+    baselineTierPriceManwon: partner.baselineTierPriceManwon,
+    offboardingCasesTested: partner.offboardingCasesTested,
+    approvalBlocksTriggered: partner.approvalBlocksTriggered,
+    preventedLeakRisks: partner.preventedLeakRisks,
+    avgTimeSavedHours: partner.avgTimeSavedHours,
+    valueValidationScore: partner.valueValidationScore,
+    interviewSummary: partner.interviewSummary,
+    keyObjectionOrRequest: partner.keyObjectionOrRequest,
+    lastInterviewAt: partner.lastInterviewAt,
+  };
+  await prisma.designPartner.upsert({
+    where: { id: partner.id },
+    create: { id: partner.id, ...data },
+    update: data,
+  });
+}
+
+export async function deleteDesignPartner(partnerId: string): Promise<void> {
+  if (!isPrismaEnabled()) return;
+  const prisma = getPrismaClient();
+  await prisma.designPartner.deleteMany({ where: { id: partnerId, tenantId: PLATFORM_TENANT } });
 }

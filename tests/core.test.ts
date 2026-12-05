@@ -86,14 +86,24 @@ test('AUDITOR는 읽기와 AI 사용만 허용되고 자산 쓰기는 차단된�
 });
 
 // 비밀번호 해시가 평문이 아니고 검증이 동작하는지(실제 계정 비밀번호 기준)
-test('scrypt 비밀번호 해시 검증', () => {
+test('bcrypt 비밀번호 해시 검증', () => {
   const testPassword = 'RealFlow!2026test';
   const hash = hashPassword(testPassword);
-  assert.ok(hash.startsWith('scrypt$'));
+  assert.match(hash, /^\$2[aby]\$/); // bcrypt (salt 내장)
   assert.ok(!hash.includes(testPassword));
   assert.equal(verifyPassword(testPassword, hash), true);
   assert.equal(verifyPassword('wrong', hash), false);
   assert.equal(verifyPassword(testPassword, undefined), false);
+});
+
+test('레거시 scrypt 해시는 전환 기간에 계속 검증된다', async () => {
+  const { randomBytes, scryptSync } = await import('node:crypto');
+  const password = 'LegacyFlow!2025test';
+  const salt = randomBytes(16).toString('hex');
+  const derived = scryptSync(password, salt, 64).toString('hex');
+  const legacy = `scrypt$${salt}$${derived}`;
+  assert.equal(verifyPassword(password, legacy), true);
+  assert.equal(verifyPassword('wrong', legacy), false);
 });
 
 test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () => {
