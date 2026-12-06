@@ -2,12 +2,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateAssetRisk, calculateSelfCheckStats } from '../src/shared/risk.ts';
-import { appendAuditRow, canPerform, computeAuditHash, verifyAuditChain } from '../server/store.ts';
+import { appendAuditRow, canPerform, computeAuditHash, mergeRemoteTenantState, verifyAuditChain } from '../server/store.ts';
 import { hashPassword, verifyPassword } from '../server/auth.ts';import { loadSessionSecret } from '../server/session-secret.ts';
 import type { PersistedDatabase } from '../server/store.ts';
 import type { AuditLogEntry, SelfCheckQuestion } from '../src/shared/types.ts';
 
 const cfg = { doaThreshold: 9, defaultThreat: 2 as const, highVulnCount: 2 };
+
+// 구 원격 상태(tenant.id 없음)를 그대로 병합하면 세션 테넌트 바인딩이 깨져 로그인 후 API가 거부된다.
+test('원격 상태 병합 시 누락된 tenant.id는 현재 테넌트로 보정된다', () => {
+  const target = { tenant: { id: 'secuflow', name: '내 회사', docPrefix: 'SEC' } } as unknown as PersistedDatabase;
+  const incoming = { tenant: { name: '고객사', docPrefix: 'CUS' }, members: [] } as unknown as PersistedDatabase;
+  const merged = mergeRemoteTenantState(target, incoming);
+  assert.equal(merged.tenant.id, 'secuflow'); // 누락 id 보정
+  assert.equal(merged.tenant.name, '고객사'); // 원격 값은 유지
+  assert.equal(merged.tenant.docPrefix, 'CUS');
+
+  const explicit = { tenant: { id: 'customer-a' } } as unknown as PersistedDatabase;
+  assert.equal(mergeRemoteTenantState(target, explicit).tenant.id, 'customer-a'); // 명시 id 우선
+});
 
 // T-05 성격: 위험 산식이 명세 BR-04~BR-07을 지키는지 검증
 test('위험도 = CIA × 위협 × 취약성, DoA 초과 판정', () => {

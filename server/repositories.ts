@@ -10,6 +10,14 @@ import type { DesignPartner } from '../src/shared/types.ts';
 const PLATFORM_TENANT = 'platform';
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
+// Prisma의 id 컬럼은 @db.Uuid다. JSON 저장소의 레거시 id(MEM-01 등)를 그대로 넘기면
+// Prisma가 예외를 던지므로, UUID 형식일 때만 Prisma를 조회한다(아니면 호출자가 JSON 폴백).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
 // 앱 RbacRole ↔ Prisma OrgMemberRole 변환.
 // 레거시 값(SECURITY_MANAGER/DEPT_HEAD/MEMBER)은 읽을 때 앱 역할로 정규화한다.
 const ORG_ROLE_TO_RBAC: Record<string, string> = {
@@ -120,7 +128,7 @@ export async function findAuthMemberById(
   memberId: string,
   tenantId?: string
 ): Promise<AuthMemberRecord | null> {
-  if (!isPrismaEnabled()) return null;
+  if (!isPrismaEnabled() || !isUuid(memberId)) return null;
   const prisma = getPrismaClient();
   const membership = await prisma.orgMember.findFirst({
     where: {
@@ -237,7 +245,7 @@ export async function verifyAuthMemberPassword(
 // 로그아웃: 서버 측 세션 폐기 카운터를 원자적으로 증가시킨다.
 // Prisma에 없는(메모리 전용) 멤버는 null을 반환하고 메모리 경로가 처리한다.
 export async function incrementAuthTokenVersion(memberId: string): Promise<number | null> {
-  if (!isPrismaEnabled()) return null;
+  if (!isPrismaEnabled() || !isUuid(memberId)) return null;
   const prisma = getPrismaClient();
   try {
     const updated = await prisma.orgMember.update({
@@ -260,7 +268,7 @@ export async function updateAuthPassword(
   passwordHash: string,
   options: { mustChangePassword?: boolean; incrementTokenVersion?: boolean } = {}
 ): Promise<boolean> {
-  if (!isPrismaEnabled()) return false;
+  if (!isPrismaEnabled() || !isUuid(memberId)) return false;
   const prisma = getPrismaClient();
   const membership = await prisma.orgMember.findUnique({
     where: { id: memberId },
@@ -294,10 +302,11 @@ export async function updateAuthPasswordsForMembers(
   memberIds: string[],
   passwordHash: string
 ): Promise<number> {
-  if (!isPrismaEnabled() || memberIds.length === 0) return 0;
+  const uuidIds = memberIds.filter(isUuid); // 레거시 JSON id(MEM-01 등)는 Prisma UUID가 아니다
+  if (!isPrismaEnabled() || uuidIds.length === 0) return 0;
   const prisma = getPrismaClient();
   const memberships = await prisma.orgMember.findMany({
-    where: { id: { in: memberIds } },
+    where: { id: { in: uuidIds } },
     select: { id: true, userId: true },
   });
   if (memberships.length === 0) return 0;

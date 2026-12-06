@@ -1452,6 +1452,21 @@ export function getActiveDatabase(): PersistedDatabase | null {
   return activeDb;
 }
 
+// 원격 상태는 파일 로드 경로의 정규화를 거치지 않는다. 구 데이터의 tenant에 id 등 필수 필드가
+// 없으면 세션 테넌트 바인딩(db.tenant.id)이 undefined가 되어 로그인 후 모든 API가 거부되므로,
+// 현재 메모리 테넌트를 기준으로 누락 필드만 보정한다.
+export function mergeRemoteTenantState(target: PersistedDatabase, incoming: PersistedDatabase): PersistedDatabase {
+  if (!incoming.tenant) return { ...incoming, tenant: target.tenant };
+  return {
+    ...incoming,
+    tenant: {
+      ...target.tenant,
+      ...incoming.tenant,
+      id: incoming.tenant.id ?? target.tenant.id,
+    },
+  };
+}
+
 // 서버 기동 시 원격 상태를 읽어 메모리 db에 반영하고 버전을 기억한다
 export async function initializePersistence(db: PersistedDatabase): Promise<void> {
   activeDb = db;
@@ -1459,7 +1474,7 @@ export async function initializePersistence(db: PersistedDatabase): Promise<void
     // DATABASE_URL이 없을 때 모듈 로드에서 예외가 나지 않도록 동적 import 사용
     const { initializeState } = await import('./state-sync.ts');
     const state = await initializeState(db);
-    Object.assign(db, state.db);
+    Object.assign(db, mergeRemoteTenantState(db, state.db));
     currentVersion = state.version;
   }
 }
@@ -1470,7 +1485,7 @@ export async function reloadState(db: PersistedDatabase): Promise<void> {
   const { loadLatest } = await import('./state-sync.ts');
   const latest = await loadLatest();
   if (!latest) return;
-  Object.assign(db, latest.db);
+  Object.assign(db, mergeRemoteTenantState(db, latest.db));
   currentVersion = latest.version;
   dirty = false;
 }

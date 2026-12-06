@@ -38,6 +38,12 @@ test(
       // 테넌트 격리: 다른 워크스페이스로 조회하면 계정이 보이지 않아야 한다.
       assert.equal(await repos.findAuthMemberByEmail(email, otherTenantId), null);
       assert.equal(await repos.findAuthMemberById(created.id, otherTenantId), null);
+
+      // 레거시 JSON 저장소 id(MEM-01 등)는 UUID가 아니므로 예외 없이 null이어야 한다.
+      assert.equal(await repos.findAuthMemberById('MEM-01'), null);
+      assert.equal(await repos.incrementAuthTokenVersion('MEM-01'), null);
+      assert.equal(await repos.updateAuthPassword('MEM-01', hashPassword('x')), false);
+      assert.equal(await repos.updateAuthPasswordsForMembers(['MEM-01'], hashPassword('x')), 0);
       assert.equal(await repos.countAuthMembers(tenantId), 1);
       assert.equal(await repos.countAuthMembers(otherTenantId), 0);
 
