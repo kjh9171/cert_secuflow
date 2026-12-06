@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { seedOwner } from './owner-seed.ts';
 
 // store.ts/server.ts 모듈 초기화 전에 환경을 고정한다(다른 테스트와 상태 격리).
 const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-pwflag-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData;
 process.env.SESSION_SECRET = 'c'.repeat(48);
-process.env.OWNER_BOOTSTRAP_TOKEN = 'b'.repeat(40);
 process.env.ALLOW_PUBLIC_SIGNUP = 'true'; // 기존 회귀 테스트는 공개 가입 흐름을 사용한다
 process.env.VERCEL = '1'; // import 시 3000번 포트 자동 기동 방지
+const seededOwner = seedOwner(tmpData);
 
 const serverModule = await import('../server.ts');
 const app = await serverModule.createApiApp();
@@ -41,12 +42,12 @@ const PASSWORD = 'TestPassword!2026';
 const TEMP_PASSWORD = 'TempPassword!2026';
 const NEW_PASSWORD = 'NewPassword!2026';
 
-// 최초 OWNER 부트스트랩
-const ownerRes = await api('POST', '/api/auth/signup', {
-  name: '김관리', email: 'owner@pwflag-test.co.kr', password: PASSWORD, dept: '경영팀',
-  bootstrapToken: process.env.OWNER_BOOTSTRAP_TOKEN,
+// OWNER 로그인 (관리자 계정은 seedOwner가 직접 기록한다)
+const ownerRes = await api('POST', '/api/auth/session', {
+  email: seededOwner.email,
+  password: seededOwner.password,
 });
-if (ownerRes.status !== 201) throw new Error(`OWNER 부트스트랩 실패: ${JSON.stringify(ownerRes.json)}`);
+if (ownerRes.status !== 200) throw new Error(`OWNER 로그인 실패: ${JSON.stringify(ownerRes.json)}`);
 const ownerToken = ownerRes.json.token as string;
 
 // 관리자가 초기 비밀번호를 발급한 임직원 생성

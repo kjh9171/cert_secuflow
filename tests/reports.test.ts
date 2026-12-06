@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { seedOwner } from './owner-seed.ts';
 
 const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-report-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData;
 process.env.SESSION_SECRET = 'i'.repeat(48);
-process.env.OWNER_BOOTSTRAP_TOKEN = 'j'.repeat(40);
 process.env.ALLOW_PUBLIC_SIGNUP = 'true'; // 기존 회귀 테스트는 공개 가입 흐름을 사용한다
 process.env.VERCEL = '1';
+const seededOwner = seedOwner(tmpData);
 
 const { createApiApp } = await import('../server.ts');
 const app = await createApiApp();
@@ -31,12 +32,12 @@ async function api(method: string, route: string, body?: unknown, token?: string
 }
 
 const PASSWORD = 'Report!2026Secure';
-const owner = await api('POST', '/api/auth/signup', {
-  name: '김보고', email: 'owner@report-test.co.kr', password: PASSWORD, dept: '보안팀',
-  bootstrapToken: process.env.OWNER_BOOTSTRAP_TOKEN,
+const owner = await api('POST', '/api/auth/session', {
+  email: seededOwner.email,
+  password: seededOwner.password,
 });
 const ownerToken = owner.json.token as string;
-if (owner.status !== 201) throw new Error(`부트스트랩 실패: ${JSON.stringify(owner.json)}`);
+if (owner.status !== 200) throw new Error(`OWNER 로그인 실패: ${JSON.stringify(owner.json)}`);
 
 const auditor = await api('POST', '/api/members', {
   name: '이감사', email: 'auditor@report-test.co.kr', dept: '감사팀', roleTitle: '감사',

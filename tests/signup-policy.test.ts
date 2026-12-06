@@ -1,18 +1,21 @@
 // 가입 정책·세션 폐기 회귀 테스트:
-// 공개 가입 기본 차단 / 최초 관리자 등록 코드 예외 / 로그아웃 즉시 폐기
+// 공개 가입 기본 차단 / 가입은 항상 VIEWER / 플랫폼 관리자 콘솔 분리 / 로그아웃 즉시 폐기
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { seedOwner } from './owner-seed.ts';
 
 // store.ts·server.ts 모듈 초기화 전에 환경을 고정한다(다른 테스트와 상태 격리).
 const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-signup-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData; // 실제 데이터와 섞이지 않도록 폴더를 지정한다
 process.env.SESSION_SECRET = 'a'.repeat(48); // 32자 이상 서명 키를 주입한다
-process.env.OWNER_BOOTSTRAP_TOKEN = 'b'.repeat(40); // 최초 관리자 등록 코드를 주입한다
 process.env.VERCEL = '1'; // 운영과 같은 보호 경로를 타도록 표시한다(포트 자동 기동도 막는다)
 delete process.env.ALLOW_PUBLIC_SIGNUP; // 기본 정책(공개 가입 차단)을 검증하려고 값을 지운다
+delete process.env.PLATFORM_ADMIN_EMAIL; // 관리자 시드 환경변수 간섭을 제거한다
+delete process.env.PLATFORM_ADMIN_PASSWORD;
+const seededOwner = seedOwner(tmpData, { email: 'owner@policy.test', password: 'Signup!Policy2026' });
 
 const { createApiApp } = await import('../server.ts'); // 환경변수 설정 뒤에 앱을 불러온다
 const app = await createApiApp(); // 라우트가 등록된 앱을 만든다
@@ -34,25 +37,75 @@ async function api(method: string, route: string, body?: unknown, token?: string
 
 const PASSWORD = 'Signup!Policy2026'; // 12자 이상 테스트 비밀번호다
 
-test('최초 관리자 등록 코드는 공개 가입 차단 상태에서도 동작한다', async () => { // 부트스트랩 예외 검증
-  const owner = await api('POST', '/api/auth/signup', { // 등록 코드와 함께 가입을 시도한다
-    name: '김관리', email: 'owner@policy.test', password: PASSWORD, dept: '보안팀', // 최초 관리자 정보다
-    bootstrapToken: process.env.OWNER_BOOTSTRAP_TOKEN, // 서버에 설정된 등록 코드를 제출한다
-  }); // 요청 종료
-  assert.equal(owner.status, 201); // 가입이 성공해야 한다
-  assert.equal((owner.json.member as { rbacRole: string }).rbacRole, 'OWNER'); // 권한은 OWNER여야 한다
-}); // 테스트 종료
-
-test('관리자가 있는 뒤에는 외부인의 공개 가입이 403으로 차단된다', async () => { // 기본 차단 검증
-  const res = await api('POST', '/api/auth/signup', { // 등록 코드 없이 가입을 시도한다
-    name: '외부인', email: 'stranger@policy.test', password: PASSWORD, dept: '?', // 임의 외부인 정보다
-  }); // 요청 종료
+test('회원가입은 관리자 등록 코드와 무관하게 403으로 차단된다 (기본 정책)', async () => { // 기본 차단 검증
+  const res = await api('POST', '/api/auth/signup', {
+    name: '외부인', email: 'stranger@policy.test', password: PASSWORD, dept: '?',
+  });
   assert.equal(res.status, 403); // 차단되어야 한다
   assert.equal(res.json.code, 'SIGNUP_DISABLED'); // 원인 코드가 명확해야 한다
-}); // 테스트 종료
+});
+
+test('가입 API는 OWNER를 만들 수 없고 항상 VIEWER로 생성한다 (공개 가입 허용 시)', async () => { // 권한 상승 차단
+  process.env.ALLOW_PUBLIC_SIGNUP = 'true';
+  try {
+    const res = await api('POST', '/api/auth/signup', {
+      name: '이용자', email: 'viewer@policy.test', password: PASSWORD, dept: '영업팀',
+      rbacRole: 'OWNER', // 클라이언트가 특권 역할을 요청해도
+      bootstrapToken: 'b'.repeat(40), // 임의의 등록 코드를 보내도
+    });
+    assert.equal(res.status, 201);
+    assert.equal((res.json.member as { rbacRole: string }).rbacRole, 'VIEWER'); // VIEWER로 제한되어야 한다
+  } finally {
+    delete process.env.ALLOW_PUBLIC_SIGNUP;
+  }
+});
+
+test('플랫폼 관리자 콘솔은 별도 저장소에서 관리자를 인증·관리한다', async () => { // 신뢰 경계 분리
+  process.env.PLATFORM_ADMIN_EMAIL = 'platform@policy.test';
+  process.env.PLATFORM_ADMIN_PASSWORD = 'Platform!2026';
+  const { createApiApp: createAdminApp } = await import('../server.ts');
+  const adminApp = await createAdminApp();
+  const adminServer = adminApp.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => adminServer.once('listening', () => resolve()));
+  const addr = adminServer.address();
+  if (!addr || typeof addr === 'string') throw new Error('테스트 서버 주소 오류');
+  const adminBase = `http://127.0.0.1:${addr.port}`;
+  try {
+    const loginRes = await fetch(`${adminBase}/api/platform-admin/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'platform@policy.test', password: 'Platform!2026' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const loginJson = (await loginRes.json()) as { token: string; admin: { role: string } };
+    assert.equal(loginJson.admin.role, 'SUPER_ADMIN');
+
+    // 관리자 토큰은 이용자/테넌트 API에 사용할 수 없다.
+    const workspaceRes = await fetch(`${adminBase}/api/workspace`, {
+      headers: { Authorization: `Bearer ${loginJson.token}` },
+    });
+    assert.equal(workspaceRes.status, 401);
+
+    // 관리자 목록 조회 + 신규 관리자 생성
+    const listRes = await fetch(`${adminBase}/api/platform-admin/admins`, {
+      headers: { Authorization: `Bearer ${loginJson.token}` },
+    });
+    assert.equal(listRes.status, 200);
+    const createRes = await fetch(`${adminBase}/api/platform-admin/admins`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${loginJson.token}` },
+      body: JSON.stringify({ email: 'ops@policy.test', name: '운영 관리자', password: 'OpsAdmin!2026', role: 'ADMIN' }),
+    });
+    assert.equal(createRes.status, 201);
+  } finally {
+    adminServer.close();
+    delete process.env.PLATFORM_ADMIN_EMAIL;
+    delete process.env.PLATFORM_ADMIN_PASSWORD;
+  }
+});
 
 test('로그아웃하면 같은 토큰이 서버에서 즉시 폐기된다', async () => { // 세션 폐기 검증
-  const login = await api('POST', '/api/auth/session', { email: 'owner@policy.test', password: PASSWORD }); // 로그인해 토큰을 받는다
+  const login = await api('POST', '/api/auth/session', { email: seededOwner.email, password: seededOwner.password }); // 로그인해 토큰을 받는다
   const token = login.json.token as string; // 발급된 토큰을 꺼낸다
   assert.equal((await api('GET', '/api/workspace', undefined, token)).status, 200); // 로그아웃 전에는 조회된다
   assert.equal((await api('POST', '/api/auth/logout', {}, token)).status, 200); // 로그아웃을 호출한다

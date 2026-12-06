@@ -125,9 +125,8 @@ test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () =
 test('공개 회원가입은 요청한 특권 역할과 무관하게 열람자 권한으로 제한된다', async () => {
   // 공개 가입은 기본 VIEWER이며, 멤버가 0명이고 일회성 부트스트랩 코드가 맞을 때만 OWNER를 허용한다.
   const source = await import('node:fs/promises').then((fs) => fs.readFile(new URL('../server.ts', import.meta.url), 'utf8'));
-  assert.match(source, /const finalRole: RbacRole = validBootstrap \? 'OWNER' : 'VIEWER'/);
-  assert.match(source, /db\.members\.length === 0/);
-  assert.match(source, /OWNER_BOOTSTRAP_TOKEN/);
+  // 가입 경로는 요청 역할을 무시하고 항상 VIEWER를 부여한다(관리자는 별도 콘솔에서만 생성).
+  assert.match(source, /const finalRole: RbacRole = 'VIEWER'/);
   assert.doesNotMatch(source, /!db\.members\.some\(\(m\) => m\.passwordHash\)/);
 });
 

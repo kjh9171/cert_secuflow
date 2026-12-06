@@ -100,3 +100,48 @@ test(
     }
   }
 );
+
+test(
+  'Prisma 플랫폼 관리자 저장소: 생성·조회·수정·세션폐기·삭제',
+  { skip: !TEST_DATABASE_URL && 'TEST_DATABASE_URL 미설정' },
+  async () => {
+    process.env.DATABASE_URL = TEST_DATABASE_URL;
+    const admins = await import('../server/platform-admins.ts');
+    const { verifyPassword } = await import('../server/auth.ts');
+
+    const email = `platform-${Date.now()}@example.com`;
+    const created = await admins.createPlatformAdmin({
+      email,
+      name: '검증 관리자',
+      password: 'Platform!2026',
+      role: 'ADMIN',
+    });
+    try {
+      assert.equal(created.role, 'ADMIN');
+      assert.equal(created.tokenVersion, 0);
+      assert.equal('passwordHash' in admins.toPublicPlatformAdmin(created), false);
+
+      const found = await admins.findPlatformAdminByEmail(email);
+      assert.ok(found);
+      assert.equal(verifyPassword('Platform!2026', found!.passwordHash), true);
+
+      // 상태 변경 + 비밀번호 재설정 시 세션 버전이 올라간다.
+      const updated = await admins.updatePlatformAdmin(created.id, {
+        status: 'DISABLED',
+        password: 'Changed!2026',
+      });
+      assert.equal(updated!.status, 'DISABLED');
+      assert.equal(updated!.tokenVersion, 1);
+      assert.equal(updated!.mustChangePassword, true);
+      assert.equal(verifyPassword('Changed!2026', updated!.passwordHash), true);
+
+      assert.equal(await admins.incrementPlatformAdminTokenVersion(created.id), 2);
+      await admins.recordPlatformAdminLogin(created.id);
+      const afterLogin = await admins.findPlatformAdminById(created.id);
+      assert.ok(afterLogin!.lastLoginAt);
+    } finally {
+      await admins.deletePlatformAdmin(created.id);
+    }
+    assert.equal(await admins.findPlatformAdminByEmail(email), null);
+  }
+);

@@ -4,14 +4,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { seedOwner } from './owner-seed.ts';
 
 // store.ts/server.ts의 모듈 레벨 초기화 전에 환경을 고정한다.
 const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-org-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData;
 process.env.SESSION_SECRET = 'a'.repeat(48);
-process.env.OWNER_BOOTSTRAP_TOKEN = 'b'.repeat(40);
 process.env.ALLOW_PUBLIC_SIGNUP = 'true'; // 기존 회귀 테스트는 공개 가입 흐름을 사용한다
 process.env.VERCEL = '1'; // import 시 3000번 포트 자동 기동 방지
+// owner가 소속된 부서를 미리 만들어 두어야 '보안팀' 신규 생성(201)을 검증할 수 있다.
+const seededOwner = seedOwner(tmpData, { dept: '경영팀' });
 
 const serverModule = await import('../server.ts');
 const store = await import('../server/store.ts');
@@ -41,12 +43,13 @@ async function api(method: string, route: string, body?: unknown, token?: string
 
 const PASSWORD = 'TestPassword!2026';
 
-// OWNER 부트스트랩: 멤버가 0명이고 환경변수 토큰이 일치할 때만 OWNER 생성
-const signup = await api('POST', '/api/auth/signup', {
-  name: '김관리', email: 'owner@org-test.co.kr', password: PASSWORD, dept: '경영팀',
-  bootstrapToken: process.env.OWNER_BOOTSTRAP_TOKEN,
+// OWNER 로그인: 관리자 계정은 seedOwner가 워크스페이스 상태에 직접 기록한다
+// (이용자 가입으로는 OWNER를 만들 수 없다).
+const signup = await api('POST', '/api/auth/session', {
+  email: seededOwner.email,
+  password: seededOwner.password,
 });
-if (signup.status !== 201) throw new Error(`OWNER 부트스트랩 실패: ${JSON.stringify(signup.json)}`);
+if (signup.status !== 200) throw new Error(`OWNER 로그인 실패: ${JSON.stringify(signup.json)}`);
 const ownerToken = signup.json.token as string;
 const ownerId = (signup.json.member as { id: string }).id;
 

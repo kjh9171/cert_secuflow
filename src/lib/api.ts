@@ -180,14 +180,14 @@ export function findAccount(email: string) {
   });
 }
 
-// 실제 자기 회원가입: 이메일+비밀번호(+이름/부서)로 임직원 계정 생성 후 자동 로그인
+// 이용자 회원가입: 이메일+비밀번호(+이름/부서)로 계정 생성 후 자동 로그인.
+// 플랫폼 관리자(OWNER)는 이 경로로 만들 수 없으며 별도 관리자 콘솔에서만 관리한다.
 export async function signup(payload: {
   name: string;
   email: string;
   password: string;
   dept: string;
   rbacRole: RbacRole;
-  bootstrapToken?: string;
 }) {
   const res = await request<{ token: string; member: Member }>('/api/auth/signup', {
     method: 'POST',

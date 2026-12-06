@@ -21,6 +21,19 @@ import {
   updateAuthPasswordsForMembers,
   upsertDesignPartner,
 } from './server/repositories.ts';
+import {
+  createPlatformAdmin,
+  deletePlatformAdmin,
+  findPlatformAdminByEmail,
+  findPlatformAdminById,
+  incrementPlatformAdminTokenVersion,
+  listPlatformAdmins,
+  recordPlatformAdminLogin,
+  seedPlatformAdminFromEnv,
+  toPublicPlatformAdmin,
+  updatePlatformAdmin,
+} from './server/platform-admins.ts';
+import type { PlatformAdminRecord, PlatformAdminRole } from './server/platform-admins.ts';
 import { isPrismaEnabled } from './server/prismaClient.ts';
 import { loadSessionSecret } from './server/session-secret.ts';
 import fs from 'node:fs';
@@ -177,6 +190,8 @@ async function verifySessionToken(token: string): Promise<SessionPayload | null>
   if (token.split('.').length === 2) return verifyLegacySessionToken(token);
   try {
     const { payload } = await jwtVerify(token, SESSION_KEY, { algorithms: ['HS256'] });
+    // 플랫폼 관리자 토큰은 이용자/테넌트 API에 사용할 수 없다(신뢰 경계 분리).
+    if (payload.scope === 'platform-admin') return null;
     const memberId = typeof payload.sub === 'string' ? payload.sub : '';
     const exp = typeof payload.exp === 'number' ? payload.exp * 1000 : 0;
     if (!memberId || exp < Date.now()) return null;
@@ -304,6 +319,86 @@ async function requireAuth(
   next();
 }
 
+interface PlatformAdminRequest extends Request {
+  currentPlatformAdmin?: PlatformAdminRecord;
+}
+
+// 플랫폼 관리자 전용 토큰: scope 클레임으로 이용자 세션과 신뢰 경계를 분리한다.
+async function signPlatformAdminToken(adminId: string, tokenVersion: number): Promise<string> {
+  return new SignJWT({ scope: 'platform-admin', tv: tokenVersion })
+    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setSubject(adminId)
+    .setIssuedAt()
+    .setExpirationTime(SESSION_TTL)
+    .sign(SESSION_KEY);
+}
+
+async function verifyPlatformAdminToken(token: string): Promise<{ adminId: string; tv: number } | null> {
+  try {
+    const { payload } = await jwtVerify(token, SESSION_KEY, { algorithms: ['HS256'] });
+    if (payload.scope !== 'platform-admin' || typeof payload.sub !== 'string') return null;
+    return { adminId: payload.sub, tv: typeof payload.tv === 'number' ? payload.tv : 0 };
+  } catch {
+    return null;
+  }
+}
+
+async function requirePlatformAdmin(
+  req: PlatformAdminRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith('Bearer ')) {
+    res.status(401).json({ code: 'UNAUTHORIZED', message: '플랫폼 관리자 인증이 필요합니다.' });
+    return;
+  }
+  const payload = await verifyPlatformAdminToken(authHeader.slice('Bearer '.length).trim());
+  if (!payload) {
+    res.status(401).json({ code: 'INVALID_TOKEN', message: '관리자 세션이 유효하지 않거나 만료되었습니다.' });
+    return;
+  }
+  let admin: PlatformAdminRecord | null;
+  try {
+    admin = await findPlatformAdminById(payload.adminId);
+  } catch (err) {
+    console.error('[SecuFlow] 플랫폼 관리자 조회 실패:', err);
+    res.status(503).json({ code: 'ADMIN_STORE_UNAVAILABLE', message: '관리자 저장소에 접근할 수 없습니다.' });
+    return;
+  }
+  if (!admin || admin.status !== 'ACTIVE') {
+    res.status(401).json({ code: 'SESSION_REVOKED', message: '사용할 수 없는 관리자 계정입니다.' });
+    return;
+  }
+  if ((payload.tv ?? 0) !== admin.tokenVersion) {
+    res.status(401).json({ code: 'SESSION_REVOKED', message: '로그아웃되었거나 비밀번호가 변경된 세션입니다.' });
+    return;
+  }
+  if (admin.mustChangePassword) {
+    const allowed =
+      req.path === '/api/platform-admin/password' ||
+      req.path === '/api/platform-admin/logout' ||
+      req.path === '/api/platform-admin/me';
+    if (!allowed) {
+      res.status(403).json({
+        code: 'PASSWORD_CHANGE_REQUIRED',
+        message: '보안을 위해 먼저 관리자 비밀번호를 변경해야 합니다.',
+      });
+      return;
+    }
+  }
+  req.currentPlatformAdmin = admin;
+  next();
+}
+
+function requireSuperAdmin(req: PlatformAdminRequest, res: Response): boolean {
+  if (req.currentPlatformAdmin?.role !== 'SUPER_ADMIN') {
+    res.status(403).json({ code: 'FORBIDDEN', message: 'SUPER_ADMIN 권한이 필요합니다.' });
+    return false;
+  }
+  return true;
+}
+
 function sendForbidden(res: Response, requiredDescription: string): void {
   res.status(403).json({
     code: 'FORBIDDEN',
@@ -313,11 +408,6 @@ function sendForbidden(res: Response, requiredDescription: string): void {
 
 // Express 앱 생성만 담당: Vercel 서버리스 함수와 로컬 서버가 동일한 라우트를 공유한다
 export async function createApiApp() {
-  // 서버 기동 시 OWNER_BOOTSTRAP_TOKEN 정책(32자 이상)을 점검해 최초 관리자 등록 경로를 즉시 인지한다(U-03).
-  const ownerBootstrapToken = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
-  if (ownerBootstrapToken.length < 32) {
-    console.warn('[SecuFlow] OWNER_BOOTSTRAP_TOKEN이 없거나 32자 미만입니다. 최초 관리자 등록이 제한됩니다.');
-  }
   // 운영(Vercel)에서 DATABASE_URL도 명시적 데이터 디렉터리도 없으면 /tmp 휘발 저장으로
   // 데이터가 사라지므로, 조용히 기동하지 않고 즉시 실패시킨다.
   if ((process.env.VERCEL || process.env.NODE_ENV === 'production') && !process.env.DATABASE_URL && !process.env.SECUFLOW_DATA_DIR) {
@@ -325,6 +415,8 @@ export async function createApiApp() {
   }
   // 서버리스 콜드스타트마다 원격 KV 상태를 먼저 복원한 뒤 라우트를 등록한다
   await initializePersistence(db);
+  // 플랫폼 관리자 저장소: 비어 있으면 환경변수로 최초 SUPER_ADMIN을 1회 생성한다.
+  await seedPlatformAdminFromEnv();
   // 운영사 CRM: Prisma 원장에 설계 파트너가 있으면 메모리 스냅샷을 DB 기준으로 복원한다.
   if (isPrismaEnabled()) {
     try {
@@ -711,13 +803,13 @@ export async function createApiApp() {
     });
   });
 
-  // ── 가입: 공개 가입은 기본 차단. 최초 관리자(등록 코드)만 예외이며 임직원은 관리자가 등록한다 ──
+  // ── 이용자 가입: 플랫폼 관리자(OWNER)는 가입으로 만들어지지 않는다.
+  //    관리자 계정은 분리된 플랫폼 관리자 콘솔(/api/platform-admin)에서만 관리한다.
   app.post('/api/auth/signup', async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const dept = typeof req.body?.dept === 'string' ? req.body.dept.trim() : '';
-    const bootstrapToken = typeof req.body?.bootstrapToken === 'string' ? req.body.bootstrapToken : '';
     if (!email || !password || !name) {
       res.status(400).json({ code: 'MISSING_FIELDS', message: '이메일, 비밀번호, 이름을 모두 입력해 주세요.' });
       return;
@@ -730,39 +822,10 @@ export async function createApiApp() {
       res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
       return;
     }
-    // 최초 Owner는 환경변수 비밀값(32자 이상)으로 명시적 부트스트랩한 경우에만 생성한다.
-    const expectedBootstrap = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
-    const supplied = Buffer.from(bootstrapToken, 'utf8');
-    const expected = Buffer.from(expectedBootstrap, 'utf8');
-    // 등록 코드 입력 여부와 서버 설정 유효성을 먼저 판단해, 잘못된 코드로 조용히 가입시키지 않게 함(U-03).
-    const bootstrapRequested = bootstrapToken.length > 0;
-    const bootstrapConfigured = expected.length >= 32;
-    const validBootstrap = db.members.length === 0
-      && bootstrapConfigured
-      && supplied.length === expected.length
-      && timingSafeEqual(supplied, expected);
-    const finalRole: RbacRole = validBootstrap ? 'OWNER' : 'VIEWER';
-
-    // 등록 코드를 입력했는데 서버에 설정이 없거나(32자 미만) 유효하지 않으면 열람자로 조용히
-    // 가입시키지 않고 명확한 오류를 반환해 운영자가 설정을 복구할 수 있게 안내함(U-03).
-    if (bootstrapRequested && !bootstrapConfigured) {
-      console.warn('[SecuFlow] OWNER_BOOTSTRAP_TOKEN이 없거나 32자 미만입니다.');
-      res.status(503).json({
-        code: 'BOOTSTRAP_NOT_CONFIGURED',
-        message: '초기 관리자 등록이 설정되지 않았습니다. 시스템 관리자에게 문의하세요.',
-      });
-      return;
-    }
-    if (bootstrapRequested && !validBootstrap) {
-      res.status(403).json({
-        code: 'BOOTSTRAP_REJECTED',
-        message: '등록 코드가 올바르지 않거나 이미 관리자가 등록되어 있습니다.',
-      });
-      return;
-    }
-    // 운영 기본값: 공개 가입 차단. 최초 관리자(등록 코드)만 예외이며,
-    // 임직원은 관리자가 조직·임직원 메뉴에서 초기 비밀번호를 발급한다.
-    if (!validBootstrap && process.env.ALLOW_PUBLIC_SIGNUP !== 'true') {
+    // 이용자 가입은 항상 최하위 권한(VIEWER)으로만 생성된다(권한 상승 차단).
+    const finalRole: RbacRole = 'VIEWER';
+    // 운영 기본값: 공개 가입 차단. 임직원은 조직 관리자가 초기 비밀번호를 발급한다.
+    if (process.env.ALLOW_PUBLIC_SIGNUP !== 'true') {
       res.status(403).json({
         code: 'SIGNUP_DISABLED',
         message: '공개 가입은 지원하지 않습니다. 소속 조직의 관리자에게 계정 발급을 요청해 주세요.',
@@ -770,7 +833,7 @@ export async function createApiApp() {
       return;
     }
     // 공개 가입을 연 경우에도 같은 IP의 반복 가입을 1시간 5회로 제한한다.
-    if (!validBootstrap && signupRateLimited(req)) {
+    if (signupRateLimited(req)) {
       res.status(429).json({ code: 'RATE_LIMITED', message: '가입 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
       return;
     }
@@ -834,6 +897,261 @@ export async function createApiApp() {
     saveDatabase(db);
     res.status(201).json({ token: await signSessionToken(newMember.id, db.tenant.id, newMember.tokenVersion ?? 0), member: toPublicMember(newMember) });
   });
+
+  // ── 플랫폼 관리자 콘솔 ──
+  // 이용자(User/OrgMember)와 분리된 PlatformAdmin 저장소만 사용한다(신뢰 경계 분리).
+  const adminRoute =
+    (handler: (req: PlatformAdminRequest, res: Response) => Promise<void>) =>
+    (req: Request, res: Response): void => {
+      void handler(req as PlatformAdminRequest, res).catch((err: unknown) => {
+        console.error('[SecuFlow] platform-admin 처리 실패:', err);
+        if (!res.headersSent) {
+          res.status(500).json({
+            code: 'PLATFORM_ADMIN_ERROR',
+            message: '관리자 저장소 처리 중 오류가 발생했습니다.',
+          });
+        }
+      });
+    };
+
+  app.post(
+    '/api/platform-admin/session',
+    adminRoute(async (req, res) => {
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      if (!email || !password) {
+        res.status(400).json({ code: 'INVALID_CREDENTIALS', message: '이메일과 비밀번호를 입력해 주세요.' });
+        return;
+      }
+      const lockKey = `platform-admin:${email}`;
+      if (await isLoginLocked(lockKey)) {
+        res.status(429).json({ code: 'LOGIN_LOCKED', message: '로그인 실패가 누적되어 15분간 잠겼습니다.' });
+        return;
+      }
+      const admin = await findPlatformAdminByEmail(email);
+      if (!admin || admin.status !== 'ACTIVE' || !verifyPassword(password, admin.passwordHash)) {
+        await recordLoginFailure(lockKey);
+        res.status(401).json({
+          code: 'INVALID_CREDENTIALS',
+          message: '이메일 또는 비밀번호가 올바르지 않습니다.',
+        });
+        return;
+      }
+      await clearLoginFailures(lockKey);
+      await recordPlatformAdminLogin(admin.id);
+      res.json({
+        token: await signPlatformAdminToken(admin.id, admin.tokenVersion),
+        admin: toPublicPlatformAdmin(admin),
+      });
+    })
+  );
+
+  app.post(
+    '/api/platform-admin/logout',
+    requirePlatformAdmin,
+    adminRoute(async (req, res) => {
+      const admin = req.currentPlatformAdmin!;
+      await incrementPlatformAdminTokenVersion(admin.id);
+      res.json({ ok: true });
+    })
+  );
+
+  app.get(
+    '/api/platform-admin/me',
+    requirePlatformAdmin,
+    adminRoute(async (req, res) => {
+      res.json({ admin: toPublicPlatformAdmin(req.currentPlatformAdmin!) });
+    })
+  );
+
+  // 본인 비밀번호 변경: 변경 시 tokenVersion이 올라가 현재 세션도 폐기된다.
+  app.post(
+    '/api/platform-admin/password',
+    requirePlatformAdmin,
+    adminRoute(async (req, res) => {
+      const admin = req.currentPlatformAdmin!;
+      const oldPassword = typeof req.body?.oldPassword === 'string' ? req.body.oldPassword : '';
+      const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+      if (newPassword.length < 12) {
+        res.status(400).json({ code: 'WEAK_PASSWORD', message: '새 비밀번호는 12자 이상이어야 합니다.' });
+        return;
+      }
+      if (!verifyPassword(oldPassword, admin.passwordHash)) {
+        res.status(401).json({ code: 'INVALID_PASSWORD', message: '현재 비밀번호가 일치하지 않습니다.' });
+        return;
+      }
+      await updatePlatformAdmin(admin.id, { password: newPassword, mustChangePassword: false });
+      res.json({ ok: true, message: '비밀번호가 변경되었습니다. 다시 로그인해 주세요.' });
+    })
+  );
+
+  app.get(
+    '/api/platform-admin/admins',
+    requirePlatformAdmin,
+    adminRoute(async (_req, res) => {
+      const admins = await listPlatformAdmins();
+      res.json({ admins: admins.map(toPublicPlatformAdmin) });
+    })
+  );
+
+  app.post(
+    '/api/platform-admin/admins',
+    requirePlatformAdmin,
+    adminRoute(async (req, res) => {
+      if (!requireSuperAdmin(req, res)) return;
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const role = req.body?.role as PlatformAdminRole | undefined;
+      if (!email || !name || !password) {
+        res.status(400).json({ code: 'MISSING_FIELDS', message: '이메일, 이름, 비밀번호를 모두 입력해 주세요.' });
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({ code: 'INVALID_EMAIL', message: '올바른 이메일 형식이 아닙니다.' });
+        return;
+      }
+      if (password.length < 12) {
+        res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
+        return;
+      }
+      if (role !== undefined && role !== 'SUPER_ADMIN' && role !== 'ADMIN') {
+        res.status(400).json({ code: 'INVALID_ROLE', message: '올바른 관리자 역할이 아닙니다.' });
+        return;
+      }
+      let created;
+      try {
+        created = await createPlatformAdmin({
+          email,
+          name,
+          password,
+          role: role ?? 'ADMIN',
+          mustChangePassword: true, // 초기 비밀번호는 본인이 변경하도록 강제한다.
+        });
+      } catch (err) {
+        if (err instanceof Error && err.message === 'DUPLICATE_EMAIL') {
+          res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 관리자 이메일입니다.' });
+          return;
+        }
+        throw err;
+      }
+      res.status(201).json({ admin: toPublicPlatformAdmin(created) });
+    })
+  );
+
+  app.patch(
+    '/api/platform-admin/admins/:id',
+    requirePlatformAdmin,
+    adminRoute(async (req, res) => {
+      if (!requireSuperAdmin(req, res)) return;
+      const actor = req.currentPlatformAdmin!;
+      const target = await findPlatformAdminById(req.params.id);
+      if (!target) {
+        res.status(404).json({ code: 'ADMIN_NOT_FOUND', message: '관리자를 찾을 수 없습니다.' });
+        return;
+      }
+      const name = typeof req.body?.name === 'string' ? req.body.name.trim() : undefined;
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : undefined;
+      const role = req.body?.role as PlatformAdminRole | undefined;
+      const status = req.body?.status as 'ACTIVE' | 'DISABLED' | undefined;
+      const password = typeof req.body?.password === 'string' ? req.body.password : undefined;
+      if (email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({ code: 'INVALID_EMAIL', message: '올바른 이메일 형식이 아닙니다.' });
+        return;
+      }
+      if (role !== undefined && role !== 'SUPER_ADMIN' && role !== 'ADMIN') {
+        res.status(400).json({ code: 'INVALID_ROLE', message: '올바른 관리자 역할이 아닙니다.' });
+        return;
+      }
+      if (status !== undefined && status !== 'ACTIVE' && status !== 'DISABLED') {
+        res.status(400).json({ code: 'INVALID_STATUS', message: '올바른 관리자 상태가 아닙니다.' });
+        return;
+      }
+      if (password !== undefined && password.length < 12) {
+        res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
+        return;
+      }
+      // 자기 자신의 권한·상태 변경 금지(자기승인 방지).
+      if (target.id === actor.id && (role !== undefined || status !== undefined)) {
+        res.status(403).json({
+          code: 'SELF_CHANGE_BLOCKED',
+          message: '본인 계정의 권한·상태는 변경할 수 없습니다.',
+        });
+        return;
+      }
+      // 마지막 활성 SUPER_ADMIN 보호: 강등·비활성화 시 관리 콘솔이 잠기는 것을 막는다.
+      if (target.role === 'SUPER_ADMIN' && target.status === 'ACTIVE') {
+        const admins = await listPlatformAdmins();
+        const activeSupers = admins.filter((a) => a.role === 'SUPER_ADMIN' && a.status === 'ACTIVE');
+        const losingSuper =
+          (role !== undefined && role !== 'SUPER_ADMIN') ||
+          (status !== undefined && status !== 'ACTIVE');
+        if (losingSuper && activeSupers.length <= 1) {
+          res.status(409).json({
+            code: 'LAST_SUPER_ADMIN',
+            message: '마지막 활성 SUPER_ADMIN은 강등하거나 비활성화할 수 없습니다.',
+          });
+          return;
+        }
+      }
+      let updated;
+      try {
+        updated = await updatePlatformAdmin(target.id, {
+          name,
+          email,
+          role,
+          status,
+          password,
+          ...(password ? { mustChangePassword: true } : {}),
+        });
+      } catch (err) {
+        if (err instanceof Error && err.message === 'DUPLICATE_EMAIL') {
+          res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 관리자 이메일입니다.' });
+          return;
+        }
+        throw err;
+      }
+      if (!updated) {
+        res.status(404).json({ code: 'ADMIN_NOT_FOUND', message: '관리자를 찾을 수 없습니다.' });
+        return;
+      }
+      res.json({ admin: toPublicPlatformAdmin(updated) });
+    })
+  );
+
+  app.delete(
+    '/api/platform-admin/admins/:id',
+    requirePlatformAdmin,
+    adminRoute(async (req, res) => {
+      if (!requireSuperAdmin(req, res)) return;
+      const actor = req.currentPlatformAdmin!;
+      if (req.params.id === actor.id) {
+        res.status(403).json({ code: 'SELF_DELETE_BLOCKED', message: '본인 계정은 삭제할 수 없습니다.' });
+        return;
+      }
+      const target = await findPlatformAdminById(req.params.id);
+      if (!target) {
+        res.status(404).json({ code: 'ADMIN_NOT_FOUND', message: '관리자를 찾을 수 없습니다.' });
+        return;
+      }
+      if (target.role === 'SUPER_ADMIN' && target.status === 'ACTIVE') {
+        const admins = await listPlatformAdmins();
+        if (admins.filter((a) => a.role === 'SUPER_ADMIN' && a.status === 'ACTIVE').length <= 1) {
+          res.status(409).json({
+            code: 'LAST_SUPER_ADMIN',
+            message: '마지막 활성 SUPER_ADMIN은 삭제할 수 없습니다.',
+          });
+          return;
+        }
+      }
+      const removed = await deletePlatformAdmin(target.id);
+      if (!removed) {
+        res.status(404).json({ code: 'ADMIN_NOT_FOUND', message: '관리자를 찾을 수 없습니다.' });
+        return;
+      }
+      res.json({ ok: true });
+    })
+  );
 
   app.get('/api/workspace', requireAuth, (req: AuthenticatedRequest, res: Response) => {
     // P0 (S7): 인증된 직원의 역할로 스냅샷을 만들어, 비OWNER는 재무·파트너 데이터가 마스킹된다.

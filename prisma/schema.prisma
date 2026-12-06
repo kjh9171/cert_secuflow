@@ -31,6 +31,17 @@ enum MemberStatus {
   RETIRED
 }
 
+// 플랫폼 관리자: 고객 테넌트 계정과 분리된 운영사 전용 자격증명.
+enum PlatformAdminRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum PlatformAdminStatus {
+  ACTIVE
+  DISABLED
+}
+
 enum AssetCategory {
   HARDWARE
   SOFTWARE
@@ -199,6 +210,21 @@ model Vulnerability {
   ismsControlCode   String?
 
   asset Asset @relation(fields: [assetId], references: [id])
+}
+
+// 플랫폼 관리자 계정: 이용자(User/OrgMember)와 완전히 분리된 운영사 관리 콘솔 자격증명.
+model PlatformAdmin {
+  id                 String              @id @default(uuid()) @db.Uuid
+  email              String              @unique
+  name               String
+  passwordHash       String
+  role               PlatformAdminRole   @default(ADMIN)
+  status             PlatformAdminStatus @default(ACTIVE)
+  tokenVersion       Int                 @default(0)
+  mustChangePassword Boolean             @default(false)
+  lastLoginAt        DateTime?           @db.Timestamp(3)
+  createdAt          DateTime            @default(now()) @db.Timestamp(3)
+  updatedAt          DateTime            @updatedAt @db.Timestamp(3)
 }
 
 // 비밀번호 재설정 토큰: 원문 대신 SHA-256 해시만 저장해 DB 유출 시 재사용을 막는다.

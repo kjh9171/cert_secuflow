@@ -142,7 +142,9 @@ flowchart LR
 |------|:-:|------|--------|
 | `DATABASE_URL` | 필수 | Neon Postgres 연결 문자열. 없으면 서버 기동/요청이 실패(휘발성 저장 금지) | — |
 | `SESSION_SECRET` | 필수 | 세션 HMAC 서명 키(32자 이상). 없거나 공개 데모 값이면 기동 거부(fail-closed) | — |
-| `OWNER_BOOTSTRAP_TOKEN` | 최초 Owner 생성 시 선택 | 32자 이상 일회성 초기 관리자 등록 코드. 최초 멤버가 0명일 때만 Owner 생성에 사용 | — |
+| `PLATFORM_ADMIN_EMAIL` | 최초 플랫폼 관리자 생성 시 선택 | 관리자 저장소가 비어 있을 때 1회 생성할 SUPER_ADMIN 이메일 | — |
+| `PLATFORM_ADMIN_PASSWORD` | 최초 플랫폼 관리자 생성 시 선택 | 위 계정의 초기 비밀번호(12자 이상). 생성 후 반드시 변경 | — |
+| `PLATFORM_ADMIN_NAME` | 선택 | 최초 플랫폼 관리자 표시 이름 | `플랫폼 관리자` |
 | `GEMINI_API_KEY` | AI 기능만 | Gemini API 키. 미설정 시 AI 엔드포인트 503 | — |
 | `TELEGRAM_BOT_TOKEN` | 비밀번호·계정 찾기 알림 | BotFather에서 발급한 봇 토큰. 미설정 시 알림 미발송(로그만 기록) | — |
 | `TELEGRAM_ADMIN_CHAT_ID` | 비밀번호·계정 찾기 알림 | 알림을 받을 관리자 채팅 ID. 미설정 시 알림 미발송 | — |
@@ -162,9 +164,12 @@ PORT=3001 npm run dev     # http://localhost:3001
 - 로그인은 **이메일 + 비밀번호**로만 가능하며, 로그인 후 `/api/auth/password`로 비밀번호를 변경하세요(12자 이상).
 - **공개 회원가입은 기본 차단**(`SIGNUP_DISABLED`)입니다. 임직원은 Owner가 `조직·임직원 > 임직원 등록`에서
   초기 비밀번호를 발급하고, 해당 사용자는 첫 로그인 시 내설정에서 비밀번호를 변경해야 합니다.
-- 최초 Owner를 만들려면 Vercel 환경변수 `OWNER_BOOTSTRAP_TOKEN`에 32자 이상 임의 값을 설정하고,
-  최초 가입 화면에 같은 값을 입력하세요. 최초 멤버 생성 후 해당 환경변수를 제거하거나 회전하세요.
-  이후 특권 역할은 인증된 Owner가 임직원 관리 화면에서 부여합니다.
+- **플랫폼 관리자(OWNER)는 이용자 가입으로 만들어지지 않습니다.** 관리자 계정은 분리된 관리자 저장소
+  (`PlatformAdmin`)에서 관리하며, 화면 하단의 `플랫폼 관리자 콘솔`(또는 `#platform-admin`)에서 로그인합니다.
+- 최초 SUPER_ADMIN은 `PLATFORM_ADMIN_EMAIL` + `PLATFORM_ADMIN_PASSWORD`(12자 이상)를 설정하고 서버를
+  기동하면 1회 생성됩니다. 생성 후 두 환경변수를 제거하고 콘솔에서 비밀번호를 변경하세요.
+- 이후 관리자 추가·수정·비활성화·삭제는 SUPER_ADMIN이 콘솔에서 수행하며, 마지막 활성 SUPER_ADMIN은
+  강등·삭제할 수 없습니다.
 - 공개 가입을 의도적으로 열어야 하는 경우에만 `ALLOW_PUBLIC_SIGNUP=true`를 설정하세요.
   이때 가입 권한은 `VIEWER`이며 IP당 1시간 5회로 제한됩니다(인스턴스 단위 완화책).
 
@@ -172,8 +177,8 @@ PORT=3001 npm run dev     # http://localhost:3001
 - GitHub `main` 푸시 시 자동 배포 (`buildCommand: npm run build`, `outputDirectory: dist`).
 - Vercel 대시보드 → Settings → Environment Variables에 `DATABASE_URL`, `SESSION_SECRET` 등록.
 - **운영에서는 `DATABASE_URL`이 없으면 서버가 기동을 거부**합니다(휘발 저장 `/tmp` 허용 안 함).
-- 최초 관리자용 `OWNER_BOOTSTRAP_TOKEN`(32자 이상)을 설정한 뒤, 최초 가입으로 Owner를 만들고
-  **해당 토큰을 제거·회전**하세요. 이후에는 가입 경로가 완전히 관리자 발급으로 돌아갑니다.
+- 최초 플랫폼 관리자는 `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD`로 1회 생성한 뒤
+  **두 값을 제거**하고 콘솔에서 비밀번호를 변경하세요. 가입 경로로는 관리자가 생성되지 않습니다.
 - `ALLOW_PUBLIC_SIGNUP`은 설정하지 않는 것이 기본(차단)입니다.
 
 ### 데이터베이스 스키마

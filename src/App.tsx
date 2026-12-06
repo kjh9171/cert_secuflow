@@ -43,6 +43,7 @@ import { OffboardingDrawer } from './components/OffboardingDrawer';
 import { OrganizationView } from './components/OrganizationView';
 import { OffboardingView } from './components/OffboardingView';
 import { OpsCenterView } from './components/OpsCenterView';
+import { PlatformAdminConsole } from './components/PlatformAdminConsole';
 import { PartnerGtmView } from './components/PartnerGtmView';
 import { PeriodStatsView } from './components/PeriodStatsView';
 import { PrintView } from './components/PrintView';
@@ -177,11 +178,15 @@ export default function App() {
   const [loginStage, setLoginStage] = useState<'email' | 'password'>('email');
   const [signupStage, setSignupStage] = useState<1 | 2>(1);
   const [showPassword, setShowPassword] = useState(false);
+  // 플랫폼 관리자 콘솔은 이용자 인증과 분리된 해시 경로(#platform-admin)로 진입한다.
+  const [adminConsoleOpen, setAdminConsoleOpen] = useState(
+    () => typeof window !== 'undefined' && window.location.hash === '#platform-admin'
+  );
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupDept, setSignupDept] = useState('');
-  const [signupBootstrapToken, setSignupBootstrapToken] = useState('');
+
 
   const [signingUp, setSigningUp] = useState(false);
 
@@ -236,6 +241,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // 해시 경로로 관리자 콘솔에 진입/이탈할 수 있게 동기화한다.
+  useEffect(() => {
+    const sync = () => setAdminConsoleOpen(window.location.hash === '#platform-admin');
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+
   // P1~P5 화면 공통: 서버 상태 재조회 후 워크스페이스 동기화
   const fetchWorkspaceAndSet = useCallback(async () => {
     setWorkspace(await fetchWorkspace());
@@ -288,7 +300,6 @@ export default function App() {
         password: signupPassword,
         dept: signupDept,
         rbacRole: 'VIEWER',
-        bootstrapToken: signupBootstrapToken || undefined,
       });
       applySessionMember(session.member);
       setWorkspace(await fetchWorkspace());
@@ -300,7 +311,7 @@ export default function App() {
     } finally {
       setSigningUp(false);
     }
-  }, [signupName, signupEmail, signupPassword, signupDept, signupBootstrapToken, applySessionMember]);
+  }, [signupName, signupEmail, signupPassword, signupDept, applySessionMember]);
 
   // 인증 폼 제출 라우터: 로그인은 이메일→비밀번호, 회원가입은 계정정보→소속정보 2단계로 진행한다.
   const handleAuthSubmit = useCallback(
@@ -937,6 +948,18 @@ export default function App() {
     </>
   );
 
+  // 플랫폼 관리자 콘솔: 이용자 인증과 완전히 분리된 화면을 먼저 렌더링한다.
+  if (adminConsoleOpen) {
+    return (
+      <PlatformAdminConsole
+        onExit={() => {
+          history.pushState(null, '', window.location.pathname);
+          setAdminConsoleOpen(false);
+        }}
+      />
+    );
+  }
+
   // 인증되지 않은 사용자에게는 보안 콘솔형 인증 화면을 보여 준다(자동 Owner 로그인 제거)
   if (!currentMember) {
     const isSignup = authMode === 'signup';
@@ -1224,20 +1247,9 @@ export default function App() {
                           className={fieldClass}
                         />
                       </label>
-                      <label className="block text-xs font-semibold text-body-strong">
-                        초기 관리자 등록 코드 (최초 관리자만)
-                        <input
-                          type="password"
-                          autoComplete="off"
-                          value={signupBootstrapToken}
-                          onChange={(e) => setSignupBootstrapToken(e.target.value)}
-                          placeholder="설정된 경우에만 입력"
-                          className={fieldClass}
-                        />
-                      </label>
                       <p className="text-[11px] leading-relaxed text-muted">
-                        공개 가입은 기본적으로 제한됩니다. 등록 코드가 유효하면 최초 관리자(OWNER)로,
-                        그 외에는 열람자 권한으로 생성됩니다.
+                        이용자 계정은 열람자 권한으로 생성됩니다. 플랫폼 관리자 계정은 별도 관리자
+                        콘솔에서만 발급·수정됩니다.
                       </p>
                       <div className="flex items-center gap-2">
                         <button
@@ -1287,8 +1299,18 @@ export default function App() {
             </div>
           </main>
 
-          <footer className="text-center text-[10px] tracking-wide text-slate-500">
-            © 2026 SecuFlow · ISMS-P 대응 통합 보안 거버넌스
+          <footer className="flex flex-col items-center gap-2 text-center text-[10px] tracking-wide text-slate-500">
+            <button
+              type="button"
+              onClick={() => {
+                window.location.hash = 'platform-admin';
+                setAdminConsoleOpen(true);
+              }}
+              className="text-slate-400 underline-offset-2 transition-colors hover:text-slate-200 hover:underline"
+            >
+              플랫폼 관리자 콘솔
+            </button>
+            <span>© 2026 SecuFlow · ISMS-P 대응 통합 보안 거버넌스</span>
           </footer>
         </div>
         {authAuxModals}
