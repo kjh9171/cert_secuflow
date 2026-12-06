@@ -187,6 +187,7 @@ export default function App() {
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupDept, setSignupDept] = useState('');
+  const [signupBootstrapToken, setSignupBootstrapToken] = useState('');
 
 
   const [signingUp, setSigningUp] = useState(false);
@@ -306,6 +307,7 @@ export default function App() {
         email: signupEmail,
         password: signupPassword,
         dept: signupDept,
+        bootstrapToken: signupBootstrapToken,
         rbacRole: 'VIEWER',
       });
       accountCreated = true;
@@ -1268,8 +1270,19 @@ export default function App() {
                           className={fieldClass}
                         />
                       </label>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        최초 관리자 등록 코드
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          value={signupBootstrapToken}
+                          onChange={(e) => setSignupBootstrapToken(e.target.value)}
+                          placeholder="최초 워크스페이스 생성 시 운영자가 발급한 코드"
+                          className={fieldClass}
+                        />
+                      </label>
                       <p className="text-[11px] leading-relaxed text-muted">
-                        워크스페이스의 첫 계정은 관리자(OWNER)로 생성됩니다. 이후 가입 계정은 열람자
+                        첫 계정은 운영자가 발급한 등록 코드가 있어야 관리자(OWNER)로 생성됩니다. 이후 가입 계정은 열람자
                         권한이며, 플랫폼 관리자 계정은 별도 관리자 콘솔에서만 발급·수정됩니다.
                       </p>
                       <div className="flex items-center gap-2">
