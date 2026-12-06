@@ -852,6 +852,23 @@ export async function createApiApp() {
     // (요청이 어떤 역할을 보내도 관리자로 승격되지 않는다).
     const isFirstMember = db.members.length === 0 && (await countAuthMembers()) === 0;
     const finalRole: RbacRole = isFirstMember ? 'OWNER' : 'VIEWER';
+    if (isFirstMember) {
+      const configuredToken = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
+      const suppliedToken = typeof req.body?.bootstrapToken === 'string' ? req.body.bootstrapToken : '';
+      const configuredBytes = Buffer.from(configuredToken, 'utf8');
+      const suppliedBytes = Buffer.from(suppliedToken, 'utf8');
+      const tokenIsValid =
+        configuredBytes.length >= 32 &&
+        configuredBytes.length === suppliedBytes.length &&
+        timingSafeEqual(configuredBytes, suppliedBytes);
+      if (!tokenIsValid) {
+        res.status(403).json({
+          code: 'OWNER_BOOTSTRAP_REQUIRED',
+          message: '최초 관리자 등록 코드가 필요합니다. 서비스 운영자에게 발급을 요청해 주세요.',
+        });
+        return;
+      }
+    }
     if (!isFirstMember && process.env.ALLOW_PUBLIC_SIGNUP !== 'true') {
       res.status(403).json({
         code: 'SIGNUP_DISABLED',
