@@ -334,7 +334,7 @@ export default function App() {
     } finally {
       setSigningUp(false);
     }
-  }, [signupName, signupEmail, signupPassword, signupDept, applySessionMember]);
+  }, [signupName, signupEmail, signupPassword, signupDept, signupBootstrapToken, applySessionMember]);
 
   // 인증 폼 제출 라우터: 로그인은 이메일→비밀번호, 회원가입은 계정정보→소속정보 2단계로 진행한다.
   const handleAuthSubmit = useCallback(
