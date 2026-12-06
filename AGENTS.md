@@ -3,24 +3,33 @@
 ## Commands
 
 - 타입 검사: `npm run lint` → `tsc --noEmit` (ESLint 아님)
-- 테스트: `npm test` → `tsx --test tests/*.test.ts`
-- 빌드: `npm run build` → `vite build` (~699 kB / gzip ~165 kB, chunk 분할 경고는 기록된 P2 과제)
-- 서버: `npm run dev` → `tsx server.ts`
+- 전체 테스트: `npm test` → `tsx --test tests/*.test.ts`
+- 단일 테스트: `npx tsx --test tests/core.test.ts`
+- 빌드: `npm run build` → `vite build` (~695 kB / gzip ~165 kB, chunk 분할 경고는 기록된 P2 과제)
+- 서버: `npm run dev` → `tsx server.ts` (기본 포트 3000, `PORT`로 변경)
+- `.env`는 서버가 자동 로드하지 않는다(dotenv 미사용). `SESSION_SECRET=... npm run dev`처럼 셸에서 export 한다.
+- `SESSION_SECRET`(32자 이상, 공개 데모 값 금지)이 없으면 서버는 기동을 거부한다(fail-closed).
 
-## Tests — 필수 사전 세팅 (모듈 동적 import 전에 적용)
+## Tests — 모듈 동적 import 전에 세팅
 
-- `SECUFLOW_DATA_DIR`(임시 dir), `SESSION_SECRET`(32자 이상), `VERCEL=1`(서버 자동 기동 차단)을 각 테스트 파일 최상단에서 세팅 후 `server.ts`를 동적 import 한다. OWNER 계정이 필요하면 `tests/owner-seed.ts`의 `seedOwner(tmpData)`로 상태 파일에 직접 기록하고 `/api/auth/session`으로 로그인한다(가입으로는 OWNER 생성 불가).
-- 패턴을 어기면 테스트 격리(tmpData, 세션 시크릿, 부트스트랩 토큰)가 깨질 수 있음.
+- 각 테스트 파일 최상단에서 `SECUFLOW_DATA_DIR`(임시 dir), `SESSION_SECRET`(32자 이상), 필요 시 `VERCEL=1`(서버 자동 기동 차단)을 세팅한 뒤 `server.ts`를 동적 import 한다. `store.ts`가 import 시점에 DATA_DIR을 확정하므로 순서를 지켜야 한다.
+- OWNER 계정이 필요하면 `tests/owner-seed.ts`의 `seedOwner(tmpData)`로 상태 파일에 직접 기록하고 `/api/auth/session`으로 로그인한다. 가입 API는 OWNER를 만들 수 없고 항상 VIEWER다.
+- `tests/prisma-repositories.test.ts`는 `TEST_DATABASE_URL`이 없으면 skip 된다. 마이그레이션이 적용된 PostgreSQL로 실행: `TEST_DATABASE_URL=postgresql://... npx tsx --test tests/prisma-repositories.test.ts`.
+- 공개 가입 흐름을 쓰는 테스트는 `ALLOW_PUBLIC_SIGNUP=true`를 세팅한다(기본은 차단).
 
 ## Verified runtime/security policy (server.ts)
 
 - 공개 가입 기본 차단: `ALLOW_PUBLIC_SIGNUP !== 'true'` → `403 SIGNUP_DISABLED`.
-- 이용자 가입(`/api/auth/signup`)은 항상 VIEWER만 생성한다. 플랫폼 관리자(OWNER)는 분리된 `PlatformAdmin` 저장소(관리자 콘솔 `#platform-admin`)에서만 관리하며, 최초 SUPER_ADMIN은 `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD`로 1회 생성 후 환경변수 제거.
+- 플랫폼 관리자(OWNER)는 이용자와 분리된 `PlatformAdmin` 저장소의 관리자 콘솔(`#platform-admin`)에서만 관리한다. 최초 SUPER_ADMIN은 `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD`(12자 이상)로 1회 생성 후 환경변수를 제거한다.
 - 로그아웃 / 비밀번호 재설정 / 관리자 재발급 / 일괄 재발급 시 멤버 `tokenVersion` 증가 → 기존 Bearer 토큰 즉시 401 (`SESSION_REVOKED`).
 - 임시 비밀번호(`mustChangePassword`) 로그인 후 허용 경로는 `/api/auth/password`, `/api/auth/logout`, `/api/workspace`뿐 (그 외 403 `PASSWORD_CHANGE_REQUIRED`).
 - Vercel/운영(`NODE_ENV=production`)에서 `DATABASE_URL`·`SECUFLOW_DATA_DIR` 없으면 서버 기동 거부(휘발 저장 금지).
+- 인증: jose JWT(HS256) + bcryptjs. 플랫폼 관리자 토큰은 `scope: platform-admin` 클레임으로 분리되어 이용자 API에서 401, 반대도 401. 레거시 scrypt 해시와 2-part HMAC 토큰 검증은 전환 기간 호환용이므로 임의로 제거하지 말 것.
 
 ## Structure notes (verified)
 
-- 진입점: `server.ts`(Express API + 로컬 dev + Vercel 서버리스), `src/`(React SPA), `server/`(auth/store/ai/notify 등), `src/shared/types.ts`(공용 타입).
+- 진입점: `server.ts`(Express API + 로컬 dev 시작 + Vercel 서버리스), `api/[...path].ts`(Vercel 핸들러), `src/`(React SPA), `server/`(auth/store/ai/notify/prisma 등), `src/shared/types.ts`(공용 타입).
+- 상태 저장: `SECUFLOW_DATA_DIR`(기본 `data/`, gitignore) 아래 `secuflow-db.json`, 테넌트별 `secuflow-db.<tenantId>.json` + 레지스트리 `secuflow-tenants.json`, 플랫폼 관리자는 `platform-admins.json`.
+- `DATABASE_URL`이 있으면 인증·플랫폼 관리자·CRM 등 일부 경로만 Prisma(PostgreSQL)를 쓰고, 나머지 업무 상태는 여전히 JSON 저장소를 쓴다. 스키마 변경은 `prisma migrate dev`, 배포는 `npm run db:migrate:deploy`.
 - 멀티테넌트: 활성 테넌트 전환 시 전용 상태 파일 저장, 세션 토큰 `tenantId` 바인딩(레거시 토큰은 시드 tenant `secuflow`에서만 유효).
+- 디자인 토큰: `src/index.css`의 `@theme`(`bg-brand`, `text-ink`, `border-line`, `bg-navy` 등). 새 UI는 `bg-[#...]`/`indigo-*`/`slate-*` 원시값 대신 토큰을 사용한다.
