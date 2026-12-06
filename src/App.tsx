@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bell,
   Building2,
   Calendar,
   CheckCircle2,
   ChevronsUpDown,
+  Eye,
+  EyeOff,
   FileCheck2,
   KeyRound,
+  LockKeyhole,
   Menu,
   Printer,
   Scale,
@@ -168,6 +173,10 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  // 이메일 우선 로그인 · 2단계 회원가입을 위한 단계 상태
+  const [loginStage, setLoginStage] = useState<'email' | 'password'>('email');
+  const [signupStage, setSignupStage] = useState<1 | 2>(1);
+  const [showPassword, setShowPassword] = useState(false);
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
@@ -293,6 +302,50 @@ export default function App() {
     }
   }, [signupName, signupEmail, signupPassword, signupDept, signupBootstrapToken, applySessionMember]);
 
+  // 인증 폼 제출 라우터: 로그인은 이메일→비밀번호, 회원가입은 계정정보→소속정보 2단계로 진행한다.
+  const handleAuthSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      setLoadError(null);
+      if (authMode === 'login') {
+        if (loginStage === 'email') {
+          if (!loginEmail.trim()) {
+            setLoadError('업무용 이메일을 입력해 주세요.');
+            return;
+          }
+          setLoginStage('password');
+          return;
+        }
+        void handleLogin(e);
+        return;
+      }
+      if (signupStage === 1) {
+        if (!signupName.trim() || !signupEmail.trim()) {
+          setLoadError('이름과 업무용 이메일을 입력해 주세요.');
+          return;
+        }
+        if (signupPassword.length < 12) {
+          setLoadError('비밀번호는 12자 이상이어야 합니다.');
+          return;
+        }
+        setSignupStage(2);
+        return;
+      }
+      void handleSignup(e);
+    },
+    [
+      authMode,
+      loginStage,
+      loginEmail,
+      signupStage,
+      signupName,
+      signupEmail,
+      signupPassword,
+      handleLogin,
+      handleSignup,
+    ]
+  );
+
   // 로그아웃: 서버 세션을 종료하고 클라이언트 인증 상태를 로그인 화면으로 되돌린다(U-04).
   const handleLogout = useCallback(async () => {
     try {
@@ -304,6 +357,10 @@ export default function App() {
     setCurrentMember(null);
     setWorkspace(null);
     setAuthMode('login');
+    setLoginStage('email');
+    setSignupStage(1);
+    setLoginPassword('');
+    setShowPassword(false);
     setLoadError(null);
   }, []);
 
@@ -880,222 +937,359 @@ export default function App() {
     </>
   );
 
-  // 인증되지 않은 사용자에게는 로그인/회원가입 화면만 보여 준다(자동 Owner 로그인 제거)
+  // 인증되지 않은 사용자에게는 보안 콘솔형 인증 화면을 보여 준다(자동 Owner 로그인 제거)
   if (!currentMember) {
     const isSignup = authMode === 'signup';
+    const switchMode = (mode: 'login' | 'signup') => {
+      setAuthMode(mode);
+      setLoadError(null);
+      setLoginStage('email');
+      setLoginPassword('');
+      setSignupStage(1);
+      setShowPassword(false);
+    };
+    const stepLabel = isSignup
+      ? `STEP ${signupStage} / 2`
+      : loginStage === 'email'
+        ? 'STEP 1 / 2'
+        : 'STEP 2 / 2';
+    const fieldClass =
+      'mt-1.5 w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand-ring/60 focus:outline-none';
+
     return (
-      <div className="min-h-screen bg-app flex flex-col lg:flex-row">
-        {/* 좌측: 서비스 브랜딩 패널 — Deep Slate Navy + 미세 도트 그리드 (Production B2B) */}
-        <div className="hidden lg:flex lg:w-1/2 bg-navy text-white flex-col justify-between p-10 sm:p-12 relative overflow-hidden">
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-50"
-            style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.16) 1px, transparent 0)' }}
-          />
-          <div className="relative">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-brand" />
-              <span className="text-xs font-bold tracking-[0.2em] text-muted">SECUFLOW</span>
-            </div>
-            <h2 className="mt-8 text-2xl font-bold leading-snug text-white">
-              정보자산과 퇴직자 통제, 감사 증적까지 한 워크스페이스에서
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted">
-              정보자산(CIA) · 섀도우 IT · 퇴직자 보안 통제 · ISMS-P 운영명세서를 하나의 B2B 보안
-              거버넌스 플랫폼에서 통합 운영합니다.
-            </p>
-          </div>
-          <div className="relative space-y-4">
-            <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-3">
-              <p className="text-[10px] font-semibold tracking-widest text-muted">GOVERNED WORKSPACE</p>
-              <p className="mt-1 text-sm font-semibold text-white">조직 단위 멀티테넌트 운영</p>
-            </div>
-            <ul className="space-y-2 text-xs leading-relaxed text-muted">
-              <li>· CIA 등급 기반 정보자산 관리</li>
-              <li>· 퇴직자 계정·자산 회수 D-Day 관리</li>
-              <li>· ISMS-P 대응 통제 매핑 · SHA-256 무결 감사 체인</li>
-            </ul>
-          </div>
-        </div>
+      <div className="relative min-h-screen overflow-hidden bg-navy text-white">
+        {/* 배경: 도트 그리드 + 브랜드 글로우 */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-60"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(148,163,184,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.07) 1px, transparent 1px)',
+            backgroundSize: '56px 56px',
+          }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-40 left-1/2 h-[28rem] w-[44rem] -translate-x-1/2 rounded-full bg-brand/20 blur-3xl"
+        />
 
-        {/* 우측: 로그인/회원가입 폼 */}
-        <div className="flex-1 flex items-center justify-center p-6">
-        <form
-          onSubmit={isSignup ? handleSignup : handleLogin}
-          className="w-full max-w-md bg-card rounded-xl border border-default shadow-xs p-8 space-y-6"
-        >
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-brand" />
-            <div>
-              <h1 className="text-lg font-bold text-strong">
-                {isSignup ? 'SecuFlow 회원가입' : 'SecuFlow 로그인'}
-              </h1>
-              <p className="text-xs text-body">통합 보안 거버넌스 워크스페이스</p>
-            </div>
-          </div>
-
-          {/* 모드 전환: 로그인 / 회원가입 세그먼트 컨트롤 */}
-          <div className="inline-flex rounded-lg border border-line bg-canvas p-1" role="tablist" aria-label="인증 모드">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isSignup}
-              onClick={() => { setAuthMode('login'); setLoadError(null); }}
-              className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${!isSignup ? 'bg-surface text-ink shadow-xs' : 'text-body'}`}
-            >
-              로그인
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isSignup}
-              onClick={() => { setAuthMode('signup'); setLoadError(null); }}
-              className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${isSignup ? 'bg-surface text-ink shadow-xs' : 'text-body'}`}
-            >
-              회원가입
-            </button>
-          </div>
-          <div className="space-y-3">
-            {isSignup && (
-              <label className="block text-xs font-semibold text-body-strong">
-                이름
-                <input
-                  type="text"
-                  required
-                  value={signupName}
-                  onChange={(e) => setSignupName(e.target.value)}
-                  placeholder="홍길동"
-                  className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand"
-                />
-              </label>
-            )}
-            <label className="block text-xs font-semibold text-body-strong">
-              이메일
-              <input
-                type="email"
-                required
-                autoComplete="username"
-                value={isSignup ? signupEmail : loginEmail}
-                onChange={(e) =>
-                  isSignup ? setSignupEmail(e.target.value) : setLoginEmail(e.target.value)
-                }
-                placeholder="name@company.com"
-                className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-body-strong">
-              비밀번호
-              <input
-                type="password"
-                required
-                autoComplete={isSignup ? 'new-password' : 'current-password'}
-                minLength={isSignup ? 12 : undefined}
-                value={isSignup ? signupPassword : loginPassword}
-                onChange={(e) =>
-                  isSignup ? setSignupPassword(e.target.value) : setLoginPassword(e.target.value)
-                }
-                placeholder={isSignup ? '12자 이상 입력' : '비밀번호 입력'}
-                className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand"
-              />
-            </label>
-            {isSignup && (
-              <label className="block text-xs font-semibold text-body-strong">
-                부서
-                <input
-                  type="text"
-                  value={signupDept}
-                  onChange={(e) => setSignupDept(e.target.value)}
-                  placeholder="보안팀"
-                  className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand"
-                />
-              </label>
-            )}
-            {isSignup && (
-              <>
-                <p className="rounded-lg border border-line bg-canvas px-3 py-2 text-[11px] leading-relaxed text-body">
-                  신규 가입 계정은 기본 열람자 권한으로 생성됩니다. 최초 관리자 등록은 서버에 설정된 일회성 초기 관리자 등록 코드가 필요합니다.
+        <div className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-7 sm:px-8">
+          <header className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-white shadow-lg shadow-brand/30">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold tracking-tight">SecuFlow</p>
+                <p className="text-[10px] font-semibold tracking-[0.2em] text-slate-400">
+                  SECURITY OPERATIONS
                 </p>
-                <label className="block text-xs font-semibold text-body-strong">
-                  초기 관리자 등록 코드 (최초 관리자만 입력)
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={signupBootstrapToken}
-                    onChange={(e) => setSignupBootstrapToken(e.target.value)}
-                    placeholder="설정된 경우에만 입력"
-                    className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-brand"
-                  />
-                </label>
-              </>
-            )}
-          </div>
-          {loadError && (
-            <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
-              {loadError}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={loggingIn || signingUp}
-            className="w-full rounded-lg bg-brand text-white text-sm font-semibold py-2.5 disabled:opacity-60"
-          >
-            {isSignup
-              ? signingUp
-                ? '가입 중...'
-                : '회원가입'
-              : loggingIn
-                ? '로그인 중...'
-                : '로그인'}
-          </button>
-          {!isSignup && (
-            <div className="space-y-2 text-center text-[11px] text-body">
-              <p className="leading-relaxed">
-                계정이 없나요?{' '}
-                <button
-                  type="button"
-                  className="text-brand font-semibold"
-                  onClick={() => {
-                    setAuthMode('signup');
-                    setLoadError(null);
-                  }}
-                >
-                  회원가입
-                </button>
-              </p>
-              <div className="flex justify-center gap-4 text-xs">
-                <button
-                  type="button"
-                  className="text-brand hover:underline"
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowForgotPassword(true); }}
-                >
-                  비밀번호 재설정
-                </button>
-                <button
-                  type="button"
-                  className="text-brand hover:underline"
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowFindAccount(true); }}
-                >
-                  계정 찾기
-                </button>
               </div>
             </div>
-          )}
-          {isSignup && (
-            <p className="text-[11px] text-body leading-relaxed text-center">
-              이미 계정이 있나요?{' '}
-              <button
-                type="button"
-                className="text-brand font-semibold"
-                onClick={() => {
-                  setAuthMode('login');
-                  setLoadError(null);
-                }}
-              >
-                로그인
-              </button>
-            </p>
-          )}
-        </form>
+            <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-slate-300 sm:inline-flex">
+              <LockKeyhole className="h-3 w-3" />
+              B2B 보안 거버넌스 플랫폼
+            </span>
+          </header>
+
+          <main className="flex flex-1 items-center justify-center py-10">
+            <div className="w-full max-w-md">
+              <div className="mb-6 text-center">
+                <h1 className="text-2xl font-bold tracking-tight text-white">
+                  {isSignup ? '보안 워크스페이스 시작하기' : '보안 운영 콘솔에 오신 것을 환영합니다'}
+                </h1>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                  {isSignup
+                    ? '조직 정보를 등록하면 즉시 전용 워크스페이스가 생성됩니다.'
+                    : '업무용 이메일로 인증하고 워크스페이스를 이어서 운영하세요.'}
+                </p>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-white/10 bg-surface text-ink shadow-2xl">
+                <div className="flex items-center justify-between gap-3 border-b border-line-soft px-5 py-3.5">
+                  <div className="inline-flex rounded-lg bg-canvas p-1" role="tablist" aria-label="인증 모드">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={!isSignup}
+                      onClick={() => switchMode('login')}
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        !isSignup ? 'bg-surface text-ink shadow-xs' : 'text-body hover:text-ink'
+                      }`}
+                    >
+                      로그인
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isSignup}
+                      onClick={() => switchMode('signup')}
+                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        isSignup ? 'bg-surface text-ink shadow-xs' : 'text-body hover:text-ink'
+                      }`}
+                    >
+                      회원가입
+                    </button>
+                  </div>
+                  <span className="font-mono text-[10px] font-semibold tracking-wider text-muted">
+                    {stepLabel}
+                  </span>
+                </div>
+
+                <form onSubmit={handleAuthSubmit} className="space-y-4 p-5 sm:p-6">
+                  {!isSignup && loginStage === 'email' && (
+                    <>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        업무용 이메일
+                        <input
+                          type="email"
+                          required
+                          autoFocus
+                          autoComplete="username"
+                          value={loginEmail}
+                          onChange={(e) => setLoginEmail(e.target.value)}
+                          placeholder="name@company.com"
+                          className={fieldClass}
+                        />
+                      </label>
+                      <p className="text-[11px] leading-relaxed text-muted">
+                        워크스페이스에 등록된 업무용 이메일을 사용하세요.
+                      </p>
+                      <button
+                        type="submit"
+                        className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-strong"
+                      >
+                        계속
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+
+                  {!isSignup && loginStage === 'password' && (
+                    <>
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-white">
+                            {loginEmail.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="truncate text-xs text-body">{loginEmail}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLoginStage('email');
+                            setLoginPassword('');
+                            setLoadError(null);
+                          }}
+                          className="shrink-0 text-[11px] font-semibold text-brand hover:underline"
+                        >
+                          변경
+                        </button>
+                      </div>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        비밀번호
+                        <div className="relative mt-1.5">
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            autoFocus
+                            autoComplete="current-password"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            placeholder="비밀번호 입력"
+                            className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 pr-10 text-sm text-ink placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand-ring/60 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((p) => !p)}
+                            aria-label={showPassword ? '비밀번호 숨기기' : '비밀번호 표시'}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted hover:bg-line-soft hover:text-body"
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </label>
+                      <div className="flex items-center justify-between text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setShowForgotPassword(true)}
+                          className="font-semibold text-brand hover:underline"
+                        >
+                          비밀번호를 잊으셨나요?
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowFindAccount(true)}
+                          className="text-body hover:text-ink"
+                        >
+                          계정 정보 확인
+                        </button>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={loggingIn}
+                        className="w-full rounded-lg bg-brand py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-strong disabled:opacity-60"
+                      >
+                        {loggingIn ? '인증 중...' : '로그인'}
+                      </button>
+                    </>
+                  )}
+
+                  {isSignup && signupStage === 1 && (
+                    <>
+                      <div className="flex gap-1.5" aria-hidden>
+                        <span className="h-1 flex-1 rounded-full bg-brand" />
+                        <span className="h-1 flex-1 rounded-full bg-line" />
+                      </div>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        이름
+                        <input
+                          type="text"
+                          required
+                          autoFocus
+                          value={signupName}
+                          onChange={(e) => setSignupName(e.target.value)}
+                          placeholder="홍길동"
+                          className={fieldClass}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        업무용 이메일
+                        <input
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={signupEmail}
+                          onChange={(e) => setSignupEmail(e.target.value)}
+                          placeholder="name@company.com"
+                          className={fieldClass}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        비밀번호
+                        <div className="relative mt-1.5">
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            minLength={12}
+                            autoComplete="new-password"
+                            value={signupPassword}
+                            onChange={(e) => setSignupPassword(e.target.value)}
+                            placeholder="12자 이상 입력"
+                            className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 pr-10 text-sm text-ink placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand-ring/60 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((p) => !p)}
+                            aria-label={showPassword ? '비밀번호 숨기기' : '비밀번호 표시'}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted hover:bg-line-soft hover:text-body"
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </label>
+                      <p className="text-[11px] leading-relaxed text-muted">
+                        12자 이상 · 영문/숫자/특수문자 조합을 권장합니다.
+                      </p>
+                      <button
+                        type="submit"
+                        className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-strong"
+                      >
+                        다음
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+
+                  {isSignup && signupStage === 2 && (
+                    <>
+                      <div className="flex gap-1.5" aria-hidden>
+                        <span className="h-1 flex-1 rounded-full bg-brand" />
+                        <span className="h-1 flex-1 rounded-full bg-brand" />
+                      </div>
+                      <div className="rounded-lg border border-line-soft bg-canvas px-3.5 py-3 text-[11px] leading-relaxed text-body">
+                        <p className="font-semibold text-body-strong">
+                          {signupName} · {signupEmail}
+                        </p>
+                        <p className="mt-0.5">부서 정보를 입력하면 워크스페이스가 생성됩니다.</p>
+                      </div>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        부서 (선택)
+                        <input
+                          type="text"
+                          autoFocus
+                          value={signupDept}
+                          onChange={(e) => setSignupDept(e.target.value)}
+                          placeholder="예: 보안팀"
+                          className={fieldClass}
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold text-body-strong">
+                        초기 관리자 등록 코드 (최초 관리자만)
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          value={signupBootstrapToken}
+                          onChange={(e) => setSignupBootstrapToken(e.target.value)}
+                          placeholder="설정된 경우에만 입력"
+                          className={fieldClass}
+                        />
+                      </label>
+                      <p className="text-[11px] leading-relaxed text-muted">
+                        공개 가입은 기본적으로 제한됩니다. 등록 코드가 유효하면 최초 관리자(OWNER)로,
+                        그 외에는 열람자 권한으로 생성됩니다.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSignupStage(1);
+                            setLoadError(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-2.5 text-xs font-semibold text-body hover:bg-canvas"
+                        >
+                          <ArrowLeft className="h-3.5 w-3.5" />
+                          이전
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={signingUp}
+                          className="flex-1 rounded-lg bg-brand py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-strong disabled:opacity-60"
+                        >
+                          {signingUp ? '생성 중...' : '워크스페이스 만들기'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {loadError && (
+                    <p
+                      role="alert"
+                      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-relaxed text-rose-700"
+                    >
+                      {loadError}
+                    </p>
+                  )}
+                </form>
+              </div>
+
+              <ul className="mt-6 grid grid-cols-3 gap-2 text-center text-[10px] leading-relaxed text-slate-400">
+                <li className="rounded-lg border border-white/5 bg-white/5 px-2 py-2">
+                  멀티테넌트 격리
+                </li>
+                <li className="rounded-lg border border-white/5 bg-white/5 px-2 py-2">
+                  SHA-256 감사 체인
+                </li>
+                <li className="rounded-lg border border-white/5 bg-white/5 px-2 py-2">
+                  RBAC 접근 통제
+                </li>
+              </ul>
+            </div>
+          </main>
+
+          <footer className="text-center text-[10px] tracking-wide text-slate-500">
+            © 2026 SecuFlow · ISMS-P 대응 통합 보안 거버넌스
+          </footer>
         </div>
         {authAuxModals}
       </div>
