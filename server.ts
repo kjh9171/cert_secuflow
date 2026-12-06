@@ -871,8 +871,9 @@ export async function createApiApp() {
       return;
     }
     // 워크스페이스 최초 계정(부트스트랩)만 예외로 허용하고 OWNER를 부여한다.
-    // 이후 가입은 기본 차단이며, ALLOW_PUBLIC_SIGNUP=true일 때만 VIEWER로 생성된다
+    // 이후 가입은 공개 가입이 허용된 경우 VIEWER로 생성된다
     // (요청이 어떤 역할을 보내도 관리자로 승격되지 않는다).
+    // 기본 허용이며, ALLOW_PUBLIC_SIGNUP=false 로 언제든 차단할 수 있다.
     const isFirstMember = db.members.length === 0 && (await countAuthMembers(db.tenant.id)) === 0;
     const finalRole: RbacRole = isFirstMember ? 'OWNER' : 'VIEWER';
     if (isFirstMember) {
@@ -892,7 +893,7 @@ export async function createApiApp() {
         return;
       }
     }
-    if (!isFirstMember && process.env.ALLOW_PUBLIC_SIGNUP !== 'true') {
+    if (!isFirstMember && process.env.ALLOW_PUBLIC_SIGNUP === 'false') {
       res.status(403).json({
         code: 'SIGNUP_DISABLED',
         message: '공개 가입은 지원하지 않습니다. 소속 조직의 관리자에게 계정 발급을 요청해 주세요.',

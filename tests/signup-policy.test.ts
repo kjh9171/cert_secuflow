@@ -17,7 +17,7 @@ process.env.OWNER_BOOTSTRAP_TOKEN = '';
 process.env.PLATFORM_ADMIN_EMAIL = '';
 process.env.PLATFORM_ADMIN_PASSWORD = '';
 process.env.VERCEL = '1'; // 운영과 같은 보호 경로를 타도록 표시한다(포트 자동 기동도 막는다)
-delete process.env.ALLOW_PUBLIC_SIGNUP; // 기본 정책(공개 가입 차단)을 검증하려고 값을 지운다
+process.env.ALLOW_PUBLIC_SIGNUP = ''; // 기본(허용) 정책을 사용한다
 const seededOwner = seedOwner(tmpData, { email: 'owner@policy.test', password: 'Signup!Policy2026' });
 
 const { createApiApp } = await import('../server.ts'); // 환경변수 설정 뒤에 앱을 불러온다
@@ -40,12 +40,17 @@ async function api(method: string, route: string, body?: unknown, token?: string
 
 const PASSWORD = 'Signup!Policy2026'; // 12자 이상 테스트 비밀번호다
 
-test('회원가입은 관리자 등록 코드와 무관하게 403으로 차단된다 (기본 정책)', async () => { // 기본 차단 검증
-  const res = await api('POST', '/api/auth/signup', {
-    name: '외부인', email: 'stranger@policy.test', password: PASSWORD, dept: '?',
-  });
-  assert.equal(res.status, 403); // 차단되어야 한다
-  assert.equal(res.json.code, 'SIGNUP_DISABLED'); // 원인 코드가 명확해야 한다
+test('ALLOW_PUBLIC_SIGNUP=false 이면 회원가입이 403으로 차단된다', async () => { // 킬 스위치 검증
+  process.env.ALLOW_PUBLIC_SIGNUP = 'false';
+  try {
+    const res = await api('POST', '/api/auth/signup', {
+      name: '외부인', email: 'stranger@policy.test', password: PASSWORD, dept: '?',
+    });
+    assert.equal(res.status, 403); // 차단되어야 한다
+    assert.equal(res.json.code, 'SIGNUP_DISABLED'); // 원인 코드가 명확해야 한다
+  } finally {
+    process.env.ALLOW_PUBLIC_SIGNUP = '';
+  }
 });
 
 test('가입 API는 OWNER를 만들 수 없고 항상 VIEWER로 생성한다 (공개 가입 허용 시)', async () => { // 권한 상승 차단

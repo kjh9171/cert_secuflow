@@ -178,8 +178,9 @@ PORT=3001 npm run dev     # http://localhost:3001
   기동하면 1회 생성됩니다. 생성 후 두 환경변수를 제거하고 콘솔에서 비밀번호를 변경하세요.
 - 이후 관리자 추가·수정·비활성화·삭제는 SUPER_ADMIN이 콘솔에서 수행하며, 마지막 활성 SUPER_ADMIN은
   강등·삭제할 수 없습니다.
-- 공개 가입을 의도적으로 열어야 하는 경우에만 `ALLOW_PUBLIC_SIGNUP=true`를 설정하세요.
-  이때 가입 권한은 `VIEWER`이며 IP당 1시간 5회로 제한됩니다(인스턴스 단위 완화책).
+- 공개 가입은 기본 허용이며 가입 권한은 `VIEWER`, IP당 1시간 5회로 제한됩니다(인스턴스 단위 완화책).
+  공개 가입자는 같은 워크스페이스 데이터를 열람할 수 있으므로, 고객 데이터가 있는 배포에서는
+  `ALLOW_PUBLIC_SIGNUP=false`로 차단하고 관리자에게 계정 발급을 요청하는 흐름을 권장합니다.
 
 ### 배포 (Vercel)
 - GitHub `main` 푸시 시 자동 배포 (`buildCommand: npm run build`, `outputDirectory: dist`).
@@ -187,7 +188,7 @@ PORT=3001 npm run dev     # http://localhost:3001
 - **운영에서는 `DATABASE_URL`이 없으면 서버가 기동을 거부**합니다(휘발 저장 `/tmp` 허용 안 함).
 - 최초 플랫폼 관리자는 `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD`로 1회 생성한 뒤
   **두 값을 제거**하고 콘솔에서 비밀번호를 변경하세요. 가입 경로로는 관리자가 생성되지 않습니다.
-- `ALLOW_PUBLIC_SIGNUP`은 설정하지 않는 것이 기본(차단)입니다.
+- `ALLOW_PUBLIC_SIGNUP=false`를 설정하면 공개 가입이 차단됩니다(기본은 허용).
 
 ### 데이터베이스 스키마
 Neon에 단 한 테이블만 생성됩니다(최초 실행 시 자동):

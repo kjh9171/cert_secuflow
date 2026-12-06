@@ -1,5 +1,6 @@
 // 최초 계정 부트스트랩 회귀 테스트:
-// 빈 워크스페이스의 첫 가입만 OWNER로 허용하고, 이후 가입은 기본 차단/공개 시 VIEWER로 제한한다.
+// 빈 워크스페이스의 첫 가입만 OWNER로 허용하고, 이후 가입은 VIEWER로 제한한다.
+// 공개 가입은 기본 허용이며 ALLOW_PUBLIC_SIGNUP=false 로 차단한다.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,7 +17,7 @@ process.env.PLATFORM_ADMIN_EMAIL = '';
 process.env.PLATFORM_ADMIN_PASSWORD = '';
 process.env.OWNER_BOOTSTRAP_TOKEN = 'owner-bootstrap-test-token-2026-12-06';
 process.env.VERCEL = '1'; // 서버 자동 기동 차단
-delete process.env.ALLOW_PUBLIC_SIGNUP;
+process.env.ALLOW_PUBLIC_SIGNUP = '';
 delete process.env.PLATFORM_ADMIN_EMAIL;
 delete process.env.PLATFORM_ADMIN_PASSWORD;
 
@@ -93,29 +94,29 @@ test('잘못된 비밀번호는 일관된 401 응답을 반환한다', async () 
   assert.equal(failed.json.code, 'INVALID_CREDENTIALS');
 });
 
-test('두 번째 가입은 기본 차단된다 (공개 가입 비활성)', async () => {
+test('두 번째 가입은 기본 허용되며 요청 역할과 무관하게 VIEWER다', async () => {
   const second = await api('POST', '/api/auth/signup', {
     name: '이두번',
     email: 'second@bootstrap.test',
     password: PASSWORD,
     dept: '영업팀',
+    rbacRole: 'OWNER', // 특권 역할을 요청해도
   });
-  assert.equal(second.status, 403);
-  assert.equal(second.json.code, 'SIGNUP_DISABLED');
+  assert.equal(second.status, 201);
+  assert.equal((second.json.member as { rbacRole: string }).rbacRole, 'VIEWER'); // VIEWER로 제한
 });
 
-test('공개 가입을 열어도 이후 가입은 요청 역할과 무관하게 VIEWER다', async () => {
-  process.env.ALLOW_PUBLIC_SIGNUP = 'true';
+test('ALLOW_PUBLIC_SIGNUP=false 이면 이후 가입이 차단된다', async () => {
+  process.env.ALLOW_PUBLIC_SIGNUP = 'false';
   try {
-    const third = await api('POST', '/api/auth/signup', {
+    const blocked = await api('POST', '/api/auth/signup', {
       name: '박세번',
       email: 'third@bootstrap.test',
       password: PASSWORD,
       dept: '개발팀',
-      rbacRole: 'OWNER', // 특권 역할을 요청해도
     });
-    assert.equal(third.status, 201);
-    assert.equal((third.json.member as { rbacRole: string }).rbacRole, 'VIEWER'); // VIEWER로 제한
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.json.code, 'SIGNUP_DISABLED');
   } finally {
     delete process.env.ALLOW_PUBLIC_SIGNUP;
   }

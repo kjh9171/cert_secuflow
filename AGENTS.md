@@ -15,12 +15,12 @@
 - 각 테스트 파일 최상단에서 `SECUFLOW_DATA_DIR`(임시 dir), `SESSION_SECRET`(32자 이상), 필요 시 `VERCEL=1`(서버 자동 기동 차단)을 세팅한 뒤 `server.ts`를 동적 import 한다. `store.ts`가 import 시점에 DATA_DIR을 확정하므로 순서를 지켜야 한다.
 - OWNER 계정이 필요하면 `tests/owner-seed.ts`의 `seedOwner(tmpData)`로 상태 파일에 직접 기록하고 `/api/auth/session`으로 로그인한다. 가입 API는 OWNER를 만들 수 없고 항상 VIEWER다.
 - `tests/prisma-repositories.test.ts`는 `TEST_DATABASE_URL`이 없으면 skip 된다. 마이그레이션이 적용된 PostgreSQL로 실행: `TEST_DATABASE_URL=postgresql://... npx tsx --test tests/prisma-repositories.test.ts`.
-- 공개 가입 흐름을 쓰는 테스트는 `ALLOW_PUBLIC_SIGNUP=true`를 세팅한다(기본은 차단).
+- 공개 가입은 기본 허용이다. 차단 동작을 검증하는 테스트는 `ALLOW_PUBLIC_SIGNUP='false'`를 세팅한다.
 - 주의: `@prisma/client`는 import 시 `.env`를 자동 로드한다. 각 테스트 파일은 `process.env.DATABASE_URL = ''`(및 `PLATFORM_ADMIN_*`, `OWNER_BOOTSTRAP_TOKEN`을 빈 값으로) 설정해 원격 DB·운영 비밀값에 접속하지 않도록 차단한다. `delete`는 dotenv가 다시 채우므로 반드시 빈 문자열로 설정한다.
 
 ## Verified runtime/security policy (server.ts)
 
-- 가입 정책: 빈 워크스페이스의 첫 계정은 `OWNER_BOOTSTRAP_TOKEN`(32자 이상, 요청 body `bootstrapToken`)이 일치할 때만 `OWNER` 생성(`403 OWNER_BOOTSTRAP_REQUIRED`). 이후 가입은 `ALLOW_PUBLIC_SIGNUP !== 'true'`면 `403 SIGNUP_DISABLED`, 허용 시에도 항상 `VIEWER`.
+- 가입 정책: 빈 워크스페이스의 첫 계정은 `OWNER_BOOTSTRAP_TOKEN`(32자 이상, 요청 body `bootstrapToken`)이 일치할 때만 `OWNER` 생성(`403 OWNER_BOOTSTRAP_REQUIRED`). 이후 가입은 기본 허용(항상 `VIEWER`)이며, `ALLOW_PUBLIC_SIGNUP=false`면 `403 SIGNUP_DISABLED`. 공개 가입자는 같은 워크스페이스 데이터를 열람자로 볼 수 있으므로 고객 데이터가 있는 배포에서는 차단을 검토한다.
 - 플랫폼 관리자(OWNER)는 이용자와 분리된 `PlatformAdmin` 저장소의 관리자 콘솔(`#platform-admin`)에서만 관리한다. 최초 SUPER_ADMIN은 `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD`(12자 이상)로 1회 생성 후 환경변수를 제거한다.
 - 로그아웃 / 비밀번호 재설정 / 관리자 재발급 / 일괄 재발급 시 멤버 `tokenVersion` 증가 → 기존 Bearer 토큰 즉시 401 (`SESSION_REVOKED`).
 - 임시 비밀번호(`mustChangePassword`) 로그인 후 허용 경로는 `/api/auth/password`, `/api/auth/logout`, `/api/workspace`뿐 (그 외 403 `PASSWORD_CHANGE_REQUIRED`).
