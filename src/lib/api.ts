@@ -188,6 +188,7 @@ export async function signup(payload: {
   password: string;
   dept: string;
   rbacRole: RbacRole;
+  bootstrapToken?: string;
 }) {
   const res = await request<{ token: string; member: Member }>('/api/auth/signup', {
     method: 'POST',
