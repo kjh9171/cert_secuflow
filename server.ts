@@ -445,6 +445,37 @@ export async function createApiApp() {
     return rec.count > 5; // 한 IP당 1시간에 5회까지 허용
   }
 
+  // Express 4는 async 핸들러의 Promise rejection을 자동 전달하지 않으므로
+  // 인증 API는 오류를 표준 JSON 응답으로 변환한다.
+  const authRoute = (handler: (req: Request, res: Response) => Promise<void>) =>
+    (req: Request, res: Response, next: NextFunction): void => {
+      void handler(req, res).catch((err: unknown) => {
+        console.error('[SecuFlow] 인증 API 처리 실패:', err);
+        if (!res.headersSent) {
+          res.status(503).json({
+            code: 'AUTH_SERVICE_UNAVAILABLE',
+            message: '인증 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+          });
+        } else {
+          next(err);
+        }
+      });
+    };
+
+  const safeRequireAuth = (req: Request, res: Response, next: NextFunction): void => {
+    void requireAuth(req as AuthenticatedRequest, res, next).catch((err: unknown) => {
+      console.error('[SecuFlow] 인증 세션 확인 실패:', err);
+      if (!res.headersSent) {
+        res.status(503).json({
+          code: 'AUTH_SERVICE_UNAVAILABLE',
+          message: '인증 상태를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+        });
+      } else {
+        next(err);
+      }
+    });
+  };
+
   // 응답을 보내기 전에 상태 커밋을 끝내고, 실패하면 성공으로 응답하지 않는다
   app.use((_req: Request, res: Response, next: NextFunction) => {
     const originalJson = res.json.bind(res);
@@ -501,7 +532,7 @@ export async function createApiApp() {
   });
 
   // 비밀번호 로그인: 이메일+비밀번호를 검증한 뒤에만 토큰을 발급한다
-  app.post('/api/auth/session', async (req: Request, res: Response) => {
+  app.post('/api/auth/session', authRoute(async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     if (!email || !password) {
@@ -549,10 +580,9 @@ export async function createApiApp() {
     }
     await clearLoginFailures(email);
     res.json({ token: await signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
-  });
-
+  }));
   // 로그아웃: 멤버의 tokenVersion을 올려 이미 발급된 모든 토큰을 서버에서 즉시 폐기한다.
-  app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/auth/logout', safeRequireAuth, authRoute(async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!; // requireAuth가 검증한 현재 멤버다
     // Prisma 경로: DB의 tokenVersion도 올려 다른 인스턴스에서 재사용되는 것을 막는다.
     // 폐기 저장에 실패하면 성공으로 응답하지 않는다(세션이 살아남는 것을 방지).
@@ -571,10 +601,9 @@ export async function createApiApp() {
     actor.tokenVersion = (actor.tokenVersion ?? 0) + 1; // 다른 기기의 세션까지 함께 무효화한다
     saveDatabase(db); // 변경된 버전을 영속 저장한다
     res.json({ ok: true }); // 클라이언트는 응답 후 로컬 토큰을 지운다
-  });
-
+  }));
   // 개발 환경 전용 운영자 전환(프로덕션/Vercel에서는 비활성)
-  app.post('/api/auth/impersonate', async (req: Request, res: Response) => {
+  app.post('/api/auth/impersonate', authRoute(async (req: Request, res: Response) => {
     if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
       res.status(404).json({ code: 'NOT_FOUND', message: '개발 환경에서만 사용할 수 있습니다.' });
       return;
@@ -585,10 +614,9 @@ export async function createApiApp() {
       return;
     }
     res.json({ token: await signSessionToken(member.id, db.tenant.id, member.tokenVersion ?? 0), member: toPublicMember(member) });
-  });
-
+  }));
   // 본인 비밀번호 변경(실제 계정 대상 — 새 비밀번호는 12자 이상)
-  app.post('/api/auth/password', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/auth/password', safeRequireAuth, authRoute(async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const oldPassword = typeof req.body?.oldPassword === 'string' ? req.body.oldPassword : '';
     const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
@@ -620,10 +648,9 @@ export async function createApiApp() {
     saveDatabase(db);
     appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '비밀번호변경', '본인 계정 비밀번호 변경');
     res.json({ ok: true });
-  });
-
+  }));
   // 비밀번호 재설정 요청 (이메일로 토큰 발송 시뮬레이션)
-  app.post('/api/auth/forgot-password', async (req: Request, res: Response) => {
+  app.post('/api/auth/forgot-password', authRoute(async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     if (!email) {
       res.status(400).json({ code: 'MISSING_EMAIL', message: '이메일을 입력해 주세요.' });
@@ -682,10 +709,9 @@ export async function createApiApp() {
     };
     if (devToken) body.token = devToken;
     res.json(body);
-  });
-
+  }));
   // 비밀번호 재설정 확인 (토큰으로 새 비밀번호 설정)
-  app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
+  app.post('/api/auth/reset-password', authRoute(async (req: Request, res: Response) => {
     const token = typeof req.body?.token === 'string' ? req.body.token : '';
     const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
     if (!token || !newPassword) {
@@ -757,13 +783,12 @@ export async function createApiApp() {
     saveDatabase(db);
     appendAuditRow(db, member.id, `${member.name} (${member.dept})`, '비밀번호재설정', '비밀번호 재설정 토큰으로 비밀번호 변경');
     res.json({ ok: true, message: '비밀번호가 재설정되었습니다. 로그인 후 내설정에서 한 번 더 변경해 주세요.' });
-  });
-
+  }));
   // 계정 찾기: 이메일로 가입된 계정이 있으면 관리자에게 텔레그램으로 상세 정보 전달.
   // 보안: 응답에 계정 상세(성명·부서·권한 등급 등)를 반환하지 않아, 미인증 사용자가
   // 이메일로 계정의 존재/정보를 열거(인포메이션 리크)할 수 없게 한다. 존재 여부에
   // 관계없이 동일한 일반성 응답을 반환한다(비밀번호 찾기 경로와 동일한 방식).
-  app.post('/api/auth/find-account', async (req: Request, res: Response) => {
+  app.post('/api/auth/find-account', authRoute(async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     if (!email) {
       res.status(400).json({ code: 'MISSING_EMAIL', message: '이메일을 입력해 주세요.' });
@@ -802,11 +827,10 @@ export async function createApiApp() {
       ok: true,
       message: '관리자에게 계정 조회 요청이 접수되었습니다. 관리자가 본인 확인 후 계정 정보를 전달해 드립니다.',
     });
-  });
-
+  }));
   // ── 이용자 가입: 플랫폼 관리자(OWNER)는 가입으로 만들어지지 않는다.
   //    관리자 계정은 분리된 플랫폼 관리자 콘솔(/api/platform-admin)에서만 관리한다.
-  app.post('/api/auth/signup', async (req: Request, res: Response) => {
+  app.post('/api/auth/signup', authRoute(async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
@@ -899,8 +923,7 @@ export async function createApiApp() {
     );
     saveDatabase(db);
     res.status(201).json({ token: await signSessionToken(newMember.id, db.tenant.id, newMember.tokenVersion ?? 0), member: toPublicMember(newMember) });
-  });
-
+  }));
   // ── 플랫폼 관리자 콘솔 ──
   // 이용자(User/OrgMember)와 분리된 PlatformAdmin 저장소만 사용한다(신뢰 경계 분리).
   const adminRoute =
