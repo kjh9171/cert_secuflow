@@ -1179,13 +1179,13 @@ export async function createApiApp() {
     })
   );
 
-  app.get('/api/workspace', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/workspace', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     // P0 (S7): 인증된 직원의 역할로 스냅샷을 만들어, 비OWNER는 재무·파트너 데이터가 마스킹된다.
     res.json(buildWorkspaceSnapshot(db, req.currentMember!.rbacRole));
   });
 
   // Members
-  app.post('/api/members', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/members', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -1274,7 +1274,7 @@ export async function createApiApp() {
   });
 
   // 멤버 정보 수정(관리자: MEMBER_WRITE) — 권한 등급·연락처·초기 비밀번호 변경 가능
-  app.put('/api/members/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/members/:id', safeRequireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -1433,12 +1433,12 @@ export async function createApiApp() {
   });
 
   // P1 (조직·임직원 관리): 부서 CRUD — 조직도 관리(쓰기: MEMBER_WRITE=OWNER 전용)
-  app.get('/api/departments', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/departments', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     // 부서명은 민감정보가 아니므로 전 역할 조회 허용(인증만 필요)
     res.json({ departments: db.departments });
   });
 
-  app.post('/api/departments', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/departments', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -1465,7 +1465,7 @@ export async function createApiApp() {
     res.status(201).json({ department: dept });
   });
 
-  app.put('/api/departments/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/departments/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -1509,7 +1509,7 @@ export async function createApiApp() {
     res.json({ department: target });
   });
 
-  app.delete('/api/departments/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/departments/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -1537,11 +1537,11 @@ export async function createApiApp() {
 
   // ── P2 (보안 체크리스트): 템플릿 → 인스턴스 → 태스크 ──────────────────
   // 목록은 인증된 전 역할이 조회 가능(담당자·기한 확인 목적)
-  app.get('/api/checklists/templates', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/checklists/templates', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     res.json({ templates: db.checklistTemplates, items: db.checklistTemplateItems });
   });
 
-  app.post('/api/checklists/templates', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/checklists/templates', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -1583,7 +1583,7 @@ export async function createApiApp() {
     res.status(201).json({ template, items: newItems });
   });
 
-  app.patch('/api/checklists/templates/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/checklists/templates/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -1602,7 +1602,7 @@ export async function createApiApp() {
     res.json({ template });
   });
 
-  app.get('/api/checklists/instances', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/checklists/instances', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const isPrivileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';
     const memberId = typeof req.query.memberId === 'string' ? req.query.memberId : '';
@@ -1613,7 +1613,7 @@ export async function createApiApp() {
     res.json({ instances, tasks: db.checklistTasks.filter((t) => ids.has(t.instanceId)) });
   });
 
-  app.post('/api/checklists/instances', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/checklists/instances', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -1663,7 +1663,7 @@ export async function createApiApp() {
     res.status(201).json({ instance, tasks });
   });
 
-  app.patch('/api/checklists/tasks/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/checklists/tasks/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const task = db.checklistTasks.find((t) => t.id === req.params.id);
     if (!task) {
@@ -1729,7 +1729,7 @@ export async function createApiApp() {
     res.json({ task });
   });
 
-  app.post('/api/checklists/instances/:id/cancel', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/checklists/instances/:id/cancel', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -1767,7 +1767,7 @@ export async function createApiApp() {
     return candidate?.id ?? '';
   }
 
-  app.get('/api/approvals', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/approvals', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const isPrivileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';
     const all = db.approvalRequests;
@@ -1780,7 +1780,7 @@ export async function createApiApp() {
     });
   });
 
-  app.post('/api/approvals', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/approvals', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const type = req.body?.type as ApprovalType;
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
@@ -1811,7 +1811,7 @@ export async function createApiApp() {
     res.status(201).json({ request });
   });
 
-  app.post('/api/approvals/:id/submit', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/approvals/:id/submit', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const request = db.approvalRequests.find((r) => r.id === req.params.id);
     if (!request) { res.status(404).json({ code: 'NOT_FOUND', message: '신청서를 찾을 수 없습니다.' }); return; }
@@ -1840,7 +1840,7 @@ export async function createApiApp() {
     res.json({ request });
   });
 
-  app.post('/api/approvals/:id/decisions', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/approvals/:id/decisions', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const request = db.approvalRequests.find((r) => r.id === req.params.id);
     if (!request) { res.status(404).json({ code: 'NOT_FOUND', message: '신청서를 찾을 수 없습니다.' }); return; }
@@ -1880,7 +1880,7 @@ export async function createApiApp() {
     res.json({ request, step });
   });
 
-  app.post('/api/approvals/:id/execute', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/approvals/:id/execute', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자'); return;
@@ -1907,7 +1907,7 @@ export async function createApiApp() {
     res.json({ request });
   });
 
-  app.post('/api/approvals/:id/cancel', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/approvals/:id/cancel', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const request = db.approvalRequests.find((r) => r.id === req.params.id);
     if (!request) { res.status(404).json({ code: 'NOT_FOUND', message: '신청서를 찾을 수 없습니다.' }); return; }
@@ -1924,7 +1924,7 @@ export async function createApiApp() {
   });
 
   // ── P4 (자산·계정 생명주기) ─────────────────────────────────────────
-  app.get('/api/assets/:id/assignments', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/assets/:id/assignments', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const asset = db.assets.find((a) => a.id === req.params.id);
     if (!asset) { res.status(404).json({ code: 'NOT_FOUND', message: '자산을 찾을 수 없습니다.' }); return; }
     // 소유자 또는 관리자만 배정 이력 조회
@@ -1935,7 +1935,7 @@ export async function createApiApp() {
     res.json({ assignments: db.assetAssignments.filter((a) => a.assetId === asset.id) });
   });
 
-  app.post('/api/assets/:id/assignments', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/assets/:id/assignments', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'ASSET_WRITE_ANY')) {
       sendForbidden(res, 'Owner 또는 보안관리자'); return;
@@ -1992,7 +1992,7 @@ export async function createApiApp() {
     res.status(201).json({ assignment, asset });
   });
 
-  app.get('/api/accounts', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/accounts', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const privileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';
     const memberId = typeof req.query.memberId === 'string' ? req.query.memberId : '';
@@ -2001,7 +2001,7 @@ export async function createApiApp() {
     res.json({ accounts });
   });
 
-  app.post('/api/accounts', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/accounts', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자'); return;
@@ -2037,7 +2037,7 @@ export async function createApiApp() {
     res.status(201).json({ account });
   });
 
-  app.patch('/api/accounts/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/accounts/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자'); return;
@@ -2068,7 +2068,7 @@ export async function createApiApp() {
     res.json({ account });
   });
 
-  app.post('/api/accounts/:id/review', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/accounts/:id/review', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자'); return;
@@ -2090,7 +2090,7 @@ export async function createApiApp() {
   });
 
   // 멤버 삭제(관리자: MEMBER_WRITE) — 조직 · 멤버 허브에서 자원 연결 해제
-  app.delete('/api/members/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/members/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'MEMBER_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -2117,7 +2117,7 @@ export async function createApiApp() {
   });
 
   // Assets
-  app.post('/api/assets', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/assets', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'ASSET_WRITE_ANY')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -2197,7 +2197,7 @@ export async function createApiApp() {
     res.status(201).json({ asset, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.patch('/api/assets/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/assets/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const asset = db.assets.find((a) => a.id === req.params.id);
     if (!asset) {
@@ -2280,7 +2280,7 @@ export async function createApiApp() {
   });
 
   // Shadow IT Discovery & Governance
-  app.post('/api/shadow-it', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/shadow-it', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'SHADOW_IT_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -2497,7 +2497,7 @@ export async function createApiApp() {
   );
 
   // Offboarding
-  app.post('/api/offboardings', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/offboardings', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'OFFBOARDING_CREATE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3006,7 +3006,7 @@ export async function createApiApp() {
     }
   );
 
-  app.post('/api/vulnerabilities', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/vulnerabilities', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'VULN_WRITE_ANY')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3064,7 +3064,7 @@ export async function createApiApp() {
     res.status(201).json({ vulnerability: newVuln, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.put('/api/vulnerabilities/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/vulnerabilities/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'VULN_WRITE_ANY')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3105,7 +3105,7 @@ export async function createApiApp() {
     res.json({ vulnerability: vuln, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.delete('/api/vulnerabilities/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/vulnerabilities/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'VULN_WRITE_ANY')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3208,7 +3208,7 @@ export async function createApiApp() {
   );
 
   // Risks
-  app.put('/api/risks/config', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/risks/config', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'RISK_CONFIG_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3316,7 +3316,7 @@ export async function createApiApp() {
   );
 
   // SoA & Self-Check
-  app.post('/api/admin/soa', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/admin/soa', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'SOA_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3367,7 +3367,7 @@ export async function createApiApp() {
     res.status(201).json({ control: ctrl, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.patch('/api/soa/:code', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/soa/:code', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'SOA_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3415,7 +3415,7 @@ export async function createApiApp() {
     res.json({ control: ctrl, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.delete('/api/admin/soa/:code', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/admin/soa/:code', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'SOA_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3441,7 +3441,7 @@ export async function createApiApp() {
   });
 
   // ── 멀티테넌트: 고객 관리 API ──────────────────────────────────────
-  app.get('/api/admin/tenants', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/admin/tenants', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -3450,7 +3450,7 @@ export async function createApiApp() {
     res.json({ tenants: Object.keys(getAllTenantStates()) });
   });
 
-  app.post('/api/admin/tenants', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/admin/tenants', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -3515,7 +3515,7 @@ export async function createApiApp() {
     res.json({ id, message: '테넌트가 생성되었습니다.' });
   });
 
-  app.post('/api/admin/tenants/:id/activate', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/admin/tenants/:id/activate', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -3541,7 +3541,7 @@ export async function createApiApp() {
     res.json({ id: state.tenant.id, activated: true });
   });
 
-  app.put('/api/admin/tenants/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/admin/tenants/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -3572,7 +3572,7 @@ export async function createApiApp() {
     res.json({ id: state.tenant.id, name: state.tenant.name, plan: state.tenant.plan });
   });
 
-  app.put('/api/admin/tenants/:id/password', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/admin/tenants/:id/password', safeRequireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -3621,7 +3621,7 @@ export async function createApiApp() {
     res.json({ id: state.tenant.id, message: '회원 비밀번호가 일괄 변경되었습니다.' });
   });
 
-  app.delete('/api/admin/tenants/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/admin/tenants/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
@@ -3635,7 +3635,7 @@ export async function createApiApp() {
     res.json({ id: state.tenant.id, message: '테넌트가 삭제되었습니다.' });
   });
 
-  app.put('/api/selfcheck', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/selfcheck', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'SOA_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3671,7 +3671,7 @@ export async function createApiApp() {
     res.json({ question: q, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.post('/api/selfcheck/apply', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/selfcheck/apply', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'SOA_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3715,7 +3715,7 @@ export async function createApiApp() {
   });
 
   // Admin CRUD: Scan Rules & Scripts
-  app.post('/api/admin/scan-rules', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/admin/scan-rules', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3796,7 +3796,7 @@ export async function createApiApp() {
     res.status(201).json({ rule, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.put('/api/admin/scan-rules/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/admin/scan-rules/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -3865,7 +3865,7 @@ export async function createApiApp() {
     res.json({ rule, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.delete('/api/admin/scan-rules/:id', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/admin/scan-rules/:id', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -4206,7 +4206,7 @@ export async function createApiApp() {
   );
 
   // Operational Reports (Upload -> Observe -> Organize -> Report)
-  app.post('/api/ops-reports', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/ops-reports', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'OPS_WRITE')) {
       sendForbidden(res, 'Owner, 보안관리자 또는 자산담당자');
@@ -4440,7 +4440,7 @@ export async function createApiApp() {
   );
 
   // Korean Legal Compliance Obligations
-  app.post('/api/compliance', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/compliance', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'COMPLIANCE_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -4718,7 +4718,7 @@ export async function createApiApp() {
   );
 
   // Appendix 3: MVP A5~A7 Core Verification, Design Partners (5+), and C5/C9 Business Calibration
-  app.post('/api/sprint/verify-core', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/sprint/verify-core', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const now = new Date().toISOString();
 
@@ -4853,7 +4853,7 @@ export async function createApiApp() {
     });
   });
 
-  app.post('/api/partners', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/partners', safeRequireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'PARTNER_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -4974,7 +4974,7 @@ export async function createApiApp() {
     res.status(201).json({ partner, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.patch('/api/partners/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.patch('/api/partners/:id', safeRequireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'PARTNER_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -5059,7 +5059,7 @@ export async function createApiApp() {
     res.json({ partner, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.delete('/api/partners/:id', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  app.delete('/api/partners/:id', safeRequireAuth, async (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'PARTNER_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -5094,7 +5094,7 @@ export async function createApiApp() {
     res.json({ workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.put('/api/business/pricing', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/business/pricing', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'BUSINESS_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -5133,7 +5133,7 @@ export async function createApiApp() {
     res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.put('/api/business/financials', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/business/financials', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'BUSINESS_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -5186,7 +5186,7 @@ export async function createApiApp() {
     res.json({ businessPlan: db.businessPlan, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
   });
 
-  app.post('/api/business/calibrate', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/business/calibrate', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'BUSINESS_WRITE')) {
       sendForbidden(res, 'Owner 또는 보안관리자');
@@ -5286,13 +5286,13 @@ export async function createApiApp() {
     }
   );
 
-  app.get('/api/audit/verify', requireAuth, (_req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/audit/verify', safeRequireAuth, (_req: AuthenticatedRequest, res: Response) => {
     const verification = verifyAuditChain(db.auditLogs);
     res.json(verification);
   });
 
   // ── P5 (보고 및 증적): 부서·기간별 현황과 감사 증적 내보내기 ──────────
-  app.get('/api/reports/security-operations', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/reports/security-operations', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     const privileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';
     if (!privileged) { sendForbidden(res, 'Owner/보안관리자/감사자'); return; }
@@ -5349,7 +5349,7 @@ export async function createApiApp() {
   });
 
   // 감사 증적 내보내기: 이메일·사번·전화 등 개인정보는 마스킹하고 해시체인 검증 결과를 동봉
-  app.get('/api/reports/evidence-export', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.get('/api/reports/evidence-export', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (actor.rbacRole !== 'AUDITOR' && !canPerform(actor.rbacRole, 'DOCUMENT_ISSUE')) {
       sendForbidden(res, '감사자 또는 Owner'); return;
@@ -5386,7 +5386,7 @@ export async function createApiApp() {
   });
 
   // ── 실제 진단: 업로드된 설정 텍스트/JSON을 정적 분석한다 ─────────────
-  app.post('/api/diagnostics', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.post('/api/diagnostics', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'AI_USE')) {
       sendForbidden(res, '인증된 사용자');
@@ -5402,7 +5402,7 @@ export async function createApiApp() {
     res.json({ findings, count: findings.length });
   });
 
-  app.put('/api/tenant', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  app.put('/api/tenant', safeRequireAuth, (req: AuthenticatedRequest, res: Response) => {
     const actor = req.currentMember!;
     if (!canPerform(actor.rbacRole, 'TENANT_WRITE')) {
       sendForbidden(res, 'Owner 전용');
