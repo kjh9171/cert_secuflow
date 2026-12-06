@@ -44,6 +44,25 @@ test('빈 워크스페이스의 첫 가입은 OWNER로 생성된다', async () =
   });
   assert.equal(first.status, 201);
   assert.equal((first.json.member as { rbacRole: string }).rbacRole, 'OWNER');
+
+  // 가입 직후 발급된 자격증명으로 재로그인하고 보호된 워크스페이스 API까지 접근할 수 있어야 한다.
+  const login = await api('POST', '/api/auth/session', {
+    email: 'first@bootstrap.test',
+    password: PASSWORD,
+  });
+  assert.equal(login.status, 200);
+  assert.equal(typeof login.json.token, 'string');
+  const workspace = await api('GET', '/api/workspace', undefined, login.json.token as string);
+  assert.equal(workspace.status, 200);
+});
+
+test('잘못된 비밀번호는 일관된 401 응답을 반환한다', async () => {
+  const failed = await api('POST', '/api/auth/session', {
+    email: 'first@bootstrap.test',
+    password: 'WrongPassword!2026',
+  });
+  assert.equal(failed.status, 401);
+  assert.equal(failed.json.code, 'INVALID_CREDENTIALS');
 });
 
 test('두 번째 가입은 기본 차단된다 (공개 가입 비활성)', async () => {
