@@ -99,6 +99,7 @@ import {
   resetSelfCheckAnswers,
   runAssetScan,
   signup,
+  setAuthToken,
   toggleOffboardingTask,
   updateAsset,
   updateBusinessFinancials,
@@ -277,12 +278,17 @@ export default function App() {
     setLoadError(null);
     try {
       const session = await loginWithPassword(loginEmail, loginPassword);
+      // 인증 성공과 워크스페이스 로딩을 분리해, 초기화 실패 시 오래된 Bearer 토큰이
+      // 클라이언트에 남거나 로그인 성공을 실패로 오인하지 않도록 한다.
+      const nextWorkspace = await fetchWorkspace();
+      setWorkspace(nextWorkspace);
       applySessionMember(session.member);
-      setWorkspace(await fetchWorkspace());
       setLoginPassword('');
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '로그인에 실패했습니다.');
+      setAuthToken(null);
+      setWorkspace(null);
       setCurrentMember(null);
+      setLoadError(err instanceof Error ? err.message : '로그인에 실패했습니다.');
     } finally {
       setLoggingIn(false);
     }
@@ -293,6 +299,7 @@ export default function App() {
     e.preventDefault();
     setSigningUp(true);
     setLoadError(null);
+    let accountCreated = false;
     try {
       const session = await signup({
         name: signupName,
@@ -301,13 +308,27 @@ export default function App() {
         dept: signupDept,
         rbacRole: 'VIEWER',
       });
+      accountCreated = true;
+      // 계정 생성이 끝난 뒤 워크스페이스를 확인한다. 후속 조회 실패를 가입 실패로
+      // 오인해 중복 가입을 시도하지 않도록 로그인 복구 경로를 안내한다.
+      const nextWorkspace = await fetchWorkspace();
+      setWorkspace(nextWorkspace);
       applySessionMember(session.member);
-      setWorkspace(await fetchWorkspace());
       setAuthMode('login');
       setSignupPassword('');
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '회원가입에 실패했습니다.');
+      setAuthToken(null);
+      setWorkspace(null);
       setCurrentMember(null);
+      if (accountCreated) {
+        setAuthMode('login');
+        setLoginEmail(signupEmail.trim().toLowerCase());
+        setLoginPassword(signupPassword);
+        setLoginStage('password');
+        setLoadError('계정은 생성되었습니다. 워크스페이스 초기화에 실패했으므로 같은 이메일과 비밀번호로 로그인해 주세요. 다시 회원가입하지 마세요.');
+      } else {
+        setLoadError(err instanceof Error ? err.message : '회원가입에 실패했습니다.');
+      }
     } finally {
       setSigningUp(false);
     }
