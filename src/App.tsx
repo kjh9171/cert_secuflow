@@ -1248,8 +1248,8 @@ export default function App() {
                         />
                       </label>
                       <p className="text-[11px] leading-relaxed text-muted">
-                        이용자 계정은 열람자 권한으로 생성됩니다. 플랫폼 관리자 계정은 별도 관리자
-                        콘솔에서만 발급·수정됩니다.
+                        워크스페이스의 첫 계정은 관리자(OWNER)로 생성됩니다. 이후 가입 계정은 열람자
+                        권한이며, 플랫폼 관리자 계정은 별도 관리자 콘솔에서만 발급·수정됩니다.
                       </p>
                       <div className="flex items-center gap-2">
                         <button

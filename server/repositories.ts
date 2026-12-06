@@ -49,6 +49,12 @@ function toMemberRecord(
   };
 }
 
+// 등록된 인증 멤버 수: 최초 계정 부트스트랩 판단에 사용한다.
+export async function countAuthMembers(): Promise<number> {
+  if (!isPrismaEnabled()) return 0;
+  return getPrismaClient().orgMember.count();
+}
+
 // 이메일로 인증 멤버를 조회한다(사용자 + 조직 멤버 JOIN, 퇴직 멤버 제외).
 export async function findAuthMemberByEmail(email: string): Promise<AuthMemberRecord | null> {
   if (!isPrismaEnabled()) return null;

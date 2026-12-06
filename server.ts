@@ -10,6 +10,7 @@ import {
 } from './server/auth.ts';
 import {
   consumePasswordResetToken,
+  countAuthMembers,
   createAuthMember,
   createPasswordResetToken,
   deleteDesignPartner,
@@ -822,17 +823,19 @@ export async function createApiApp() {
       res.status(400).json({ code: 'WEAK_PASSWORD', message: '비밀번호는 12자 이상이어야 합니다.' });
       return;
     }
-    // 이용자 가입은 항상 최하위 권한(VIEWER)으로만 생성된다(권한 상승 차단).
-    const finalRole: RbacRole = 'VIEWER';
-    // 운영 기본값: 공개 가입 차단. 임직원은 조직 관리자가 초기 비밀번호를 발급한다.
-    if (process.env.ALLOW_PUBLIC_SIGNUP !== 'true') {
+    // 워크스페이스 최초 계정(부트스트랩)만 예외로 허용하고 OWNER를 부여한다.
+    // 이후 가입은 기본 차단이며, ALLOW_PUBLIC_SIGNUP=true일 때만 VIEWER로 생성된다
+    // (요청이 어떤 역할을 보내도 관리자로 승격되지 않는다).
+    const isFirstMember = db.members.length === 0 && (await countAuthMembers()) === 0;
+    const finalRole: RbacRole = isFirstMember ? 'OWNER' : 'VIEWER';
+    if (!isFirstMember && process.env.ALLOW_PUBLIC_SIGNUP !== 'true') {
       res.status(403).json({
         code: 'SIGNUP_DISABLED',
         message: '공개 가입은 지원하지 않습니다. 소속 조직의 관리자에게 계정 발급을 요청해 주세요.',
       });
       return;
     }
-    // 공개 가입을 연 경우에도 같은 IP의 반복 가입을 1시간 5회로 제한한다.
+    // 반복 가입(특히 최초 관리자 선점 시도)을 같은 IP 기준 1시간 5회로 제한한다.
     if (signupRateLimited(req)) {
       res.status(429).json({ code: 'RATE_LIMITED', message: '가입 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
       return;

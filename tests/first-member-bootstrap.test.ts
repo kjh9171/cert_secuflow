@@ -1,0 +1,75 @@
+// 최초 계정 부트스트랩 회귀 테스트:
+// 빈 워크스페이스의 첫 가입만 OWNER로 허용하고, 이후 가입은 기본 차단/공개 시 VIEWER로 제한한다.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-bootstrap-test-'));
+process.env.SECUFLOW_DATA_DIR = tmpData;
+process.env.SESSION_SECRET = 'k'.repeat(48);
+process.env.VERCEL = '1'; // 서버 자동 기동 차단
+delete process.env.ALLOW_PUBLIC_SIGNUP;
+delete process.env.PLATFORM_ADMIN_EMAIL;
+delete process.env.PLATFORM_ADMIN_PASSWORD;
+
+const { createApiApp } = await import('../server.ts');
+const app = await createApiApp();
+const httpServer = app.listen(0, '127.0.0.1');
+await new Promise<void>((resolve) => httpServer.once('listening', () => resolve()));
+const address = httpServer.address();
+if (!address || typeof address === 'string') throw new Error('테스트 서버 주소 오류');
+const base = `http://127.0.0.1:${address.port}`;
+after(() => httpServer.close());
+
+async function api(method: string, route: string, body?: unknown, token?: string) {
+  const res = await fetch(`${base}${route}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+}
+
+const PASSWORD = 'Bootstrap!2026';
+
+test('빈 워크스페이스의 첫 가입은 OWNER로 생성된다', async () => {
+  const first = await api('POST', '/api/auth/signup', {
+    name: '김최초',
+    email: 'first@bootstrap.test',
+    password: PASSWORD,
+    dept: '보안팀',
+    rbacRole: 'OWNER',
+  });
+  assert.equal(first.status, 201);
+  assert.equal((first.json.member as { rbacRole: string }).rbacRole, 'OWNER');
+});
+
+test('두 번째 가입은 기본 차단된다 (공개 가입 비활성)', async () => {
+  const second = await api('POST', '/api/auth/signup', {
+    name: '이두번',
+    email: 'second@bootstrap.test',
+    password: PASSWORD,
+    dept: '영업팀',
+  });
+  assert.equal(second.status, 403);
+  assert.equal(second.json.code, 'SIGNUP_DISABLED');
+});
+
+test('공개 가입을 열어도 이후 가입은 요청 역할과 무관하게 VIEWER다', async () => {
+  process.env.ALLOW_PUBLIC_SIGNUP = 'true';
+  try {
+    const third = await api('POST', '/api/auth/signup', {
+      name: '박세번',
+      email: 'third@bootstrap.test',
+      password: PASSWORD,
+      dept: '개발팀',
+      rbacRole: 'OWNER', // 특권 역할을 요청해도
+    });
+    assert.equal(third.status, 201);
+    assert.equal((third.json.member as { rbacRole: string }).rbacRole, 'VIEWER'); // VIEWER로 제한
+  } finally {
+    delete process.env.ALLOW_PUBLIC_SIGNUP;
+  }
+});
