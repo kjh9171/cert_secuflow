@@ -113,45 +113,49 @@ export async function createAuthMember(input: {
     throw new Error('Prisma 저장소가 비활성화되어 있습니다.');
   }
   const prisma = getPrismaClient();
-  const organization = await prisma.organization.create({
-    data: {
-      name: input.orgName,
-      docPrefix: 'SEC',
-      planTier: PlanTier.FREE,
-    },
+  const passwordHash = hashPassword(input.password);
+  // 조직·사용자·멤버는 하나의 DB 트랜잭션으로 생성한다.
+  // 중간 단계가 실패해 고아 조직이나 로그인 불가능한 사용자 레코드가 남는 것을 방지한다.
+  return prisma.$transaction(async (tx) => {
+    const organization = await tx.organization.create({
+      data: {
+        name: input.orgName,
+        docPrefix: 'SEC',
+        planTier: PlanTier.FREE,
+      },
+    });
+    const user = await tx.user.create({
+      data: {
+        email: input.email.toLowerCase(),
+        passwordHash,
+        name: input.name,
+        phone: null,
+      },
+    });
+    const member = await tx.orgMember.create({
+      data: {
+        orgId: organization.id,
+        userId: user.id,
+        department: input.dept || '일반',
+        position: '임직원',
+        role: input.rbacRole as OrgMemberRole,
+        status: 'ACTIVE',
+      },
+    });
+    const record = toMemberRecord(
+      member.id,
+      user.email,
+      user.name,
+      user.passwordHash,
+      member.department,
+      member.role,
+      member.status,
+      member.tokenVersion,
+      user.mustChangePassword
+    );
+    if (!record) throw new Error('멤버 생성에 실패했습니다.');
+    return record;
   });
-  const user = await prisma.user.create({
-    data: {
-      email: input.email,
-      passwordHash: hashPassword(input.password),
-      name: input.name,
-      phone: null,
-    },
-  });
-  const member = await prisma.orgMember.create({
-    data: {
-      orgId: organization.id,
-      userId: user.id,
-      department: input.dept || '일반',
-      position: '임직원',
-      role: input.rbacRole as OrgMemberRole,
-      status: 'ACTIVE',
-    },
-  });
-  const record = toMemberRecord(
-    member.id,
-    user.email,
-    user.name,
-    user.passwordHash,
-    member.department,
-    member.role,
-    member.status,
-    member.tokenVersion,
-    user.mustChangePassword
-  );
-  if (!record) throw new Error('멤버 생성에 실패했습니다.');
-  return record;
-}
 
 // 비밀번호 검증: Prisma 멤버 레코드에서 해시를 꺼내 bcrypt/레거시 scrypt 검증에 사용한다.
 export async function verifyAuthMemberPassword(
