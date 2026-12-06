@@ -9,6 +9,7 @@ import path from 'node:path';
 const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-bootstrap-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData;
 process.env.SESSION_SECRET = 'k'.repeat(48);
+process.env.OWNER_BOOTSTRAP_TOKEN = 'owner-bootstrap-test-token-2026-12-06';
 process.env.VERCEL = '1'; // 서버 자동 기동 차단
 delete process.env.ALLOW_PUBLIC_SIGNUP;
 delete process.env.PLATFORM_ADMIN_EMAIL;
@@ -40,6 +41,7 @@ test('빈 워크스페이스의 첫 가입은 OWNER로 생성된다', async () =
     email: 'first@bootstrap.test',
     password: PASSWORD,
     dept: '보안팀',
+    bootstrapToken: process.env.OWNER_BOOTSTRAP_TOKEN,
     rbacRole: 'OWNER',
   });
   assert.equal(first.status, 201);
@@ -63,6 +65,27 @@ test('잘못된 비밀번호는 일관된 401 응답을 반환한다', async () 
   });
   assert.equal(failed.status, 401);
   assert.equal(failed.json.code, 'INVALID_CREDENTIALS');
+});
+
+test('최초 관리자 등록 코드를 누락하거나 틀리면 OWNER 생성을 거부한다', async () => {
+  const missing = await api('POST', '/api/auth/signup', {
+    name: '잘못된 최초 사용자',
+    email: 'missing-token@bootstrap.test',
+    password: PASSWORD,
+    dept: '보안팀',
+  });
+  assert.equal(missing.status, 403);
+  assert.equal(missing.json.code, 'OWNER_BOOTSTRAP_REQUIRED');
+
+  const invalid = await api('POST', '/api/auth/signup', {
+    name: '잘못된 코드 사용자',
+    email: 'invalid-token@bootstrap.test',
+    password: PASSWORD,
+    dept: '보안팀',
+    bootstrapToken: 'incorrect-bootstrap-token',
+  });
+  assert.equal(invalid.status, 403);
+  assert.equal(invalid.json.code, 'OWNER_BOOTSTRAP_REQUIRED');
 });
 
 test('두 번째 가입은 기본 차단된다 (공개 가입 비활성)', async () => {
