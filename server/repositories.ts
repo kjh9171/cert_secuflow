@@ -165,6 +165,7 @@ export async function createAuthMember(input: {
     if (!record) throw new Error('멤버 생성에 실패했습니다.');
     return record;
   });
+}
 
 // 비밀번호 검증: Prisma 멤버 레코드에서 해시를 꺼내 bcrypt/레거시 scrypt 검증에 사용한다.
 export async function verifyAuthMemberPassword(
