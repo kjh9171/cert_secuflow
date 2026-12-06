@@ -19,7 +19,7 @@
 
 ## Verified runtime/security policy (server.ts)
 
-- 가입 정책: 빈 워크스페이스의 첫 계정만 예외로 `OWNER` 생성(부트스트랩). 이후 가입은 `ALLOW_PUBLIC_SIGNUP !== 'true'`면 `403 SIGNUP_DISABLED`, 허용 시에도 항상 `VIEWER`.
+- 가입 정책: 빈 워크스페이스의 첫 계정은 `OWNER_BOOTSTRAP_TOKEN`(32자 이상, 요청 body `bootstrapToken`)이 일치할 때만 `OWNER` 생성(`403 OWNER_BOOTSTRAP_REQUIRED`). 이후 가입은 `ALLOW_PUBLIC_SIGNUP !== 'true'`면 `403 SIGNUP_DISABLED`, 허용 시에도 항상 `VIEWER`.
 - 플랫폼 관리자(OWNER)는 이용자와 분리된 `PlatformAdmin` 저장소의 관리자 콘솔(`#platform-admin`)에서만 관리한다. 최초 SUPER_ADMIN은 `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD`(12자 이상)로 1회 생성 후 환경변수를 제거한다.
 - 로그아웃 / 비밀번호 재설정 / 관리자 재발급 / 일괄 재발급 시 멤버 `tokenVersion` 증가 → 기존 Bearer 토큰 즉시 401 (`SESSION_REVOKED`).
 - 임시 비밀번호(`mustChangePassword`) 로그인 후 허용 경로는 `/api/auth/password`, `/api/auth/logout`, `/api/workspace`뿐 (그 외 403 `PASSWORD_CHANGE_REQUIRED`).
