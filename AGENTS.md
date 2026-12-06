@@ -6,8 +6,8 @@
 - 전체 테스트: `npm test` → `tsx --test tests/*.test.ts`
 - 단일 테스트: `npx tsx --test tests/core.test.ts`
 - 빌드: `npm run build` → `vite build` (~695 kB / gzip ~165 kB, chunk 분할 경고는 기록된 P2 과제)
-- 서버: `npm run dev` → `tsx server.ts` (기본 포트 3000, `PORT`로 변경)
-- `.env`는 서버가 자동 로드하지 않는다(dotenv 미사용). `SESSION_SECRET=... npm run dev`처럼 셸에서 export 한다.
+- 서버: `npm run dev` → `tsx scripts/dev.ts` (기본 포트 3000, `PORT`로 변경)
+- `npm run dev`는 `scripts/dev.ts`가 `.env.local` → `.env` 순서로 로드한다(이미 설정된 환경변수 우선, Vite와 동일한 우선순위). 테스트와 운영(`api/[...path].ts`)은 로드하지 않는다.
 - `SESSION_SECRET`(32자 이상, 공개 데모 값 금지)이 없으면 서버는 기동을 거부한다(fail-closed).
 
 ## Tests — 모듈 동적 import 전에 세팅
@@ -16,6 +16,7 @@
 - OWNER 계정이 필요하면 `tests/owner-seed.ts`의 `seedOwner(tmpData)`로 상태 파일에 직접 기록하고 `/api/auth/session`으로 로그인한다. 가입 API는 OWNER를 만들 수 없고 항상 VIEWER다.
 - `tests/prisma-repositories.test.ts`는 `TEST_DATABASE_URL`이 없으면 skip 된다. 마이그레이션이 적용된 PostgreSQL로 실행: `TEST_DATABASE_URL=postgresql://... npx tsx --test tests/prisma-repositories.test.ts`.
 - 공개 가입 흐름을 쓰는 테스트는 `ALLOW_PUBLIC_SIGNUP=true`를 세팅한다(기본은 차단).
+- 주의: `@prisma/client`는 import 시 `.env`를 자동 로드한다. 각 테스트 파일은 `process.env.DATABASE_URL = ''`(및 `PLATFORM_ADMIN_*`, `OWNER_BOOTSTRAP_TOKEN`을 빈 값으로) 설정해 원격 DB·운영 비밀값에 접속하지 않도록 차단한다. `delete`는 dotenv가 다시 채우므로 반드시 빈 문자열로 설정한다.
 
 ## Verified runtime/security policy (server.ts)
 

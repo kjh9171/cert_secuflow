@@ -11,10 +11,13 @@ import { seedOwner } from './owner-seed.ts';
 const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-signup-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData; // 실제 데이터와 섞이지 않도록 폴더를 지정한다
 process.env.SESSION_SECRET = 'a'.repeat(48); // 32자 이상 서명 키를 주입한다
+// Prisma Client는 .env를 자동 로드하므로, 테스트가 원격 DB·운영 비밀값에 접속하지 않도록 차단한다.
+process.env.DATABASE_URL = '';
+process.env.OWNER_BOOTSTRAP_TOKEN = '';
+process.env.PLATFORM_ADMIN_EMAIL = '';
+process.env.PLATFORM_ADMIN_PASSWORD = '';
 process.env.VERCEL = '1'; // 운영과 같은 보호 경로를 타도록 표시한다(포트 자동 기동도 막는다)
 delete process.env.ALLOW_PUBLIC_SIGNUP; // 기본 정책(공개 가입 차단)을 검증하려고 값을 지운다
-delete process.env.PLATFORM_ADMIN_EMAIL; // 관리자 시드 환경변수 간섭을 제거한다
-delete process.env.PLATFORM_ADMIN_PASSWORD;
 const seededOwner = seedOwner(tmpData, { email: 'owner@policy.test', password: 'Signup!Policy2026' });
 
 const { createApiApp } = await import('../server.ts'); // 환경변수 설정 뒤에 앱을 불러온다

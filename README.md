@@ -162,6 +162,8 @@ cp .env.example .env      # 필요한 값만 채움 (DATABASE_URL 등)
 npm run lint              # 타입 검사
 PORT=3001 npm run dev     # http://localhost:3001
 ```
+- `npm run dev`는 `.env.local` → `.env` 순서로 환경변수를 읽습니다(이미 설정된 값 우선).
+  테스트와 운영(Vercel)은 `.env` 파일을 읽지 않습니다.
 - 로그인은 **이메일 + 비밀번호**로만 가능하며, 로그인 후 `/api/auth/password`로 비밀번호를 변경하세요(12자 이상).
 - **공개 회원가입은 기본 차단**(`SIGNUP_DISABLED`)입니다. 임직원은 Owner가 `조직·임직원 > 임직원 등록`에서
   초기 비밀번호를 발급하고, 해당 사용자는 첫 로그인 시 내설정에서 비밀번호를 변경해야 합니다.

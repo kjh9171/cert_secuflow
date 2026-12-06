@@ -409,6 +409,11 @@ function sendForbidden(res: Response, requiredDescription: string): void {
 
 // Express 앱 생성만 담당: Vercel 서버리스 함수와 로컬 서버가 동일한 라우트를 공유한다
 export async function createApiApp() {
+  // 최초 OWNER 등록 코드가 설정됐지만 32자 미만이면 검증을 통과할 수 없으므로 즉시 경고한다.
+  const ownerBootstrap = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
+  if (ownerBootstrap && ownerBootstrap.length < 32) {
+    console.warn('[SecuFlow] OWNER_BOOTSTRAP_TOKEN이 32자 미만이라 최초 OWNER 등록 코드로 사용할 수 없습니다.');
+  }
   // 운영(Vercel)에서 DATABASE_URL도 명시적 데이터 디렉터리도 없으면 /tmp 휘발 저장으로
   // 데이터가 사라지므로, 조용히 기동하지 않고 즉시 실패시킨다.
   if ((process.env.VERCEL || process.env.NODE_ENV === 'production') && !process.env.DATABASE_URL && !process.env.SECUFLOW_DATA_DIR) {
@@ -417,7 +422,12 @@ export async function createApiApp() {
   // 서버리스 콜드스타트마다 원격 KV 상태를 먼저 복원한 뒤 라우트를 등록한다
   await initializePersistence(db);
   // 플랫폼 관리자 저장소: 비어 있으면 환경변수로 최초 SUPER_ADMIN을 1회 생성한다.
-  await seedPlatformAdminFromEnv();
+  // DB 일시 장애로 시드가 실패해도 앱 전체 기동을 막지 않는다(다음 기동 시 재시도).
+  try {
+    await seedPlatformAdminFromEnv();
+  } catch (err) {
+    console.warn('[SecuFlow] 플랫폼 관리자 시드 실패:', err);
+  }
   // 운영사 CRM: Prisma 원장에 설계 파트너가 있으면 메모리 스냅샷을 DB 기준으로 복원한다.
   if (isPrismaEnabled()) {
     try {
@@ -549,30 +559,34 @@ export async function createApiApp() {
     // ── PostgreSQL(Prisma) 영속 저장 경로: DATABASE_URL이 설정된 경우 실DB를 사용한다 ──
     if (isPrismaEnabled()) {
       const found = await findAuthMemberByEmail(email);
-      if (found && found.passwordHash && verifyPassword(password, found.passwordHash)) {
-        await clearLoginFailures(email);
-        const member: Member = {
-          id: found.id,
-          name: found.name,
-          email: found.email,
-          dept: found.dept,
-          roleTitle: '임직원',
-          rbacRole: found.rbacRole as RbacRole,
-          status: found.status as MemberStatus,
-          passwordHash: found.passwordHash,
-          // 세션 폐기 카운터·임시 비밀번호 플래그를 응답과 토큰에 그대로 반영한다.
-          tokenVersion: found.tokenVersion,
-          mustChangePassword: found.mustChangePassword,
-        };
-        res.json({
-          token: await signSessionToken(member.id, db.tenant.id, found.tokenVersion),
-          member: toPublicMember(member),
-        });
+      // Prisma에 계정이 있으면 그 결과만 신뢰한다(비밀번호 불일치 시 JSON으로 우회하지 않음).
+      if (found) {
+        if (found.passwordHash && verifyPassword(password, found.passwordHash)) {
+          await clearLoginFailures(email);
+          const member: Member = {
+            id: found.id,
+            name: found.name,
+            email: found.email,
+            dept: found.dept,
+            roleTitle: '임직원',
+            rbacRole: found.rbacRole as RbacRole,
+            status: found.status as MemberStatus,
+            passwordHash: found.passwordHash,
+            // 세션 폐기 카운터·임시 비밀번호 플래그를 응답과 토큰에 그대로 반영한다.
+            tokenVersion: found.tokenVersion,
+            mustChangePassword: found.mustChangePassword,
+          };
+          res.json({
+            token: await signSessionToken(member.id, db.tenant.id, found.tokenVersion),
+            member: toPublicMember(member),
+          });
+          return;
+        }
+        await recordLoginFailure(email);
+        res.status(401).json({ code: 'INVALID_CREDENTIALS', message: '이메일 또는 비밀번호가 올바르지 않습니다.' });
         return;
       }
-      await recordLoginFailure(email);
-      res.status(401).json({ code: 'INVALID_CREDENTIALS', message: '이메일 또는 비밀번호가 올바르지 않습니다.' });
-      return;
+      // Prisma에 없는 기존 계정은 워크스페이스(JSON) 저장소로 폴백한다(마이그레이션 전환 기간).
     }
     const member = db.members.find((m) => m.email.toLowerCase() === email);
     if (!member || member.status === '퇴직완료' || !verifyPassword(password, member.passwordHash)) {

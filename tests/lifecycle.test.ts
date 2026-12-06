@@ -9,6 +9,11 @@ import { seedOwner } from './owner-seed.ts';
 const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), 'secuflow-lifecycle-test-'));
 process.env.SECUFLOW_DATA_DIR = tmpData;
 process.env.SESSION_SECRET = 'g'.repeat(48);
+// Prisma Client는 .env를 자동 로드하므로, 테스트가 원격 DB·운영 비밀값에 접속하지 않도록 차단한다.
+process.env.DATABASE_URL = '';
+process.env.OWNER_BOOTSTRAP_TOKEN = '';
+process.env.PLATFORM_ADMIN_EMAIL = '';
+process.env.PLATFORM_ADMIN_PASSWORD = '';
 process.env.ALLOW_PUBLIC_SIGNUP = 'true'; // 기존 회귀 테스트는 공개 가입 흐름을 사용한다
 process.env.VERCEL = '1';
 const seededOwner = seedOwner(tmpData);
