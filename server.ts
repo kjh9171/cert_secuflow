@@ -452,9 +452,12 @@ export async function createApiApp() {
       void handler(req, res).catch((err: unknown) => {
         console.error('[SecuFlow] 인증 API 처리 실패:', err);
         if (!res.headersSent) {
-          res.status(503).json({
-            code: 'AUTH_SERVICE_UNAVAILABLE',
-            message: '인증 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+          const bootstrapConflict = err instanceof Error && err.message === 'OWNER_BOOTSTRAP_ALREADY_CLAIMED';
+          res.status(bootstrapConflict ? 409 : 503).json({
+            code: bootstrapConflict ? 'OWNER_BOOTSTRAP_ALREADY_CLAIMED' : 'AUTH_SERVICE_UNAVAILABLE',
+            message: bootstrapConflict
+              ? '최초 관리자 등록이 이미 완료되었습니다. 관리자에게 계정 발급을 요청해 주세요.'
+              : '인증 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
           });
         } else {
           next(err);
@@ -902,6 +905,7 @@ export async function createApiApp() {
         dept: dept || '일반',
         orgName,
         rbacRole: finalRole,
+        requireFirstOwner: isFirstMember,
       });
       const createdMember: Member = {
         id: createdPrisma.id,
