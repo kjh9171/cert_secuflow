@@ -16,6 +16,8 @@ test(
     const { getPrismaClient } = await import('../server/prismaClient.ts');
 
     const email = `verify-${Date.now()}@example.com`;
+    const tenantId = `tenant-verify-${Date.now()}`;
+    const otherTenantId = `${tenantId}-other`;
     const created = await repos.createAuthMember({
       email,
       password: 'VerifyFlow!2026',
@@ -23,14 +25,37 @@ test(
       dept: '보안팀',
       orgName: '검증 조직',
       rbacRole: 'OWNER',
+      tenantId,
     });
     try {
       assert.equal(created.tokenVersion, 0);
       assert.equal(created.mustChangePassword, false);
 
-      const byEmail = await repos.findAuthMemberByEmail(email);
+      const byEmail = await repos.findAuthMemberByEmail(email, tenantId);
       assert.ok(byEmail);
       assert.equal(verifyPassword('VerifyFlow!2026', byEmail!.passwordHash), true);
+
+      // 테넌트 격리: 다른 워크스페이스로 조회하면 계정이 보이지 않아야 한다.
+      assert.equal(await repos.findAuthMemberByEmail(email, otherTenantId), null);
+      assert.equal(await repos.findAuthMemberById(created.id, otherTenantId), null);
+      assert.equal(await repos.countAuthMembers(tenantId), 1);
+      assert.equal(await repos.countAuthMembers(otherTenantId), 0);
+
+      // 같은 테넌트의 두 번째 가입자는 새 Organization을 만들지 않고 기존 조직을 공유한다.
+      const secondEmail = `verify-second-${Date.now()}@example.com`;
+      const second = await repos.createAuthMember({
+        email: secondEmail,
+        password: 'VerifyFlow!2026',
+        name: '두번째 사용자',
+        dept: '영업팀',
+        orgName: '검증 조직',
+        rbacRole: 'VIEWER',
+        tenantId,
+      });
+      const prismaForOrg = getPrismaClient();
+      assert.equal(await prismaForOrg.organization.count({ where: { tenantId } }), 1);
+      await prismaForOrg.orgMember.delete({ where: { id: second.id } });
+      await prismaForOrg.user.delete({ where: { email: secondEmail } });
 
       const newHash = hashPassword('ChangedFlow!2026');
       assert.equal(

@@ -10,6 +10,28 @@ import type { DesignPartner } from '../src/shared/types.ts';
 const PLATFORM_TENANT = 'platform';
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
+// 앱 RbacRole ↔ Prisma OrgMemberRole 변환.
+// 레거시 값(SECURITY_MANAGER/DEPT_HEAD/MEMBER)은 읽을 때 앱 역할로 정규화한다.
+const ORG_ROLE_TO_RBAC: Record<string, string> = {
+  OWNER: 'OWNER',
+  SECURITY_ADMIN: 'SECURITY_ADMIN',
+  ASSET_OWNER: 'ASSET_OWNER',
+  VIEWER: 'VIEWER',
+  AUDITOR: 'AUDITOR',
+  SECURITY_MANAGER: 'SECURITY_ADMIN',
+  DEPT_HEAD: 'ASSET_OWNER',
+  MEMBER: 'VIEWER',
+};
+
+function toOrgMemberRole(rbacRole: string): OrgMemberRole {
+  // 앱 5역할은 모두 enum에 존재한다. 알 수 없는 값은 최소 권한(VIEWER)으로 저장한다.
+  return (rbacRole in ORG_ROLE_TO_RBAC ? rbacRole : 'VIEWER') as OrgMemberRole;
+}
+
+function toRbacRole(orgRole: string): string {
+  return ORG_ROLE_TO_RBAC[orgRole] ?? 'VIEWER';
+}
+
 export interface AuthMemberRecord {
   id: string;
   email: string;
@@ -41,7 +63,7 @@ function toMemberRecord(
     email: userEmail,
     name: userName,
     dept: department,
-    rbacRole: role,
+    rbacRole: toRbacRole(role),
     status,
     passwordHash: userPasswordHash ?? undefined,
     tokenVersion,
@@ -50,18 +72,32 @@ function toMemberRecord(
 }
 
 // 등록된 인증 멤버 수: 최초 계정 부트스트랩 판단에 사용한다.
-export async function countAuthMembers(): Promise<number> {
+// tenantId가 주어지면 해당 워크스페이스 소속만 센다(다른 테넌트 계정으로 부트스트랩이 막히지 않게).
+export async function countAuthMembers(tenantId?: string): Promise<number> {
   if (!isPrismaEnabled()) return 0;
-  return getPrismaClient().orgMember.count();
+  return getPrismaClient().orgMember.count({
+    where: tenantId ? { organization: { tenantId } } : {},
+  });
 }
 
 // 이메일로 인증 멤버를 조회한다(사용자 + 조직 멤버 JOIN, 퇴직 멤버 제외).
-export async function findAuthMemberByEmail(email: string): Promise<AuthMemberRecord | null> {
+// tenantId가 주어지면 해당 테넌트 조직에 속한 멤버만 반환한다(교차 테넌트 접근 차단).
+export async function findAuthMemberByEmail(
+  email: string,
+  tenantId?: string
+): Promise<AuthMemberRecord | null> {
   if (!isPrismaEnabled()) return null;
   const prisma = getPrismaClient();
   const user = await prisma.user.findFirst({
     where: { email: { equals: email.toLowerCase() } },
-    include: { orgMembers: { where: { status: { notIn: ['RETIRED'] } } } },
+    include: {
+      orgMembers: {
+        where: {
+          status: { notIn: ['RETIRED'] },
+          ...(tenantId ? { organization: { tenantId } } : {}),
+        },
+      },
+    },
   });
   const membership = user?.orgMembers?.[0];
   if (!user || !membership) return null;
@@ -79,11 +115,19 @@ export async function findAuthMemberByEmail(email: string): Promise<AuthMemberRe
 }
 
 // 멤버 ID로 인증 멤버를 조회한다(세션 토큰의 주인 식별용).
-export async function findAuthMemberById(memberId: string): Promise<AuthMemberRecord | null> {
+// tenantId가 주어지면 활성 테넌트 소속 멤버만 반환한다.
+export async function findAuthMemberById(
+  memberId: string,
+  tenantId?: string
+): Promise<AuthMemberRecord | null> {
   if (!isPrismaEnabled()) return null;
   const prisma = getPrismaClient();
   const membership = await prisma.orgMember.findFirst({
-    where: { id: memberId, status: { notIn: ['RETIRED'] } },
+    where: {
+      id: memberId,
+      status: { notIn: ['RETIRED'] },
+      ...(tenantId ? { organization: { tenantId } } : {}),
+    },
     include: { user: true },
   });
   if (!membership) return null;
@@ -100,7 +144,8 @@ export async function findAuthMemberById(memberId: string): Promise<AuthMemberRe
   );
 }
 
-// 신규 가입: 조직(Workspace) + 사용자 + 멤버(OWNER 또는 VIEWER)를 생성한다.
+// 신규 가입: 활성 테넌트의 조직(Workspace) + 사용자 + 멤버를 생성한다.
+// 같은 테넌트의 모든 멤버는 하나의 Organization을 공유한다(가입자마다 조직을 만들지 않는다).
 export async function createAuthMember(input: {
   email: string;
   password: string;
@@ -108,6 +153,8 @@ export async function createAuthMember(input: {
   dept: string;
   orgName: string;
   rbacRole: string;
+  // 가입자가 속할 SecuFlow 워크스페이스(JSON 테넌트) 식별자
+  tenantId: string;
   requireFirstOwner?: boolean;
 }): Promise<AuthMemberRecord> {
   if (!isPrismaEnabled()) {
@@ -121,17 +168,24 @@ export async function createAuthMember(input: {
     if (input.requireFirstOwner) {
       // 서로 다른 Vercel 인스턴스에서 최초 가입이 동시에 발생해 OWNER가 중복 생성되는 것을 막는다.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(725190061206::bigint)`;
-      const existingMembers = await tx.orgMember.count();
+      // 같은 테넌트에 이미 멤버가 있으면 최초 OWNER 주장을 거부한다.
+      const existingMembers = await tx.orgMember.count({
+        where: { organization: { tenantId: input.tenantId } },
+      });
       if (existingMembers > 0) {
         throw new Error('OWNER_BOOTSTRAP_ALREADY_CLAIMED');
       }
     }
-    const organization = await tx.organization.create({
-      data: {
+    // 활성 테넌트에 매핑된 조직을 재사용하고, 없을 때만 생성한다.
+    const organization = await tx.organization.upsert({
+      where: { tenantId: input.tenantId },
+      create: {
+        tenantId: input.tenantId,
         name: input.orgName,
         docPrefix: 'SEC',
         planTier: PlanTier.FREE,
       },
+      update: {},
     });
     const user = await tx.user.create({
       data: {
@@ -147,7 +201,7 @@ export async function createAuthMember(input: {
         userId: user.id,
         department: input.dept || '일반',
         position: '임직원',
-        role: input.rbacRole as OrgMemberRole,
+        role: toOrgMemberRole(input.rbacRole),
         status: 'ACTIVE',
       },
     });

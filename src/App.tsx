@@ -210,6 +210,8 @@ export default function App() {
   const [sendingReset, setSendingReset] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [resetToken, setResetToken] = useState<string | null>(null);
+  // 이메일로 받은 코드를 직접 입력하는 모드(셀프서비스 재설정)
+  const [manualResetCode, setManualResetCode] = useState(false);
   const [resetPw, setResetPw] = useState('');
   const [resetPwConfirm, setResetPwConfirm] = useState('');
   const [resetDone, setResetDone] = useState(false);
@@ -485,6 +487,7 @@ export default function App() {
     setForgotEmail('');
     setForgotError(null);
     setResetToken(null);
+    setManualResetCode(false);
     setResetPw('');
     setResetPwConfirm('');
     setResetDone(false);
@@ -724,7 +727,7 @@ export default function App() {
                     비밀번호 재설정
                   </h2>
                   <p className="mt-0.5 text-[11px] text-body">
-                    본인 확인 후 관리자가 초기 비밀번호를 전달합니다.
+                    이메일로 받은 코드 또는 관리자 요청으로 재설정합니다.
                   </p>
                 </div>
               </div>
@@ -761,11 +764,11 @@ export default function App() {
                   새 비밀번호로 로그인
                 </button>
               </div>
-            ) : resetToken ? (
+            ) : resetToken !== null ? (
               <>
                 <p className="text-xs leading-relaxed text-body">
-                  발급된 재설정 코드로 새 비밀번호를 설정하세요. 개발 환경에서는 코드가 이메일 대신
-                  화면에 표시됩니다.
+                  재설정 코드와 새 비밀번호를 입력하세요. 코드는 이메일로 발송되며 1시간 동안
+                  유효합니다.
                 </p>
                 <form onSubmit={(e) => void handleConfirmReset(e)} className="space-y-3">
                   <label className="block text-xs font-semibold text-body-strong">
@@ -773,9 +776,15 @@ export default function App() {
                     <input
                       type="text"
                       required
-                      readOnly
+                      readOnly={!manualResetCode}
                       value={resetToken}
-                      className="mt-1 w-full rounded-lg border border-line-strong bg-canvas px-3 py-2 text-xs font-mono text-body"
+                      onChange={(e) => setResetToken(e.target.value)}
+                      placeholder={manualResetCode ? '이메일로 받은 코드 입력' : undefined}
+                      className={`mt-1 w-full rounded-lg border px-3 py-2 text-xs font-mono ${
+                        manualResetCode
+                          ? 'border-line bg-surface text-ink placeholder:text-muted focus:border-brand'
+                          : 'border-line-strong bg-canvas text-body'
+                      }`}
                     />
                   </label>
                   <label className="block text-xs font-semibold text-body-strong">
@@ -830,9 +839,9 @@ export default function App() {
             ) : (
               <>
                 <div className="rounded-lg border border-line-soft bg-canvas px-3.5 py-3 text-[11px] leading-relaxed text-body">
-                  가입한 이메일을 입력하면 관리자에게 재설정 요청이 접수됩니다. 관리자가 본인 확인 후
-                  초기 비밀번호를 전달하며, 로그인 후{' '}
-                  <strong className="text-body-strong">내설정</strong>에서 새 비밀번호로 변경해야 합니다.
+                  가입한 이메일로 재설정 코드를 받거나, 관리자에게 재설정을 요청할 수 있습니다.
+                  코드를 받았다면 <strong className="text-body-strong">재설정 코드 입력</strong>으로
+                  바로 진행하세요.
                 </div>
                 <form onSubmit={(e) => void handleRequestPasswordReset(e)} className="space-y-3">
                   <label className="block text-xs font-semibold text-body-strong">
@@ -868,6 +877,17 @@ export default function App() {
                       취소
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualResetCode(true);
+                      setResetToken('');
+                      setForgotError(null);
+                    }}
+                    className="w-full text-center text-[11px] font-semibold text-brand hover:underline"
+                  >
+                    이미 재설정 코드가 있습니다
+                  </button>
                 </form>
               </>
             )}

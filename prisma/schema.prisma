@@ -18,8 +18,14 @@ enum PlanTier {
   ENTERPRISE
 }
 
+// 앱의 RbacRole(OWNER/SECURITY_ADMIN/ASSET_OWNER/VIEWER/AUDITOR)과 1:1로 맞춘다.
+// SECURITY_MANAGER·DEPT_HEAD·MEMBER는 기존 데이터 호환용 레거시 값이다.
 enum OrgMemberRole {
   OWNER
+  SECURITY_ADMIN
+  ASSET_OWNER
+  VIEWER
+  AUDITOR
   SECURITY_MANAGER
   DEPT_HEAD
   MEMBER
@@ -95,6 +101,9 @@ model Organization {
   domain    String?
   docPrefix String   @default("SEC")
   planTier  PlanTier @default(FREE)
+  // SecuFlow 워크스페이스(JSON 테넌트) 식별자와 1:1 매핑.
+  // 인증 멤버는 반드시 활성 테넌트에 속한 조직원이어야 한다(테넌트 간 접근 차단).
+  tenantId  String?  @unique
   createdAt DateTime @default(now()) @db.Timestamp(3)
   updatedAt DateTime @updatedAt @db.Timestamp(3)
 

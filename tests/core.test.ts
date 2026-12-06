@@ -106,6 +106,23 @@ test('레거시 scrypt 해시는 전환 기간에 계속 검증된다', async ()
   assert.equal(verifyPassword('wrong', legacy), false);
 });
 
+test('메일 발송이 미설정이면 재설정 메일은 조용히 실패하고 폴백한다', async () => {
+  const { isMailerConfigured, sendPasswordResetEmail } = await import('../server/mailer.ts');
+  const originalKey = process.env.RESEND_API_KEY;
+  const originalFrom = process.env.MAIL_FROM;
+  try {
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
+    assert.equal(isMailerConfigured(), false);
+    assert.equal(await sendPasswordResetEmail('user@example.com', 'code'), false);
+  } finally {
+    if (originalKey === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = originalKey;
+    if (originalFrom === undefined) delete process.env.MAIL_FROM;
+    else process.env.MAIL_FROM = originalFrom;
+  }
+});
+
 test('세션 서명 키는 짧거나 공개된 데모 값을 거부한다', () => {
   const original = process.env.SESSION_SECRET;
   try {

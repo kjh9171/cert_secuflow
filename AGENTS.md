@@ -32,5 +32,6 @@
 - 진입점: `server.ts`(Express API + 로컬 dev 시작 + Vercel 서버리스), `api/[...path].ts`(Vercel 핸들러), `src/`(React SPA), `server/`(auth/store/ai/notify/prisma 등), `src/shared/types.ts`(공용 타입).
 - 상태 저장: `SECUFLOW_DATA_DIR`(기본 `data/`, gitignore) 아래 `secuflow-db.json`, 테넌트별 `secuflow-db.<tenantId>.json` + 레지스트리 `secuflow-tenants.json`, 플랫폼 관리자는 `platform-admins.json`.
 - `DATABASE_URL`이 있으면 인증·플랫폼 관리자·CRM 등 일부 경로만 Prisma(PostgreSQL)를 쓰고, 나머지 업무 상태는 여전히 JSON 저장소를 쓴다. 스키마 변경은 `prisma migrate dev`, 배포는 `npm run db:migrate:deploy`.
-- 멀티테넌트: 활성 테넌트 전환 시 전용 상태 파일 저장, 세션 토큰 `tenantId` 바인딩(레거시 토큰은 시드 tenant `secuflow`에서만 유효).
+- 멀티테넌트: 활성 테넌트 전환 시 전용 상태 파일 저장, 세션 토큰 `tenantId` 바인딩(레거시 토큰은 시드 tenant `secuflow`에서만 유효). Prisma 인증 멤버는 `Organization.tenantId`로 활성 테넌트에 바인딩되며, 다른 테넌트 조직의 멤버로는 조회·로그인되지 않는다.
+- 메일: `RESEND_API_KEY`+`MAIL_FROM`이 있으면 비밀번호 재설정 코드를 이메일로 발송하고, 없으면 관리자(텔레그램) 안내로 폴백한다(`server/mailer.ts`).
 - 디자인 토큰: `src/index.css`의 `@theme`(`bg-brand`, `text-ink`, `border-line`, `bg-navy` 등). 새 UI는 `bg-[#...]`/`indigo-*`/`slate-*` 원시값 대신 토큰을 사용한다.

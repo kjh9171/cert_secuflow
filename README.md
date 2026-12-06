@@ -147,6 +147,8 @@ flowchart LR
 | `PLATFORM_ADMIN_PASSWORD` | 최초 플랫폼 관리자 생성 시 선택 | 위 계정의 초기 비밀번호(12자 이상). 생성 후 반드시 변경 | — |
 | `PLATFORM_ADMIN_NAME` | 선택 | 최초 플랫폼 관리자 표시 이름 | `플랫폼 관리자` |
 | `GEMINI_API_KEY` | AI 기능만 | Gemini API 키. 미설정 시 AI 엔드포인트 503 | — |
+| `RESEND_API_KEY` | 셀프서비스 재설정 메일 | Resend API 키. `MAIL_FROM`과 함께 설정 시 재설정 코드를 사용자 이메일로 발송 | — |
+| `MAIL_FROM` | 셀프서비스 재설정 메일 | 발신자 주소(예: `SecuFlow <no-reply@domain.com>`) | — |
 | `TELEGRAM_BOT_TOKEN` | 비밀번호·계정 찾기 알림 | BotFather에서 발급한 봇 토큰. 미설정 시 알림 미발송(로그만 기록) | — |
 | `TELEGRAM_ADMIN_CHAT_ID` | 비밀번호·계정 찾기 알림 | 알림을 받을 관리자 채팅 ID. 미설정 시 알림 미발송 | — |
 | `PORT` | 선택 | 로컬 서버 포트 | `3000` |

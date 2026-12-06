@@ -37,6 +37,7 @@ import {
 import type { PlatformAdminRecord, PlatformAdminRole } from './server/platform-admins.ts';
 import { isPrismaEnabled } from './server/prismaClient.ts';
 import { loadSessionSecret } from './server/session-secret.ts';
+import { isMailerConfigured, sendPasswordResetEmail } from './server/mailer.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
@@ -261,7 +262,7 @@ async function requireAuth(
   let effectiveTokenVersion = member?.tokenVersion ?? 0;
   let effectiveMustChangePassword = member?.mustChangePassword === true;
   if (isPrismaEnabled()) {
-    const record = await findAuthMemberById(payload.memberId);
+    const record = await findAuthMemberById(payload.memberId, db.tenant.id);
     if (record) {
       effectiveStatus = record.status as MemberStatus;
       effectiveTokenVersion = record.tokenVersion;
@@ -558,7 +559,7 @@ export async function createApiApp() {
     }
     // ── PostgreSQL(Prisma) 영속 저장 경로: DATABASE_URL이 설정된 경우 실DB를 사용한다 ──
     if (isPrismaEnabled()) {
-      const found = await findAuthMemberByEmail(email);
+      const found = await findAuthMemberByEmail(email, db.tenant.id);
       // Prisma에 계정이 있으면 그 결과만 신뢰한다(비밀번호 불일치 시 JSON으로 우회하지 않음).
       if (found) {
         if (found.passwordHash && verifyPassword(password, found.passwordHash)) {
@@ -678,7 +679,7 @@ export async function createApiApp() {
       | { email: string; name: string; dept: string; rbacRole: string; status: string }
       | undefined = db.members.find((m) => m.email.toLowerCase() === email);
     if (!account && isPrismaEnabled()) {
-      const record = await findAuthMemberByEmail(email);
+      const record = await findAuthMemberByEmail(email, db.tenant.id);
       if (record) {
         account = {
           email: record.email,
@@ -691,6 +692,7 @@ export async function createApiApp() {
     }
     // 계정 존재 여부를 숨기기 위해 항상 성공 응답
     let devToken: string | undefined;
+    let emailSent = false;
     if (account) {
       let token: string;
       if (isPrismaEnabled()) {
@@ -701,28 +703,32 @@ export async function createApiApp() {
         token = generateResetToken();
         await storeResetToken(token, email);
       }
-      // 실제 운영에서는 이메일로 토큰 링크 발송.
+      // 셀프서비스: 메일 발송이 설정되어 있으면 재설정 코드를 사용자에게 직접 보낸다.
       // P0 (S9) 민감정보 로그 노출 금지: 토큰 전체가 아니라 앞 6자만 마스킹해 남긴다.
       console.log(`[Password Reset] ${email} -> token: ${token.slice(0, 6)}… (마스킹)`);
-      // 개발 전용: 프로덕션/Vercel에서는 토큰을 응답에 포함하지 않음(이메일 발송 시뮬레이션)
-      if (!process.env.VERCEL && process.env.NODE_ENV !== 'production') {
+      emailSent = await sendPasswordResetEmail(account.email, token);
+      // 개발 전용: 프로덕션/Vercel에서는 토큰을 응답에 포함하지 않음
+      if (!emailSent && !process.env.VERCEL && process.env.NODE_ENV !== 'production') {
         devToken = token;
       }
-      // 관리자 알림: 계정 상세 정보를 텔레그램으로 전달해, 관리자가 본인 확인 후
-      // 초기 비밀번호를 재설정하고 사용자에게 수동 전달하도록 한다. 미발송(미설정 등)해도
-      // 요청 처리는 계속 성공한다(sendTelegramAlert은 노오프 설계).
-      await sendTelegramAlert(
-        '🔐 [비밀번호 재설정 요청] SecuFlow\n' +
-          `이메일: ${account.email}\n` +
-          `성명: ${account.name} (${account.dept})\n` +
-          `권한 등급: ${account.rbacRole}\n` +
-          `계정 상태: ${account.status}\n\n` +
-          '본인 확인 후 초기 비밀번호를 재설정해 사용자에게 전달하세요. 사용자가 로그인한 뒤 "내설정"에서 비밀번호 변경을 유도합니다.'
-      );
+      // 메일 미설정 시 폴백: 관리자에게 텔레그램으로 계정 상세를 전달해 수동 처리한다.
+      if (!emailSent) {
+        await sendTelegramAlert(
+          '🔐 [비밀번호 재설정 요청] SecuFlow\n' +
+            `이메일: ${account.email}\n` +
+            `성명: ${account.name} (${account.dept})\n` +
+            `권한 등급: ${account.rbacRole}\n` +
+            `계정 상태: ${account.status}\n\n` +
+            '본인 확인 후 초기 비밀번호를 재설정해 사용자에게 전달하세요. 사용자가 로그인한 뒤 "내설정"에서 비밀번호 변경을 유도합니다.'
+        );
+      }
     }
     const body: { ok: boolean; message: string; token?: string } = {
       ok: true,
-      message: '관리자에게 비밀번호 재설정 요청이 접수되었습니다. 관리자가 본인 확인 후 새(초기) 비밀번호를 전달해 드립니다.',
+      // 계정 존재 여부와 무관하게 동일한 일반성 메시지를 반환한다(열거 공격 방지).
+      message: isMailerConfigured()
+        ? '가입된 이메일이라면 재설정 코드가 발송되었습니다. 메일함(스팸함 포함)을 확인해 주세요.'
+        : '관리자에게 비밀번호 재설정 요청이 접수되었습니다. 관리자가 본인 확인 후 새(초기) 비밀번호를 전달해 드립니다.',
     };
     if (devToken) body.token = devToken;
     res.json(body);
@@ -753,7 +759,7 @@ export async function createApiApp() {
     const member = db.members.find((m) => m.email.toLowerCase() === email);
     // Prisma 전용 계정(메모리 미적재): DB에서 직접 비밀번호를 갱신하고 세션을 폐기한다.
     if (!member && isPrismaEnabled()) {
-      const record = await findAuthMemberByEmail(email);
+      const record = await findAuthMemberByEmail(email, db.tenant.id);
       if (record) {
         try {
           await updateAuthPassword(record.id, passwordHash, {
@@ -816,7 +822,7 @@ export async function createApiApp() {
       | { email: string; name: string; dept: string; rbacRole: string; status: string }
       | undefined = db.members.find((m) => m.email.toLowerCase() === email);
     if (!account && isPrismaEnabled()) {
-      const record = await findAuthMemberByEmail(email);
+      const record = await findAuthMemberByEmail(email, db.tenant.id);
       if (record) {
         account = {
           email: record.email,
@@ -867,7 +873,7 @@ export async function createApiApp() {
     // 워크스페이스 최초 계정(부트스트랩)만 예외로 허용하고 OWNER를 부여한다.
     // 이후 가입은 기본 차단이며, ALLOW_PUBLIC_SIGNUP=true일 때만 VIEWER로 생성된다
     // (요청이 어떤 역할을 보내도 관리자로 승격되지 않는다).
-    const isFirstMember = db.members.length === 0 && (await countAuthMembers()) === 0;
+    const isFirstMember = db.members.length === 0 && (await countAuthMembers(db.tenant.id)) === 0;
     const finalRole: RbacRole = isFirstMember ? 'OWNER' : 'VIEWER';
     if (isFirstMember) {
       const configuredToken = process.env.OWNER_BOOTSTRAP_TOKEN ?? '';
@@ -906,7 +912,7 @@ export async function createApiApp() {
 
     // ── PostgreSQL(Prisma) 영속 저장 경로: DATABASE_URL이 설정된 경우 실DB를 사용한다 ──
     if (isPrismaEnabled()) {
-      const existingPrisma = await findAuthMemberByEmail(email);
+      const existingPrisma = await findAuthMemberByEmail(email); // 전역 중복 확인(User.email unique)
       if (existingPrisma) {
         res.status(409).json({ code: 'DUPLICATE_EMAIL', message: '이미 등록된 이메일 주소입니다.' });
         return;
@@ -919,6 +925,7 @@ export async function createApiApp() {
         dept: dept || '일반',
         orgName,
         rbacRole: finalRole,
+        tenantId: db.tenant.id,
         requireFirstOwner: isFirstMember,
       });
       const createdMember: Member = {
