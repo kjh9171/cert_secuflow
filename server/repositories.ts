@@ -108,6 +108,7 @@ export async function createAuthMember(input: {
   dept: string;
   orgName: string;
   rbacRole: string;
+  requireFirstOwner?: boolean;
 }): Promise<AuthMemberRecord> {
   if (!isPrismaEnabled()) {
     throw new Error('Prisma 저장소가 비활성화되어 있습니다.');
@@ -117,6 +118,14 @@ export async function createAuthMember(input: {
   // 조직·사용자·멤버는 하나의 DB 트랜잭션으로 생성한다.
   // 중간 단계가 실패해 고아 조직이나 로그인 불가능한 사용자 레코드가 남는 것을 방지한다.
   return prisma.$transaction(async (tx) => {
+    if (input.requireFirstOwner) {
+      // 서로 다른 Vercel 인스턴스에서 최초 가입이 동시에 발생해 OWNER가 중복 생성되는 것을 막는다.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(725190061206::bigint)`;
+      const existingMembers = await tx.orgMember.count();
+      if (existingMembers > 0) {
+        throw new Error('OWNER_BOOTSTRAP_ALREADY_CLAIMED');
+      }
+    }
     const organization = await tx.organization.create({
       data: {
         name: input.orgName,
