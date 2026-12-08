@@ -1283,16 +1283,7 @@ export default function App() {
           </main>
 
           <footer className="flex flex-col items-center gap-2 text-center text-[10px] tracking-wide text-slate-500">
-            <button
-              type="button"
-              onClick={() => {
-                window.location.hash = 'platform-admin';
-                setAdminConsoleOpen(true);
-              }}
-              className="text-slate-400 underline-offset-2 transition-colors hover:text-slate-200 hover:underline"
-            >
-              플랫폼 관리자 콘솔
-            </button>
+            {/* 플랫폼 관리자 콘솔 링크는 의도적으로 노출하지 않는다(#platform-admin 직접 접근 + 서버 접근 통제). */}
             <span>© 2026 SecuFlow · ISMS-P 대응 통합 보안 거버넌스</span>
           </footer>
         </div>
@@ -1602,6 +1593,7 @@ export default function App() {
                 canManage={isAdmin}
                 onToast={addToast}
                 onRefresh={fetchWorkspaceAndSet}
+                onNavigate={navigate}
               />
             )}
             {activeTab === 'lifecycle' && workspace && (

@@ -93,7 +93,15 @@ export {
 } from './seed.ts';
 export { appendAuditRow, computeAuditHash, verifyAuditChain } from './audit.ts';
 import { verifyAuditChain } from './audit.ts';
-import { createInitialSeedDatabase, recalculateBusinessFinancials } from './seed.ts';
+import { createInitialSeedDatabase, createOperationalSeedDatabase, recalculateBusinessFinancials } from './seed.ts';
+
+// 새 워크스페이스/테넌트의 초기 상태: 운영(배포)에서는 데모 콘텐츠 없이 시작한다.
+// 로컬 데모 시연은 기본값(데모 시드)을 유지하고, SEED_DEMO_DATA=false로 강제할 수 있다.
+function initialSeedForEnvironment(): PersistedDatabase {
+  return process.env.NODE_ENV === 'production' || process.env.SEED_DEMO_DATA === 'false'
+    ? createOperationalSeedDatabase()
+    : createInitialSeedDatabase();
+}
 function hydrateCurrentHalfPeriod(db: PersistedDatabase): void {
   const current = db.periodRecords.find((p) => p.periodId === '2026-2H');
   if (!current) return;
@@ -151,14 +159,14 @@ export function loadDatabase(): PersistedDatabase {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_FILE)) {
-    const seed = createInitialSeedDatabase();
+    const seed = initialSeedForEnvironment();
     saveDatabase(seed);
     return seed;
   }
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<PersistedDatabase>;
-    const seed = createInitialSeedDatabase();
+    const seed = initialSeedForEnvironment();
 
     // Safe migration if loading a DB created before Shadow IT & PeriodStats were added
     const migrated: PersistedDatabase = {
@@ -217,7 +225,7 @@ export function loadDatabase(): PersistedDatabase {
 
     return migrated;
   } catch {
-    const seed = createInitialSeedDatabase();
+    const seed = initialSeedForEnvironment();
     saveDatabase(seed);
     return seed;
   }

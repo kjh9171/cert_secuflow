@@ -559,6 +559,30 @@ export async function createApiApp() {
 
   // ── 플랫폼 관리자 콘솔 ──
   // 이용자(User/OrgMember)와 분리된 PlatformAdmin 저장소만 사용한다(신뢰 경계 분리).
+  // 접근 통제(방어 심층): PLATFORM_ADMIN_ALLOWED_IPS가 설정되면 해당 IP(접두어 매칭 가능)에서만
+  // 관리자 API를 허용하고, 그 외에는 존재 자체를 숨긴다(404). 미설정 시 기존과 동일하게 허용한다.
+  app.use('/api/platform-admin', (req: Request, res: Response, next: NextFunction) => {
+    const allowed = (process.env.PLATFORM_ADMIN_ALLOWED_IPS ?? '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+    if (allowed.length === 0) {
+      next();
+      return;
+    }
+    const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '')
+      .split(',')[0]
+      .trim();
+    const permitted = allowed.some(
+      (entry) => ip === entry || (entry.endsWith('.') && ip.startsWith(entry))
+    );
+    if (permitted) {
+      next();
+      return;
+    }
+    console.warn(`[SecuFlow] 플랫폼 관리자 접근 거부: ${ip}`);
+    res.status(404).json({ code: 'NOT_FOUND', message: 'Not found' });
+  });
   app.use(
     createPlatformAdminRouter({
       requirePlatformAdmin,

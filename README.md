@@ -60,6 +60,7 @@
 - 모든 화면은 **검색·필터·정렬·페이지네이션**을 제공하고, 빈 데이터/로딩/오류 상태를 명시합니다.
 - 모바일에서는 사이드바가 드로우어로 전환되고, 데이터 테이블이 가로 스크롤/카드형으로 표시됩니다.
 - 화면 숨김은 편의일 뿐, 실제 인가는 `server/store.ts`의 `canPerform(role, action)`이 서버에서 최종 판정합니다.
+- 신청·결재는 역할별 3단계로 분리됩니다: **기안**(신청 작성·내 신청) → **결재**(지정 승인자만 승인·반려·보완) → **실행**(Owner·보안관리자, 신청자 본인 제외). 승인 완료 건만 실행 대기함에 나타납니다.
 
 ---
 
@@ -134,6 +135,7 @@ flowchart LR
 | `npm test` | `tsx --test tests/*.test.ts` — 핵심 보안 통제를 포함한 전체 회귀 테스트(77건, DB 미설정 시 2건 skip) |
 | `npm run preview` | `vite preview` — 빌드 결과 미리보기 |
 | `npm run db:generate` / `db:migrate` / `db:migrate:deploy` | Prisma Client 생성 / 개발 마이그레이션 / 배포 마이그레이션 |
+| `npm run data:cleanup-demo -- --apply` | 운영 상태의 데모 데이터 정리(기본은 미리보기, `--apply`는 백업 후 반영) |
 
 ---
 
@@ -148,6 +150,8 @@ flowchart LR
 | `PLATFORM_ADMIN_EMAIL` | 최초 플랫폼 관리자 생성 시 선택 | 관리자 저장소가 비어 있을 때 1회 생성할 SUPER_ADMIN 이메일 | — |
 | `PLATFORM_ADMIN_PASSWORD` | 최초 플랫폼 관리자 생성 시 선택 | 위 계정의 초기 비밀번호(12자 이상). 생성 후 반드시 변경 | — |
 | `PLATFORM_ADMIN_NAME` | 선택 | 최초 플랫폼 관리자 표시 이름 | `플랫폼 관리자` |
+| `PLATFORM_ADMIN_ALLOWED_IPS` | 선택 | 플랫폼 관리자 콘솔(`/api/platform-admin`) 허용 IP 목록(쉼표 구분, `192.168.0.` 접두어 가능). 미설정 시 제한 없음 | — |
+| `SEED_DEMO_DATA` | 선택 | `false`면 새 워크스페이스를 데모 콘텐츠 없이 생성. 운영(`NODE_ENV=production`)은 항상 데모 없이 시작 | — |
 | `GEMINI_API_KEY` | AI 기능만 | Gemini API 키. 미설정 시 AI 엔드포인트 503 | — |
 | `RESEND_API_KEY` | 셀프서비스 재설정 메일 | Resend API 키. `MAIL_FROM`과 함께 설정 시 재설정 코드를 사용자 이메일로 발송 | — |
 | `MAIL_FROM` | 셀프서비스 재설정 메일 | 발신자 주소(예: `SecuFlow <no-reply@domain.com>`) | — |
@@ -176,6 +180,8 @@ PORT=3001 npm run dev     # http://localhost:3001
   생성 후에는 해당 환경변수를 제거하거나 회전하세요.
 - **플랫폼 관리자**는 고객 워크스페이스 관리자와 별개입니다. 분리된 관리자 저장소
   (`PlatformAdmin`)에서 관리하며, 화면 하단의 `플랫폼 관리자 콘솔`(또는 `#platform-admin`)에서 로그인합니다.
+  보안상 콘솔 링크는 화면에 노출하지 않으며, `#platform-admin`을 아는 사용자만 접근할 수 있습니다.
+  추가로 `PLATFORM_ADMIN_ALLOWED_IPS`를 설정하면 지정한 IP에서만 관리자 API가 허용됩니다(그 외 404).
 - 최초 SUPER_ADMIN은 `PLATFORM_ADMIN_EMAIL` + `PLATFORM_ADMIN_PASSWORD`(12자 이상)를 설정하고 서버를
   기동하면 1회 생성됩니다. 생성 후 두 환경변수를 제거하고 콘솔에서 비밀번호를 변경하세요.
 - 이후 관리자 추가·수정·비활성화·삭제는 SUPER_ADMIN이 콘솔에서 수행하며, 마지막 활성 SUPER_ADMIN은

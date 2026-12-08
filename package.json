@@ -15,7 +15,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "data:cleanup-demo": "tsx scripts/cleanup-demo-data.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

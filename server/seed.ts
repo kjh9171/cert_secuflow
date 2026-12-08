@@ -698,6 +698,39 @@ export function createInitialBusinessPlan(partners: DesignPartner[]): BusinessPl
   return calibrateBusinessPlanFromPartners(basePlan, partners);
 }
 
+// 운영 전환용: 데모(예시) 데이터만 비우고 실제 운영에 필요한 카탈로그·계정은 남긴다.
+// 멤버·부서 소속·감사 로그·테넌트 설정은 실제 데이터이므로 보존한다.
+export function stripDemoData(db: PersistedDatabase): PersistedDatabase {
+  db.assets = [];
+  db.shadowIts = [];
+  db.vulnerabilities = [];
+  db.offboardings = [];
+  db.opsReports = [];
+  db.periodRecords = [];
+  db.issuedDocuments = [];
+  db.soaControls = [];
+  db.complianceItems = [];
+  db.designPartners = [];
+  db.approvalRequests = [];
+  db.approvalSteps = [];
+  db.approvalEvents = [];
+  db.assetAssignments = [];
+  db.employeeAccounts = [];
+  db.checklistInstances = [];
+  db.checklistTasks = [];
+  // 부서는 실제 임직원 소속 문자열만 남긴다(시드 조직도 제거).
+  const memberDepts = new Set(db.members.map((m) => m.dept));
+  db.departments = db.departments.filter((d) => memberDepts.has(d.name));
+  // 파트너 기반 가격·재무 가정은 파트너가 없으므로 기본값으로 재계산한다.
+  db.businessPlan = createInitialBusinessPlan([]);
+  return db;
+}
+
+// 운영용 초기 상태: 데모 콘텐츠 없이 기능 카탈로그(점검 규칙·체크리스트·퇴직 템플릿 등)만 포함한다.
+export function createOperationalSeedDatabase(): PersistedDatabase {
+  return stripDemoData(createInitialSeedDatabase());
+}
+
 export function createInitialSeedDatabase(): PersistedDatabase {
   const initialPartners = createInitialDesignPartners();
   const db: PersistedDatabase = {

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  ExternalLink,
   History,
   Inbox,
   ListChecks,
@@ -32,6 +33,7 @@ import type {
   ApprovalType,
   WorkspaceSnapshot,
 } from '../shared/types';
+import type { NavTab } from './DashboardView';
 import { StatusBadge, type StatusTone, type ToastMessage } from './StatusBadge';
 
 export interface ApprovalsViewProps {
@@ -40,6 +42,8 @@ export interface ApprovalsViewProps {
   canManage: boolean;
   onToast: (msg: string, tone?: ToastMessage['tone']) => void;
   onRefresh: () => Promise<void>;
+  // 관련 화면(자산·계정·퇴직 등)으로 이동시켜 결재와 업무 화면을 연결한다.
+  onNavigate?: (tab: NavTab) => void;
 }
 
 const APPROVAL_TYPES: ApprovalType[] = [
@@ -71,6 +75,36 @@ const HIGH_RISK_TYPES: ApprovalType[] = [
   'DATA_EXPORT',
   'RISK_ACCEPTANCE',
 ];
+
+// 자산/계정 payload를 수집하는 유형: 실행 단계에서 실제 업무 화면과 연결된다.
+const ASSET_TYPES: ApprovalType[] = ['ASSET_ISSUE', 'ASSET_RETURN'];
+const ACCESS_TYPES: ApprovalType[] = ['ACCESS_GRANT', 'PRIVILEGED_ACCESS'];
+
+// 결재 유형별로 확인해야 할 업무 화면(딥링크)
+function relatedTabFor(type: ApprovalType): NavTab | null {
+  switch (type) {
+    case 'ASSET_ISSUE':
+    case 'ASSET_RETURN':
+      return 'assets';
+    case 'ACCESS_GRANT':
+    case 'PRIVILEGED_ACCESS':
+      return 'lifecycle';
+    case 'OFFBOARD_EXCEPTION':
+      return 'offboarding';
+    case 'RISK_ACCEPTANCE':
+      return 'risk';
+    default:
+      return null;
+  }
+}
+
+const PAYLOAD_LABELS: Record<string, string> = {
+  assetId: '대상 자산',
+  memberId: '대상 임직원',
+  provider: '시스템/공급자',
+  username: '계정명',
+  privilege: '권한 수준',
+};
 
 const STATUS_LABELS: Record<ApprovalStatus, string> = {
   draft: '초안',
@@ -151,12 +185,48 @@ function riskBadge(type: ApprovalType) {
   );
 }
 
+// 신청 payload를 사람이 읽을 수 있는 라벨·값으로 표시한다(자산/임직원은 이름으로 해석).
+function PayloadSummary({
+  payload,
+  workspace,
+}: {
+  payload: Record<string, unknown>;
+  workspace: WorkspaceSnapshot;
+}) {
+  const entries = Object.entries(payload).filter(
+    ([, value]) => value !== undefined && value !== null && value !== ''
+  );
+  if (entries.length === 0) return null;
+  const display = (key: string, value: unknown): string => {
+    if (key === 'assetId') {
+      const asset = workspace.assets.find((a) => a.id === value);
+      return asset ? `${asset.name} (${asset.id})` : String(value);
+    }
+    if (key === 'memberId') {
+      const member = workspace.members.find((m) => m.id === value);
+      return member ? `${member.name} · ${member.dept}` : String(value);
+    }
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  };
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg border border-line bg-surface p-3 text-[11px]">
+      {entries.map(([key, value]) => (
+        <div key={key} className="contents">
+          <dt className="font-semibold text-body whitespace-nowrap">{PAYLOAD_LABELS[key] ?? key}</dt>
+          <dd className="min-w-0 break-words text-body-strong">{display(key, value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function ApprovalsView({
   workspace,
   currentMemberId,
   canManage,
   onToast,
   onRefresh,
+  onNavigate,
 }: ApprovalsViewProps) {
   const [requests, setRequests] = useState<ApprovalRequest[]>([]);
   const [steps, setSteps] = useState<
@@ -191,6 +261,10 @@ export function ApprovalsView({
   const [formTitle, setFormTitle] = useState('');
   const [formReason, setFormReason] = useState('');
   const [formSubjectId, setFormSubjectId] = useState(currentMemberId);
+  // 유형별 연동 정보: 자산 지급/반납은 대상 자산, 접근권한은 시스템·계정명
+  const [formAssetId, setFormAssetId] = useState('');
+  const [formProvider, setFormProvider] = useState('');
+  const [formUsername, setFormUsername] = useState('');
 
   const [decisionComments, setDecisionComments] = useState<Record<string, string>>({});
   const [executionNotes, setExecutionNotes] = useState<Record<string, string>>({});
@@ -250,6 +324,15 @@ export function ApprovalsView({
       : filtered.filter((r) => r.status === statusFilter);
   }, [requests, currentMemberId, statusFilter]);
 
+  // 실행 대기함: 승인은 끝났지만 실제 적용 전인 신청. 신청자 본인은 실행할 수 없으므로 제외한다.
+  const executableApprovals = useMemo(
+    () =>
+      requests.filter(
+        (r) => EXECUTABLE_STATUSES.includes(r.status) && r.requesterId !== currentMemberId
+      ),
+    [requests, currentMemberId]
+  );
+
   const stepsOf = useCallback(
     (requestId: string) =>
       steps.filter((s) => s.requestId === requestId).sort((a, b) => a.sequence - b.sequence),
@@ -272,11 +355,21 @@ export function ApprovalsView({
     }
     setCreating(true);
     try {
+      // 유형별 연동 정보를 payload로 함께 보내 결재·실행 단계에서 업무 화면과 연결한다.
+      const payload: Record<string, unknown> = {};
+      const assetLinked = ASSET_TYPES.includes(formType) && formAssetId;
+      if (assetLinked) payload.assetId = formAssetId;
+      if (ACCESS_TYPES.includes(formType)) {
+        if (formProvider.trim()) payload.provider = formProvider.trim();
+        if (formUsername.trim()) payload.username = formUsername.trim();
+      }
       const { request } = await createApproval({
         type: formType,
         title: formTitle.trim(),
         reason: formReason.trim(),
         subjectMemberId: formSubjectId,
+        subjectAssetId: assetLinked ? formAssetId : undefined,
+        payload: Object.keys(payload).length > 0 ? payload : undefined,
       });
       try {
         await submitApproval(request.id);
@@ -289,6 +382,9 @@ export function ApprovalsView({
       }
       setFormTitle('');
       setFormReason('');
+      setFormAssetId('');
+      setFormProvider('');
+      setFormUsername('');
       setExpandedId(request.id);
       setStatusFilter('ALL');
       await syncAfterAction();
@@ -381,6 +477,7 @@ export function ApprovalsView({
           <p className="text-[11px] text-body mt-1">
             대기 {pendingApprovals.length}건 · 내 신청{' '}
             {requests.filter((r) => r.requesterId === currentMemberId).length}건
+            {canManage ? ` · 실행 대기 ${executableApprovals.length}건` : ''}
           </p>
         </div>
         <button
@@ -437,6 +534,49 @@ export function ApprovalsView({
               ))}
             </select>
           </div>
+          {ASSET_TYPES.includes(formType) && (
+            <div>
+              <label className="block text-xs font-semibold text-body-strong mb-1">대상 자산</label>
+              <select
+                value={formAssetId}
+                onChange={(e) => setFormAssetId(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+              >
+                <option value="">자산 선택 (선택)</option>
+                {workspace.assets.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {ACCESS_TYPES.includes(formType) && (
+            <>
+              <div>
+                <label className="block text-xs font-semibold text-body-strong mb-1">
+                  시스템/공급자
+                </label>
+                <input
+                  type="text"
+                  value={formProvider}
+                  onChange={(e) => setFormProvider(e.target.value)}
+                  placeholder="예: AWS IAM, Okta, CRM"
+                  className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-body-strong mb-1">계정명</label>
+                <input
+                  type="text"
+                  value={formUsername}
+                  onChange={(e) => setFormUsername(e.target.value)}
+                  placeholder="예: jh.kim@company.com"
+                  className="w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </div>
+            </>
+          )}
           <div className="md:col-span-2">
             <label className="block text-xs font-semibold text-body-strong mb-1">제목</label>
             <input
@@ -525,6 +665,18 @@ export function ApprovalsView({
                   {r.reason}
                 </div>
 
+                <PayloadSummary payload={r.payload} workspace={workspace} />
+                {onNavigate && relatedTabFor(r.type) && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(relatedTabFor(r.type)!)}
+                    className="inline-flex w-fit items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-body hover:bg-canvas"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    관련 화면 확인
+                  </button>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-body-strong mb-1">
                     결재 의견 (반려·보완요청 시 필수)
@@ -543,7 +695,7 @@ export function ApprovalsView({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={!canManage || busyId === r.id}
+                    disabled={busyId === r.id || r.requesterId === currentMemberId}
                     onClick={() => void handleDecision(r, 'approve')}
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
                   >
@@ -552,7 +704,7 @@ export function ApprovalsView({
                   </button>
                   <button
                     type="button"
-                    disabled={!canManage || busyId === r.id}
+                    disabled={busyId === r.id || r.requesterId === currentMemberId}
                     onClick={() => void handleDecision(r, 'reject')}
                     className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
                   >
@@ -561,7 +713,7 @@ export function ApprovalsView({
                   </button>
                   <button
                     type="button"
-                    disabled={!canManage || busyId === r.id}
+                    disabled={busyId === r.id || r.requesterId === currentMemberId}
                     onClick={() => void handleDecision(r, 'request_changes')}
                     className="px-3 py-1.5 rounded-lg border border-amber-300 bg-surface hover:bg-amber-50 disabled:opacity-50 text-amber-800 text-xs font-semibold flex items-center gap-1.5"
                   >
@@ -572,9 +724,9 @@ export function ApprovalsView({
                     <span className="text-[11px] text-body self-center">처리 중...</span>
                   )}
                 </div>
-                {!canManage && (
+                {r.requesterId === currentMemberId && (
                   <p className="text-[11px] text-amber-700">
-                    결재 권한이 없어 처리할 수 없습니다. 관리자에게 문의해 주세요.
+                    본인이 신청한 건은 직무분리 원칙에 따라 결재할 수 없습니다.
                   </p>
                 )}
                 <p className="text-[11px] text-muted border-t border-line-soft pt-2">
@@ -586,7 +738,92 @@ export function ApprovalsView({
         )}
       </section>
 
-      {/* 3. 내 신청 목록 */}
+      {/* 3. 실행 대기함 — 승인 완료 후 실제 적용 전 (Owner·보안관리자) */}
+      {canManage && (
+        <section className="bg-surface rounded-xl border border-line overflow-hidden">
+          <div className="px-5 py-4 border-b border-line-soft">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-emerald-600" />
+              실행 대기함
+            </h2>
+            <p className="text-[11px] text-body mt-0.5">
+              승인 완료 {executableApprovals.length}건 · 직무분리 원칙에 따라 신청자 본인은 실행할 수
+              없습니다.
+            </p>
+          </div>
+          {executableApprovals.length === 0 ? (
+            <div className="p-10 text-center text-xs text-muted flex flex-col items-center gap-2">
+              <Inbox className="w-8 h-8 text-muted" />
+              실행 대기 중인 신청이 없습니다.
+            </div>
+          ) : (
+            <div className="divide-y divide-line-soft">
+              {executableApprovals.map((r) => (
+                <div key={r.id} className="p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-mono text-body">{r.id}</span>
+                      <StatusBadge label={TYPE_LABELS[r.type]} tone="info" showIcon={false} />
+                      <StatusBadge label={STATUS_LABELS[r.status]} tone={STATUS_TONES[r.status]} />
+                      {riskBadge(r.type)}
+                    </div>
+                    <span className="text-[11px] text-body tabular-nums">
+                      {formatKoreaTime(r.updatedAt)}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-ink break-words">{r.title}</h3>
+                    <p className="text-[11px] text-body mt-1">
+                      신청자 {memberName(r.requesterId)} · 대상{' '}
+                      {memberName(r.subjectMemberId ?? r.requesterId)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-canvas border border-line p-3 text-xs text-body-strong whitespace-pre-wrap break-words">
+                    <span className="font-semibold text-body">신청 사유 · </span>
+                    {r.reason}
+                  </div>
+                  <PayloadSummary payload={r.payload} workspace={workspace} />
+                  {onNavigate && relatedTabFor(r.type) && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(relatedTabFor(r.type)!)}
+                      className="inline-flex w-fit items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-body hover:bg-canvas"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      관련 화면 확인
+                    </button>
+                  )}
+                  <div className="space-y-2 border-t border-line-soft pt-3">
+                    <label className="block text-xs font-semibold text-body-strong">
+                      실행 증적 메모 (필수)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={executionNotes[r.id] ?? ''}
+                      onChange={(e) =>
+                        setExecutionNotes((prev) => ({ ...prev, [r.id]: e.target.value }))
+                      }
+                      placeholder="예: CRM 조회권한 부여 완료 — 권한 부여 화면 캡처 첨부"
+                      className="w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={busyId === r.id}
+                      onClick={() => void handleExecute(r)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      실행 완료 처리
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 4. 내 신청 목록 */}
       <section className="bg-surface rounded-xl border border-line overflow-hidden">
         <div className="px-5 py-4 border-b border-line-soft flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -673,6 +910,19 @@ export function ApprovalsView({
                           <span className="font-semibold text-body">신청 사유 · </span>
                           {r.reason}
                         </div>
+                        <div className="mt-2">
+                          <PayloadSummary payload={r.payload} workspace={workspace} />
+                        </div>
+                        {onNavigate && relatedTabFor(r.type) && (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(relatedTabFor(r.type)!)}
+                            className="mt-2 inline-flex w-fit items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-body hover:bg-canvas"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            관련 화면 확인
+                          </button>
+                        )}
                         <p className="text-[11px] text-body mt-2">
                           신청자 {memberName(r.requesterId)} · 최종 갱신 {formatKoreaTime(r.updatedAt)}
                           {r.executedAt ? ` · 실행 ${formatKoreaTime(r.executedAt)}` : ''}
@@ -793,38 +1043,11 @@ export function ApprovalsView({
                             </span>
                           )}
                         </div>
-
                         {canExecute && (
-                          <div className="space-y-2 border-t border-line-soft pt-3">
-                            <label className="block text-xs font-semibold text-body-strong">
-                              실행 증적 메모 (필수)
-                            </label>
-                            <textarea
-                              rows={2}
-                              value={executionNotes[r.id] ?? ''}
-                              onChange={(e) =>
-                                setExecutionNotes((prev) => ({ ...prev, [r.id]: e.target.value }))
-                              }
-                              placeholder="예: CRM 조회권한 부여 완료 — 권한 부여 화면 캡처 첨부"
-                              className="w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                            />
-                            <div className="flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={!canManage || busyId === r.id}
-                                onClick={() => void handleExecute(r)}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                실행 완료 처리
-                              </button>
-                              {!canManage && (
-                                <span className="text-[11px] text-amber-700">
-                                  실행 권한(Owner·보안관리자)이 없습니다.
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                          <p className="text-[11px] text-body border-t border-line-soft pt-3">
+                            승인 완료 · 실행은 신청자가 아닌 권한자(Owner·보안관리자)가
+                            &lsquo;실행 대기함&rsquo;에서 증적과 함께 처리합니다.
+                          </p>
                         )}
                       </div>
                     </div>

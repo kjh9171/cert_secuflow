@@ -39,5 +39,7 @@
 - `DATABASE_URL`이 있으면 인증·플랫폼 관리자·CRM 등 일부 경로만 Prisma(PostgreSQL)를 쓰고, 나머지 업무 상태는 여전히 JSON 저장소를 쓴다. 스키마 변경은 `prisma migrate dev`, 배포는 `npm run db:migrate:deploy`.
 - 멀티테넌트: 활성 테넌트 전환 시 전용 상태 파일 저장, 세션 토큰 `tenantId` 바인딩(레거시 토큰은 시드 tenant `secuflow`에서만 유효). Prisma 인증 멤버는 `Organization.tenantId`로 활성 테넌트에 바인딩되며, 다른 테넌트 조직의 멤버로는 조회·로그인되지 않는다.
 - 메일: `RESEND_API_KEY`+`MAIL_FROM`이 있으면 비밀번호 재설정 코드를 이메일로 발송하고, 없으면 관리자(텔레그램) 안내로 폴백한다(`server/mailer.ts`).
+- 운영 데이터 정리: `npm run data:cleanup-demo [-- --apply]`. 기본은 미리보기이며 `--apply`는 원격 상태를 백업한 뒤 데모 컬렉션을 비우고 Prisma 설계 파트너도 삭제한다. 운영(`NODE_ENV=production`)은 새 테넌트를 데모 시드 없이 생성한다(`SEED_DEMO_DATA=false`로 강제 가능).
+- 플랫폼 관리자 콘솔 링크는 UI에 노출하지 않는다(`#platform-admin` 직접 접근). `PLATFORM_ADMIN_ALLOWED_IPS`가 설정되면 해당 IP 외에는 관리자 API가 404로 응답한다.
 - 디자인 토큰: `src/index.css`의 `@theme`(`bg-brand`, `text-ink`, `border-line`, `bg-navy` 등). 새 UI는 `bg-[#...]`/`indigo-*`/`slate-*` 원시값 대신 토큰을 사용한다.
 - 프론트엔드 상태: `src/hooks/useAuthForm.ts`(로그인·가입 폼), `src/hooks/useWorkspace.ts`(워크스페이스·로딩·오류). 인증 이후 화면은 `src/components/lazy-views.ts`를 통해 지연 로드한다.
