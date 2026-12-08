@@ -277,6 +277,21 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
   정보자산 등록 → 입사자 체크리스트 → 접근권한 신청·승인 → 퇴사자 계정·자산 회수 →
   취약점 등록·조치 → ISMS-P 증적 관리 → 감사 보고서 생성
 
+## 📚 문서 지도
+
+현행 문서만 최종본으로 관리합니다. 시점성 평가 보고서·설계 프롬프트는 정리되었으며 이력은 git에서 확인할 수 있습니다.
+
+| 문서 | 성격 |
+|------|------|
+| `README.md` | 서비스 개요·아키텍처·운영 가이드 |
+| `AGENTS.md` | 개발 에이전트용 명령·정책·구조 노트 |
+| `docs/UX-DESIGN-SPEC.md` | 화면 IA·디자인 토큰·역할별 UX 기준 |
+| `docs/feature-mapping-table.md` | 요구사항(P0~P5) → 코드 매핑 |
+| `docs/privacy.md` · `docs/terms.md` · `docs/dpa.md` | 개인정보 처리방침·이용약관·DPA 초안 (법무 검토 필요) |
+| `docs/incident-response.md` · `docs/status-page.md` | 보안사고 대응 절차·상태 페이지 운영안 |
+
+---
+
 ## 📌 알려진 제한 (다음 스프린트)
 - **진단의 실효성**: 스캔은 활성 규칙 카탈로그에서 미등록 항목을 생성하는 수준입니다. "실제 점검"을 주장하려면 설정 파일 업로드 분석 또는 클라우드 읽기 전용 커넥터가 필요합니다.
 - **웹폰트 CDN**: 폐쇄망에서는 외부 폰트 링크를 제거하거나 로컬 번들로 대체해야 합니다.
@@ -285,5 +300,5 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 ---
 
 <div align="center">
-  <sub>원본 명세: `step_1_media_1.md` · 구현 기준: `internal-docs/`(로컬 보관, 공개 제외) · 주요 API 목록은 `server/routes/`의 라우터 등록부 기준</sub>
+  <sub>원본 명세: `internal-docs/`(로컬 보관, 공개 제외) · 주요 API 목록은 `server/routes/`의 라우터 등록부 기준</sub>
 </div>
