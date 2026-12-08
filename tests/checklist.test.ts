@@ -58,7 +58,7 @@ test('P2 - 입사·이동·정기점검 템플릿이 시드로 제공된다', as
   assert.ok(templates.some((t) => t.category === 'ONBOARD' && t.enabled));
   assert.ok(templates.some((t) => t.category === 'TRANSFER' && t.enabled));
   assert.ok(templates.some((t) => t.category === 'PERIODIC' && t.enabled));
-  assert.ok(items.length >= 15, '입사 9 + 이동 4 + 정기 4 항목 이상');
+  assert.ok(items.length >= 15, '입사/이동/정기/퇴직 템플릿 항목이 시드된다');
 });
 
 test('P2 - 템플릿 생성/수정은 관리자만 가능하다', async () => {
@@ -80,13 +80,16 @@ test('P2 - 템플릿 생성/수정은 관리자만 가능하다', async () => {
 test('P2 - 실행건 생성 시 템플릿 항목이 태스크로 복제되고 담당자·기한이 설정된다', async () => {
   const list = await api('GET', '/api/checklists/templates', undefined, ownerToken);
   const templates = list.json.templates as Array<{ id: string; category: string }>;
+  const templateItems = list.json.items as Array<{ templateId: string }>;
   const onboard = templates.find((t) => t.category === 'ONBOARD')!;
   const created = await api('POST', '/api/checklists/instances', {
     templateId: onboard.id, memberId: viewerId,
   }, ownerToken);
   assert.equal(created.status, 201);
   const tasks = created.json.tasks as Array<{ id: string; status: string; assigneeId?: string; dueDate?: string }>;
-  assert.equal(tasks.length, 9);
+  // 항목 수는 시드 내용이 늘어나도 깨지지 않도록 템플릿 항목 수에서 계산한다.
+  const expectedTasks = templateItems.filter((i) => i.templateId === onboard.id).length;
+  assert.equal(tasks.length, expectedTasks);
   assert.ok(tasks.every((t) => t.status === '미착수' && t.dueDate));
 
   // 일반 사용자는 자기 실행건만 조회 가능
@@ -140,4 +143,57 @@ test('P2 - 실행건 취소 후에는 항목을 수정할 수 없다', async () 
   const blocked = await api('PATCH', `/api/checklists/tasks/${lastTaskId}`, { status: '완료', evidenceNote: 'x' }, ownerToken);
   assert.equal(blocked.status, 409);
   assert.equal(blocked.json.code, 'INSTANCE_CLOSED');
+});
+
+test('P2 - 템플릿 항목은 관리자만 추가·수정·삭제할 수 있다', async () => {
+  const list = await api('GET', '/api/checklists/templates', undefined, ownerToken);
+  const template = (list.json.templates as Array<{ id: string; category: string }>).find(
+    (t) => t.category === 'PERIODIC'
+  )!;
+
+  // 열람자는 항목 관리 불가
+  const forbidden = await api('POST', `/api/checklists/templates/${template.id}/items`, {
+    title: '무단 항목',
+  }, viewerToken);
+  assert.equal(forbidden.status, 403);
+
+  // 추가(관리자)
+  const added = await api('POST', `/api/checklists/templates/${template.id}/items`, {
+    title: '신규 점검 항목', dueDays: 3, defaultAssigneeRole: 'ASSET_OWNER',
+  }, ownerToken);
+  assert.equal(added.status, 201);
+  const itemId = (added.json.item as { id: string }).id;
+
+  // 수정
+  const updated = await api('PATCH', `/api/checklists/template-items/${itemId}`, {
+    title: '수정된 항목', dueDays: 5,
+  }, ownerToken);
+  assert.equal(updated.status, 200);
+  assert.equal((updated.json.item as { title: string }).title, '수정된 항목');
+
+  // 삭제
+  const removed = await api('DELETE', `/api/checklists/template-items/${itemId}`, undefined, ownerToken);
+  assert.equal(removed.status, 200);
+});
+
+test('P2 - 진행 중 실행건이 있는 템플릿은 삭제를 거부하고, 없으면 삭제한다', async () => {
+  const list = await api('GET', '/api/checklists/templates', undefined, ownerToken);
+  const templates = list.json.templates as Array<{ id: string; category: string; name: string }>;
+  const onboard = templates.find((t) => t.category === 'ONBOARD')!;
+
+  // 진행 중 실행건을 만들고 삭제 시도 → 409
+  const created = await api('POST', '/api/checklists/instances', {
+    templateId: onboard.id, memberId: viewerId,
+  }, ownerToken);
+  assert.equal(created.status, 201);
+  const blocked = await api('DELETE', `/api/checklists/templates/${onboard.id}`, undefined, ownerToken);
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.json.code, 'INSTANCE_IN_PROGRESS');
+
+  // 정리: 방금 만든 실행건 취소
+  await api('POST', `/api/checklists/instances/${(created.json.instance as { id: string }).id}/cancel`, {}, ownerToken);
+
+  const idle = templates.find((t) => t.name === '테스트 정기점검')!;
+  const removed = await api('DELETE', `/api/checklists/templates/${idle.id}`, undefined, ownerToken);
+  assert.equal(removed.status, 200);
 });

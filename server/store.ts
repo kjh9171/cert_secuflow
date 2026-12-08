@@ -605,6 +605,9 @@ export function createDocumentSnapshot(
     issuedAt: now,
     issuedBy: `${issuer.name} (${issuer.dept})`,
     sha256,
+    // 서명 워크플로: 발행 직후는 초안이며 기안자 서명·상신 후 승인자 서명으로 완료된다.
+    createdById: issuer.id,
+    approvalStatus: 'DRAFT',
     snapshot,
   };
   db.issuedDocuments.push(issued);

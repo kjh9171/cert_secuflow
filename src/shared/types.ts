@@ -422,6 +422,13 @@ export interface IssuedDocument {
   issuedAt: string;
   issuedBy: string;
   sha256: string;
+  // ── 전자서명 워크플로 (구버전 문서에는 없음 = 발행 완료로 간주) ──
+  createdById?: string; // 발행 요청자(기안자 후보)
+  approvalStatus?: DocumentApprovalStatus;
+  drafter?: DocumentSignature; // 기안자 서명(상신 시각)
+  approverId?: string; // 지정 승인자(멤버 id)
+  approver?: DocumentSignature; // 승인자 서명(승인 시각)
+  rejection?: DocumentSignature; // 반려 서명(사유는 comment)
   snapshot: {
     tenantName: string;
     doaThreshold: number;
@@ -440,6 +447,19 @@ export interface IssuedDocument {
     complianceItems?: ComplianceItem[];
     executiveBrief?: string;
   };
+}
+
+// 보고서 전자서명 워크플로: 초안 → 기안자 서명·상신 → 승인자 서명(일자) → 공식 발행본
+export type DocumentApprovalStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+
+export interface DocumentSignature {
+  memberId: string;
+  name: string;
+  dept: string;
+  roleTitle: string;
+  signature: string; // 서명란에 기입한 성명
+  signedAt: string; // 서명 일시(ISO)
+  comment?: string; // 승인 의견/반려 사유
 }
 
 export interface TenantConfig {

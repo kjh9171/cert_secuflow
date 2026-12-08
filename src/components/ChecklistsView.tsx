@@ -9,16 +9,25 @@ import {
   ChevronUp,
   ClipboardList,
   Loader2,
+  Pencil,
   Plus,
   Save,
   ShieldAlert,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   cancelChecklistInstance,
   createChecklistInstance,
+  createChecklistTemplate,
+  createChecklistTemplateItem,
+  deleteChecklistTemplate,
+  deleteChecklistTemplateItem,
   fetchChecklistInstances,
   fetchChecklistTemplates,
   updateChecklistTask,
+  updateChecklistTemplate,
+  updateChecklistTemplateItem,
 } from '../lib/api';
 import type {
   ChecklistCategory,
@@ -27,6 +36,7 @@ import type {
   ChecklistTaskStatus,
   ChecklistTemplate,
   ChecklistTemplateItem,
+  RbacRole,
   WorkspaceSnapshot,
 } from '../shared/types';
 import { StatusBadge } from './StatusBadge';
@@ -154,6 +164,20 @@ export function ChecklistsView({
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
 
+  // ── 템플릿 관리(관리자 또는 위임받은 보안관리자) ──
+  const [manageOpen, setManageOpen] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const [newTemplateCategory, setNewTemplateCategory] = useState<ChecklistCategory>('ONBOARD');
+  const [newItemTitles, setNewItemTitles] = useState<Record<string, string>>({});
+  const [editingItem, setEditingItem] = useState<{
+    id: string;
+    title: string;
+    description: string;
+    dueDays: number;
+    role: RbacRole;
+  } | null>(null);
+
   // 최초 마운트 시 1회 로드
   useEffect(() => {
     let active = true;
@@ -233,6 +257,90 @@ export function ChecklistsView({
     } finally {
       setCreating(false);
     }
+  };
+
+  // 템플릿 관리 공통 실행: API 호출 → 템플릿 재조회 → 워크스페이스 동기화
+  const runManage = async (action: () => Promise<void>) => {
+    setManaging(true);
+    try {
+      await action();
+      setRemoteTemplates(await fetchChecklistTemplates());
+      await onRefresh();
+    } catch (err) {
+      onToast(errorMessage(err), 'error');
+    } finally {
+      setManaging(false);
+    }
+  };
+
+  const handleCreateTemplate = () => {
+    if (!newTemplateName.trim()) {
+      onToast('템플릿명을 입력해 주세요.', 'warning');
+      return;
+    }
+    void runManage(async () => {
+      await createChecklistTemplate({
+        name: newTemplateName.trim(),
+        category: newTemplateCategory,
+        description: '',
+      });
+      setNewTemplateName('');
+      onToast('체크리스트 템플릿을 추가했습니다.');
+    });
+  };
+
+  const handleToggleTemplate = (template: ChecklistTemplate) => {
+    void runManage(async () => {
+      await updateChecklistTemplate(template.id, { enabled: !template.enabled });
+      onToast(`'${template.name}' 템플릿을 ${template.enabled ? '비활성' : '활성'}화했습니다.`);
+    });
+  };
+
+  const handleDeleteTemplate = (template: ChecklistTemplate) => {
+    if (!window.confirm(`'${template.name}' 템플릿과 소속 항목을 삭제할까요?`)) return;
+    void runManage(async () => {
+      await deleteChecklistTemplate(template.id);
+      onToast('템플릿을 삭제했습니다.', 'info');
+    });
+  };
+
+  const handleAddItem = (templateId: string) => {
+    const title = (newItemTitles[templateId] ?? '').trim();
+    if (!title) {
+      onToast('추가할 항목 제목을 입력해 주세요.', 'warning');
+      return;
+    }
+    void runManage(async () => {
+      await createChecklistTemplateItem(templateId, {
+        title,
+        dueDays: 7,
+        defaultAssigneeRole: 'SECURITY_ADMIN',
+      });
+      setNewItemTitles((prev) => ({ ...prev, [templateId]: '' }));
+      onToast('점검 항목을 추가했습니다.');
+    });
+  };
+
+  const handleSaveItem = () => {
+    if (!editingItem) return;
+    void runManage(async () => {
+      await updateChecklistTemplateItem(editingItem.id, {
+        title: editingItem.title,
+        description: editingItem.description,
+        dueDays: editingItem.dueDays,
+        defaultAssigneeRole: editingItem.role,
+      });
+      setEditingItem(null);
+      onToast('점검 항목을 수정했습니다.');
+    });
+  };
+
+  const handleDeleteItem = (item: ChecklistTemplateItem) => {
+    if (!window.confirm(`항목 '${item.title}'을(를) 삭제할까요?`)) return;
+    void runManage(async () => {
+      await deleteChecklistTemplateItem(item.id);
+      onToast('점검 항목을 삭제했습니다.', 'info');
+    });
   };
 
   const changeDraft = (taskId: string, patch: Partial<TaskDraft>) => {
@@ -426,6 +534,258 @@ export function ChecklistsView({
           선택한 템플릿의 항목이 실행건으로 복사되며, 담당자·기한은 템플릿 기준으로 자동 배정됩니다.
         </p>
       </form>
+
+      {/* 템플릿 관리: 관리자 또는 위임받은 보안관리자(SECURITY_ADMIN)만 */}
+      {canManage && (
+        <section className="bg-surface rounded-xl border border-line overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setManageOpen((open) => !open)}
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-canvas"
+          >
+            <span className="flex items-center gap-2 text-sm font-bold text-ink">
+              <ClipboardList className="w-4 h-4 text-brand" />
+              체크리스트 템플릿 관리
+              <span className="text-[11px] font-medium text-body">
+                {templates.length}개 템플릿 · {templateItems.length}개 항목
+              </span>
+            </span>
+            {manageOpen ? (
+              <ChevronUp className="w-4 h-4 text-muted" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted" />
+            )}
+          </button>
+
+          {manageOpen && (
+            <div className="space-y-4 border-t border-line-soft p-4">
+              {/* 새 템플릿 추가 */}
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="block text-[11px] font-semibold text-body-strong">
+                  새 템플릿명
+                  <input
+                    type="text"
+                    value={newTemplateName}
+                    onChange={(e) => setNewTemplateName(e.target.value)}
+                    placeholder="예: 반기 정기 보안점검"
+                    className="mt-1 w-56 px-3 py-2 rounded-lg border border-line text-xs focus:outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block text-[11px] font-semibold text-body-strong">
+                  분류
+                  <select
+                    value={newTemplateCategory}
+                    onChange={(e) => setNewTemplateCategory(e.target.value as ChecklistCategory)}
+                    className="mt-1 px-3 py-2 rounded-lg border border-line bg-surface text-xs focus:outline-none focus:border-brand"
+                  >
+                    {CATEGORY_ORDER.map((category) => (
+                      <option key={category} value={category}>
+                        {CATEGORY_LABELS[category]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={managing}
+                  onClick={handleCreateTemplate}
+                  className="px-3 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  템플릿 추가
+                </button>
+              </div>
+
+              {/* 템플릿별 항목 관리 */}
+              {templates.map((template) => {
+                const items = templateItems.filter((it) => it.templateId === template.id);
+                return (
+                  <div key={template.id} className="rounded-lg border border-line p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-ink">{template.name}</span>
+                      <StatusBadge
+                        label={CATEGORY_LABELS[template.category] ?? template.category}
+                        tone="info"
+                        showIcon={false}
+                      />
+                      <StatusBadge
+                        label={template.enabled ? '활성' : '비활성'}
+                        tone={template.enabled ? 'success' : 'neutral'}
+                        showIcon={false}
+                      />
+                      <span className="text-[11px] text-body">항목 {items.length}개</span>
+                      <div className="ml-auto flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={managing}
+                          onClick={() => handleToggleTemplate(template)}
+                          className="px-2.5 py-1.5 rounded-md border border-line text-[11px] font-semibold text-body hover:bg-canvas disabled:opacity-50"
+                        >
+                          {template.enabled ? '비활성화' : '활성화'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={managing}
+                          onClick={() => handleDeleteTemplate(template)}
+                          className="px-2 py-1.5 rounded-md border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          aria-label={`${template.name} 템플릿 삭제`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <ul className="divide-y divide-line-soft rounded-md border border-line-soft">
+                      {items.map((item) => (
+                        <li key={item.id} className="px-3 py-2">
+                          {editingItem?.id === item.id ? (
+                            <div className="space-y-2">
+                              <input
+                                type="text"
+                                value={editingItem.title}
+                                onChange={(e) =>
+                                  setEditingItem({ ...editingItem, title: e.target.value })
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-md border border-line text-xs focus:outline-none focus:border-brand"
+                              />
+                              <input
+                                type="text"
+                                value={editingItem.description}
+                                onChange={(e) =>
+                                  setEditingItem({ ...editingItem, description: e.target.value })
+                                }
+                                placeholder="설명"
+                                className="w-full px-2.5 py-1.5 rounded-md border border-line text-xs focus:outline-none focus:border-brand"
+                              />
+                              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                                <label className="flex items-center gap-1 text-body">
+                                  기한(일)
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={365}
+                                    value={editingItem.dueDays}
+                                    onChange={(e) =>
+                                      setEditingItem({
+                                        ...editingItem,
+                                        dueDays: Number(e.target.value),
+                                      })
+                                    }
+                                    className="w-16 px-2 py-1 rounded-md border border-line text-xs"
+                                  />
+                                </label>
+                                <label className="flex items-center gap-1 text-body">
+                                  담당 역할
+                                  <select
+                                    value={editingItem.role}
+                                    onChange={(e) =>
+                                      setEditingItem({
+                                        ...editingItem,
+                                        role: e.target.value as RbacRole,
+                                      })
+                                    }
+                                    className="px-2 py-1 rounded-md border border-line bg-surface text-xs"
+                                  >
+                                    {(['OWNER', 'SECURITY_ADMIN', 'ASSET_OWNER', 'VIEWER', 'AUDITOR'] as RbacRole[]).map(
+                                      (role) => (
+                                        <option key={role} value={role}>
+                                          {role}
+                                        </option>
+                                      )
+                                    )}
+                                  </select>
+                                </label>
+                                <button
+                                  type="button"
+                                  disabled={managing}
+                                  onClick={handleSaveItem}
+                                  className="px-2.5 py-1 rounded-md bg-brand text-white text-[11px] font-semibold flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  <Save className="w-3 h-3" />
+                                  저장
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingItem(null)}
+                                  className="px-2 py-1 rounded-md border border-line text-body flex items-center gap-1"
+                                >
+                                  <X className="w-3 h-3" />
+                                  취소
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs text-body-strong">{item.title}</span>
+                              {item.required && (
+                                <span className="text-[10px] font-semibold text-brand">필수</span>
+                              )}
+                              <span className="text-[11px] text-body">
+                                {item.defaultAssigneeRole} · {item.dueDays}일
+                              </span>
+                              <div className="ml-auto flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditingItem({
+                                      id: item.id,
+                                      title: item.title,
+                                      description: item.description,
+                                      dueDays: item.dueDays,
+                                      role: item.defaultAssigneeRole,
+                                    })
+                                  }
+                                  className="p-1.5 rounded-md text-body hover:bg-canvas"
+                                  aria-label={`${item.title} 수정`}
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={managing}
+                                  onClick={() => handleDeleteItem(item)}
+                                  className="p-1.5 rounded-md text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                                  aria-label={`${item.title} 삭제`}
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                      {items.length === 0 && (
+                        <li className="px-3 py-2 text-[11px] text-muted">등록된 항목이 없습니다.</li>
+                      )}
+                    </ul>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newItemTitles[template.id] ?? ''}
+                        onChange={(e) =>
+                          setNewItemTitles((prev) => ({ ...prev, [template.id]: e.target.value }))
+                        }
+                        placeholder="새 점검 항목 제목"
+                        className="flex-1 px-3 py-2 rounded-lg border border-line text-xs focus:outline-none focus:border-brand"
+                      />
+                      <button
+                        type="button"
+                        disabled={managing}
+                        onClick={() => handleAddItem(template.id)}
+                        className="px-3 py-2 rounded-lg border border-brand text-brand text-xs font-semibold flex items-center gap-1 hover:bg-brand-soft disabled:opacity-50"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        항목 추가
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {loading && (
         <div className="flex items-center justify-center gap-2 py-8 text-xs text-body">

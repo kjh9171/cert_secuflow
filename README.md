@@ -35,7 +35,7 @@
 | ① | **홈** | 통합 대시보드 | 전체 역할 |
 | ② | **조직·임직원** | 조직도·부서, 임직원 목록·이력, 퇴직자 관리·체크리스트¹ | 전체 역할² |
 | ③ | **자산·계정** | 정보자산 대장, 섀도우 IT 통제, 자산·계정 생명주기 | OWNER · SECURITY_ADMIN · ASSET_OWNER |
-| ④ | **보안점검** | 보안 체크리스트, 취약점 진단, 위험분석(Risk), 갭분석 & 운영명세서(SoA), 자가진단 | OWNER · SECURITY_ADMIN |
+| ④ | **보안점검** | 보안 체크리스트(템플릿 관리 포함), 취약점 진단, 위험분석(Risk), 갭분석 & 운영명세서(SoA), 자가진단 | OWNER · SECURITY_ADMIN |
 | ⑤ | **신청·결재** | 신청·결재함 (미리보기/승인자 처리) | OWNER · SECURITY_ADMIN · ASSET_OWNER · VIEWER³ |
 | ⑥ | **컴플라이언스·보고** | 법규, 운영현황 보고 센터, 보고·감사 증적, 기간별 통계, 인쇄·공식 결재 양식, 감사 로그(무결성 체인) | OWNER · SECURITY_ADMIN · AUDITOR |
 | ⑦ | **설정** | 점검항목·스크립트 관리, 회사 설정(워크스페이스·RBAC) | OWNER · SECURITY_ADMIN |
@@ -250,7 +250,7 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 - **웹 방어**: HSTS, `nosniff`, `X-Frame-Options`, CSP 등 Vercel 보안 헤더, AI API 호출 레이트리밋(20회/분).
 - **입력**: 바디 필드 타입/공백 검증, JSON 1MB 제한.
 - **감사 무결성**: SHA-256 해시체인(`prevHash` 포함), 인증 사용자용 재계산 API(`GET /api/audit/verify`).
-- **문서**: 발행 시점 스냅샷 + SHA-256 해시로 사후 변조 탐지.
+- **문서**: 발행 시점 스냅샷 + SHA-256 해시로 사후 변조 탐지. 기안자 서명 → 지정 승인자 서명(승인 일자 기록) 워크플로를 거쳐 공식 발행본이 되며, 결재란에 서명·일자가 인쇄된다.
 - **멀티테넌시**: 테넌트별 전용 상태 파일·레지스트리, 세션 토큰 `tenantId` 바인딩, Prisma `Organization.tenantId` 격리.
 
 ---

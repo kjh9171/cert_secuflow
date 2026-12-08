@@ -1,13 +1,54 @@
 import { useState } from 'react';
-import { CheckCircle2, FileCheck, History, Printer, ShieldCheck } from 'lucide-react';
+import {
+  CheckCircle2,
+  FileCheck,
+  History,
+  PenLine,
+  Printer,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import {
+  approveDocument,
+  rejectDocument,
+  signDocumentDraft,
+} from '../lib/api';
 import { calculateAssetRisk, formatKoreaTime } from '../shared/risk';
-import type { DocumentType, IssuedDocument, WorkspaceSnapshot } from '../shared/types';
+import type {
+  DocumentApprovalStatus,
+  DocumentType,
+  IssuedDocument,
+  WorkspaceSnapshot,
+} from '../shared/types';
+import { StatusBadge, type StatusTone } from './StatusBadge';
 
 interface PrintViewProps {
   workspace: WorkspaceSnapshot;
   activeDoc: DocumentType;
   onSelectDoc: (docType: DocumentType) => void;
   onIssueDocument: (docType: DocumentType) => Promise<IssuedDocument | null>;
+  currentMemberId: string;
+  onRefresh: () => Promise<void>;
+  onToast: (msg: string, tone?: 'success' | 'error' | 'info' | 'warning') => void;
+}
+
+const APPROVAL_STATUS_LABELS: Record<DocumentApprovalStatus, string> = {
+  DRAFT: '초안',
+  PENDING_APPROVAL: '승인 대기',
+  APPROVED: '승인 완료',
+  REJECTED: '반려',
+};
+
+const APPROVAL_STATUS_TONES: Record<DocumentApprovalStatus, StatusTone> = {
+  DRAFT: 'neutral',
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'danger',
+};
+
+// 구버전 문서(서명 필드 없음)는 발행 완료본으로 표시한다.
+function statusOf(doc: IssuedDocument): DocumentApprovalStatus {
+  return doc.approvalStatus ?? 'APPROVED';
 }
 
 export function PrintView({
@@ -15,8 +56,16 @@ export function PrintView({
   activeDoc,
   onSelectDoc,
   onIssueDocument,
+  currentMemberId,
+  onRefresh,
+  onToast,
 }: PrintViewProps) {
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(null);
+  // 서명 워크플로 입력값: 기안자/승인자 서명(성명), 승인자 지정, 의견
+  const [signature, setSignature] = useState('');
+  const [approverId, setApproverId] = useState('');
+  const [decisionComment, setDecisionComment] = useState('');
+  const [signing, setSigning] = useState(false);
 
   const selectedSnapshot = selectedSnapshotId
     ? workspace.issuedDocuments.find((d) => d.id === selectedSnapshotId) ?? null
@@ -72,6 +121,82 @@ export function PrintView({
     if (issued) {
       setSelectedSnapshotId(issued.id);
     }
+  };
+
+  // ── 전자서명 워크플로 ──
+  const me = workspace.members.find((m) => m.id === currentMemberId);
+  const approverCandidates = workspace.members.filter(
+    (m) =>
+      m.id !== currentMemberId &&
+      m.status === '재직중' &&
+      (m.rbacRole === 'OWNER' || m.rbacRole === 'SECURITY_ADMIN')
+  );
+  const selectedStatus = selectedSnapshot ? statusOf(selectedSnapshot) : null;
+  const isDesignatedApprover = Boolean(selectedSnapshot && selectedSnapshot.approverId === currentMemberId);
+
+  const runSignatureAction = async (action: () => Promise<void>) => {
+    setSigning(true);
+    try {
+      await action();
+      await onRefresh();
+      setSignature('');
+      setDecisionComment('');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '서명 처리 중 오류가 발생했습니다.', 'error');
+    } finally {
+      setSigning(false);
+    }
+  };
+
+  // 기안자 서명·상신: 서명(성명)과 승인자를 기록한다.
+  const handleSignDraft = () => {
+    if (!selectedSnapshot) return;
+    if (!signature.trim()) {
+      onToast('기안자 서명(성명)을 입력해 주세요.', 'warning');
+      return;
+    }
+    if (!approverId) {
+      onToast('승인자를 선택해 주세요.', 'warning');
+      return;
+    }
+    void runSignatureAction(async () => {
+      await signDocumentDraft(selectedSnapshot.id, {
+        signature: signature.trim(),
+        approverId,
+      });
+      onToast('기안자 서명과 함께 승인자에게 상신했습니다.');
+    });
+  };
+
+  // 승인자 서명 승인: 서명과 승인 일자가 문서에 기록된다.
+  const handleApprove = () => {
+    if (!selectedSnapshot) return;
+    if (!signature.trim()) {
+      onToast('승인자 서명(성명)을 입력해 주세요.', 'warning');
+      return;
+    }
+    void runSignatureAction(async () => {
+      await approveDocument(selectedSnapshot.id, {
+        signature: signature.trim(),
+        comment: decisionComment.trim() || undefined,
+      });
+      onToast('승인 서명이 완료되어 문서에 승인 일자가 기록되었습니다.');
+    });
+  };
+
+  const handleReject = () => {
+    if (!selectedSnapshot) return;
+    if (!signature.trim() || !decisionComment.trim()) {
+      onToast('서명과 반려 사유를 입력해 주세요.', 'warning');
+      return;
+    }
+    void runSignatureAction(async () => {
+      await rejectDocument(selectedSnapshot.id, {
+        signature: signature.trim(),
+        comment: decisionComment.trim(),
+      });
+      onToast('반려 처리되었습니다.', 'info');
+    });
   };
 
   return (
@@ -174,6 +299,151 @@ export function PrintView({
         </div>
       )}
 
+      {/* 전자서명 워크플로: 기안자 서명 → 승인자 서명(일자 기록) */}
+      {selectedSnapshot && (
+        <div className="no-print bg-surface rounded-xl p-5 border border-line space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PenLine className="w-4 h-4 text-brand" />
+              <h2 className="text-sm font-bold text-ink">문서 서명·승인</h2>
+              <span className="font-mono text-[11px] text-body">{selectedSnapshot.docNo}</span>
+            </div>
+            {selectedStatus && (
+              <StatusBadge
+                label={APPROVAL_STATUS_LABELS[selectedStatus]}
+                tone={APPROVAL_STATUS_TONES[selectedStatus]}
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
+            <div className="rounded-lg border border-line bg-canvas p-3">
+              <p className="font-semibold text-body-strong">기안자 서명</p>
+              {selectedSnapshot.drafter ? (
+                <p className="mt-1 text-body">
+                  {selectedSnapshot.drafter.name} ({selectedSnapshot.drafter.dept}) · 서명{' '}
+                  <span className="font-semibold text-ink">{selectedSnapshot.drafter.signature}</span>
+                  <br />
+                  <span className="tabular-nums">
+                    {formatKoreaTime(selectedSnapshot.drafter.signedAt)}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-1 text-muted">아직 서명되지 않았습니다.</p>
+              )}
+            </div>
+            <div className="rounded-lg border border-line bg-canvas p-3">
+              <p className="font-semibold text-body-strong">승인자 서명</p>
+              {selectedSnapshot.approver ? (
+                <p className="mt-1 text-body">
+                  {selectedSnapshot.approver.name} ({selectedSnapshot.approver.dept}) · 서명{' '}
+                  <span className="font-semibold text-ink">{selectedSnapshot.approver.signature}</span>
+                  <br />
+                  승인일 <span className="tabular-nums">{selectedSnapshot.approver.signedAt.slice(0, 10)}</span>
+                  {selectedSnapshot.approver.comment ? ` · ${selectedSnapshot.approver.comment}` : ''}
+                </p>
+              ) : selectedSnapshot.rejection ? (
+                <p className="mt-1 text-rose-700">
+                  반려 · {selectedSnapshot.rejection.name} · 서명{' '}
+                  {selectedSnapshot.rejection.signature}
+                  <br />
+                  {selectedSnapshot.rejection.comment}
+                </p>
+              ) : (
+                <p className="mt-1 text-muted">
+                  {selectedSnapshot.approverId
+                    ? `${workspace.members.find((m) => m.id === selectedSnapshot.approverId)?.name ?? '지정 승인자'}님의 서명을 기다리는 중입니다.`
+                    : '기안자 서명 시 승인자가 지정됩니다.'}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {selectedStatus === 'DRAFT' && (
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end border-t border-line-soft pt-3">
+              <label className="block text-[11px] font-semibold text-body-strong">
+                기안자 서명(성명)
+                <input
+                  type="text"
+                  value={signature}
+                  onChange={(e) => setSignature(e.target.value)}
+                  placeholder="예: 홍길동"
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </label>
+              <label className="block text-[11px] font-semibold text-body-strong">
+                승인자 지정
+                <select
+                  value={approverId}
+                  onChange={(e) => setApproverId(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-line-strong bg-surface text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+                >
+                  <option value="">승인자 선택</option>
+                  {approverCandidates.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} · {m.dept} ({m.rbacRole})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={signing}
+                onClick={handleSignDraft}
+                className="px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-strong disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
+              >
+                기안 서명·상신
+              </button>
+            </div>
+          )}
+
+          {selectedStatus === 'PENDING_APPROVAL' && isDesignatedApprover && (
+            <div className="space-y-2 border-t border-line-soft pt-3">
+              <label className="block text-[11px] font-semibold text-body-strong">
+                승인자 서명(성명)
+                <input
+                  type="text"
+                  value={signature}
+                  onChange={(e) => setSignature(e.target.value)}
+                  placeholder={`예: ${me?.name ?? '홍길동'}`}
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </label>
+              <label className="block text-[11px] font-semibold text-body-strong">
+                승인 의견 / 반려 사유
+                <textarea
+                  rows={2}
+                  value={decisionComment}
+                  onChange={(e) => setDecisionComment(e.target.value)}
+                  placeholder="승인 근거 또는 반려 사유를 입력하세요."
+                  className="mt-1 w-full px-3 py-2 rounded-lg border border-line-strong text-xs focus:outline-none focus:ring-2 focus:ring-brand"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={signing}
+                  onClick={handleApprove}
+                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  승인 서명
+                </button>
+                <button
+                  type="button"
+                  disabled={signing}
+                  onClick={handleReject}
+                  className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  반려
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Printable A4 Paper Sheet */}
       <div
         id="printable-document"
@@ -234,12 +504,48 @@ export function PrintView({
                   CISO 승인
                 </th>
               </tr>
-              <tr className="h-12">
-                <td className="border border-line-strong text-[11px] text-body-strong font-medium px-2">
-                  {selectedSnapshot ? selectedSnapshot.issuedBy.split(' ')[0] : '김종환'}
+              <tr className="h-16">
+                <td className="border border-line-strong px-2 text-[10px] leading-tight">
+                  {selectedSnapshot?.drafter ? (
+                    <>
+                      <div className="font-semibold text-body-strong">
+                        {selectedSnapshot.drafter.name}
+                      </div>
+                      <div>서명: {selectedSnapshot.drafter.signature}</div>
+                      <div className="tabular-nums">
+                        {selectedSnapshot.drafter.signedAt.slice(0, 10)}
+                      </div>
+                    </>
+                  ) : (
+                    <span className="text-[11px] text-body-strong font-medium">
+                      {selectedSnapshot ? selectedSnapshot.issuedBy.split(' ')[0] : me?.name ?? '기안자'}
+                    </span>
+                  )}
                 </td>
-                <td className="border border-line-strong" />
-                <td className="border border-line-strong" />
+                <td className="border border-line-strong px-2 text-[10px] leading-tight">
+                  {selectedSnapshot?.rejection ? (
+                    <>
+                      <div className="font-semibold text-rose-700">반려</div>
+                      <div>{selectedSnapshot.rejection.name}</div>
+                      <div className="tabular-nums">
+                        {selectedSnapshot.rejection.signedAt.slice(0, 10)}
+                      </div>
+                    </>
+                  ) : null}
+                </td>
+                <td className="border border-line-strong px-2 text-[10px] leading-tight">
+                  {selectedSnapshot?.approver ? (
+                    <>
+                      <div className="font-semibold text-body-strong">
+                        {selectedSnapshot.approver.name}
+                      </div>
+                      <div>서명: {selectedSnapshot.approver.signature}</div>
+                      <div className="tabular-nums">
+                        {selectedSnapshot.approver.signedAt.slice(0, 10)}
+                      </div>
+                    </>
+                  ) : null}
+                </td>
               </tr>
             </tbody>
           </table>

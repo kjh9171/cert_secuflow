@@ -97,6 +97,123 @@ export function createChecklistRouter(deps: ChecklistRouterDeps): express.Router
     res.json({ template });
   });
 
+  // 템플릿 삭제: 관리자(또는 위임받은 보안관리자)만. 진행 중 인스턴스가 있으면 거부한다.
+  router.delete('/api/checklists/templates/:id', safeRequireAuth, (req: AuthedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자');
+      return;
+    }
+    const idx = db.checklistTemplates.findIndex((t) => t.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ code: 'NOT_FOUND', message: '템플릿을 찾을 수 없습니다.' });
+      return;
+    }
+    const active = db.checklistInstances.some(
+      (i) => i.templateId === req.params.id && i.status === '진행중'
+    );
+    if (active) {
+      res.status(409).json({
+        code: 'INSTANCE_IN_PROGRESS',
+        message: '진행 중인 실행건이 있어 템플릿을 삭제할 수 없습니다. 실행건을 먼저 완료·취소해 주세요.',
+      });
+      return;
+    }
+    const [removed] = db.checklistTemplates.splice(idx, 1);
+    db.checklistTemplateItems = db.checklistTemplateItems.filter((it) => it.templateId !== removed.id);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '체크리스트템플릿삭제',
+      `템플릿 [${removed.name}] 삭제`);
+    res.json({ ok: true });
+  });
+
+  // 템플릿 항목 추가: 사안별 점검 항목을 관리자가 직접 보강한다.
+  router.post('/api/checklists/templates/:id/items', safeRequireAuth, (req: AuthedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자');
+      return;
+    }
+    const template = db.checklistTemplates.find((t) => t.id === req.params.id);
+    if (!template) {
+      res.status(404).json({ code: 'NOT_FOUND', message: '템플릿을 찾을 수 없습니다.' });
+      return;
+    }
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    if (!title) {
+      res.status(400).json({ code: 'INVALID_INPUT', message: '항목 제목을 입력해 주세요.' });
+      return;
+    }
+    const validRoles: RbacRole[] = ['OWNER', 'SECURITY_ADMIN', 'ASSET_OWNER', 'VIEWER', 'AUDITOR'];
+    const role = validRoles.includes(req.body?.defaultAssigneeRole)
+      ? (req.body.defaultAssigneeRole as RbacRole)
+      : 'SECURITY_ADMIN';
+    const dueDays = Number(req.body?.dueDays);
+    const item: ChecklistTemplateItem = {
+      id: `${template.id}-I${Date.now().toString(36)}`,
+      templateId: template.id,
+      title,
+      description:
+        typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 500) : '',
+      required: req.body?.required !== false,
+      defaultAssigneeRole: role,
+      dueDays: Number.isFinite(dueDays) && dueDays >= 0 ? Math.min(dueDays, 365) : 7,
+    };
+    db.checklistTemplateItems.push(item);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '체크리스트항목추가',
+      `템플릿 [${template.name}] 항목 추가 — ${item.title}`);
+    res.status(201).json({ item });
+  });
+
+  // 템플릿 항목 수정
+  router.patch('/api/checklists/template-items/:id', safeRequireAuth, (req: AuthedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자');
+      return;
+    }
+    const item = db.checklistTemplateItems.find((it) => it.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ code: 'NOT_FOUND', message: '항목을 찾을 수 없습니다.' });
+      return;
+    }
+    if (typeof req.body?.title === 'string' && req.body.title.trim()) item.title = req.body.title.trim();
+    if (typeof req.body?.description === 'string') item.description = req.body.description.trim().slice(0, 500);
+    if (typeof req.body?.required === 'boolean') item.required = req.body.required;
+    if (typeof req.body?.defaultAssigneeRole === 'string') {
+      const validRoles: RbacRole[] = ['OWNER', 'SECURITY_ADMIN', 'ASSET_OWNER', 'VIEWER', 'AUDITOR'];
+      if (validRoles.includes(req.body.defaultAssigneeRole)) {
+        item.defaultAssigneeRole = req.body.defaultAssigneeRole as RbacRole;
+      }
+    }
+    const dueDays = Number(req.body?.dueDays);
+    if (Number.isFinite(dueDays) && dueDays >= 0) item.dueDays = Math.min(dueDays, 365);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '체크리스트항목수정',
+      `항목 [${item.title}] 수정`);
+    res.json({ item });
+  });
+
+  // 템플릿 항목 삭제
+  router.delete('/api/checklists/template-items/:id', safeRequireAuth, (req: AuthedRequest, res: Response) => {
+    const actor = req.currentMember!;
+    if (!canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE')) {
+      sendForbidden(res, 'Owner 또는 보안관리자');
+      return;
+    }
+    const idx = db.checklistTemplateItems.findIndex((it) => it.id === req.params.id);
+    if (idx < 0) {
+      res.status(404).json({ code: 'NOT_FOUND', message: '항목을 찾을 수 없습니다.' });
+      return;
+    }
+    const [removed] = db.checklistTemplateItems.splice(idx, 1);
+    saveDatabase(db);
+    appendAuditRow(db, actor.id, `${actor.name} (${actor.dept})`, '체크리스트항목삭제',
+      `항목 [${removed.title}] 삭제`);
+    res.json({ ok: true });
+  });
+
   router.get('/api/checklists/instances', safeRequireAuth, (req: AuthedRequest, res: Response) => {
     const actor = req.currentMember!;
     const isPrivileged = canPerform(actor.rbacRole, 'CHECKLIST_ADMIN_WRITE') || actor.rbacRole === 'AUDITOR';

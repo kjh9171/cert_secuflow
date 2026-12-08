@@ -2213,6 +2213,9 @@ export default function App() {
                 workspace={workspace}
                 activeDoc={activePrintDoc}
                 onSelectDoc={setActivePrintDoc}
+                currentMemberId={currentMember.id}
+                onRefresh={fetchWorkspaceAndSet}
+                onToast={addToast}
                 onIssueDocument={async (docType) => {
                   try {
                     const res = await issueDocument(docType);

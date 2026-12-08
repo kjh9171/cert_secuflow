@@ -46,6 +46,7 @@ import { createOrganizationRouter } from './server/routes/organization-routes.ts
 import { createAssetShadowItRouter } from './server/routes/asset-shadowit-routes.ts';
 import { createReportRouter } from './server/routes/report-routes.ts';
 import { createWorkspaceAdminRouter } from './server/routes/workspace-admin-routes.ts';
+import { createDocumentRouter } from './server/routes/document-routes.ts';
 import { sendForbidden } from './server/http.ts';
 import { loadSessionSecret } from './server/session-secret.ts';
 import { isMailerConfigured, sendPasswordResetEmail } from './server/mailer.ts';
@@ -645,6 +646,9 @@ export async function createApiApp() {
 
   // ── P5 (보고 및 증적) ──
   app.use(createReportRouter({ db, safeRequireAuth }));
+
+  // ── 공식 문서 발행·전자서명 ──
+  app.use(createDocumentRouter({ db, safeRequireAuth }));
 
   // ── 워크스페이스 관리·검증 (통계·스프린트 검증·문서 발급·진단·테넌트 설정) ──
   app.use(createWorkspaceAdminRouter({ db, safeRequireAuth }));

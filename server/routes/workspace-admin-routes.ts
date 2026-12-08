@@ -233,47 +233,6 @@ export function createWorkspaceAdminRouter(deps: WorkspaceAdminRouterDeps): expr
     });
   });
 
-  // ── 공식 보안 문서 발급 ──
-  router.post(
-    '/api/documents/:type/issue',
-    safeRequireAuth,
-    (req: AuthedRequest, res: Response) => {
-      const actor = req.currentMember!;
-      if (!canPerform(actor.rbacRole, 'DOCUMENT_ISSUE')) {
-        sendForbidden(res, 'Owner 또는 보안관리자');
-        return;
-      }
-
-      const rawType = String(req.params.type || '').toUpperCase() as DocumentType;
-      const validTypes: DocumentType[] = [
-        'ASSET',
-        'OFFBOARDING',
-        'RISK',
-        'SOA',
-        'EXEC_REPORT',
-      ];
-      if (!validTypes.includes(rawType)) {
-        res.status(400).json({ code: 'INVALID_DOC_TYPE', message: '유효하지 않은 문서 유형입니다.' });
-        return;
-      }
-
-      const executiveBrief =
-        typeof req.body?.executiveBrief === 'string'
-          ? req.body.executiveBrief.trim().slice(0, 15000)
-          : undefined;
-      const issued = createDocumentSnapshot(db, rawType, actor, executiveBrief);
-      appendAuditRow(
-        db,
-        actor.id,
-        `${actor.name} (${actor.dept})`,
-        '공식문서발행',
-        `${issued.title} [${issued.docNo}] 스냅샷 발행 (SHA-256: ${issued.sha256.slice(0, 12)}...)`
-      );
-      saveDatabase(db);
-      res.status(201).json({ issued, workspace: buildWorkspaceSnapshot(db, actor.rbacRole) });
-    }
-  );
-
   // ── 업로드 설정 텍스트/JSON 정적 진단 ──
   router.post('/api/diagnostics', safeRequireAuth, (req: AuthedRequest, res: Response) => {
     const actor = req.currentMember!;

@@ -824,6 +824,32 @@ export function issueDocument(docType: DocumentType, executiveBrief?: string) {
   );
 }
 
+// ── 문서 전자서명 워크플로 ──
+export function fetchDocuments() {
+  return request<{ documents: IssuedDocument[] }>('/api/documents');
+}
+
+export function signDocumentDraft(id: string, payload: { signature: string; approverId: string }) {
+  return request<{ issued: IssuedDocument; workspace: WorkspaceSnapshot }>(
+    `/api/documents/${encodeURIComponent(id)}/sign-draft`,
+    { method: 'POST', body: JSON.stringify(payload) }
+  );
+}
+
+export function approveDocument(id: string, payload: { signature: string; comment?: string }) {
+  return request<{ issued: IssuedDocument; workspace: WorkspaceSnapshot }>(
+    `/api/documents/${encodeURIComponent(id)}/approve`,
+    { method: 'POST', body: JSON.stringify(payload) }
+  );
+}
+
+export function rejectDocument(id: string, payload: { signature: string; comment: string }) {
+  return request<{ issued: IssuedDocument; workspace: WorkspaceSnapshot }>(
+    `/api/documents/${encodeURIComponent(id)}/reject`,
+    { method: 'POST', body: JSON.stringify(payload) }
+  );
+}
+
 export function verifyAuditLogs() {
   return request<AuditVerificationResult>('/api/audit/verify');
 }
@@ -978,6 +1004,45 @@ export function deleteDepartment(id: string) {
 // ── P2 보안 체크리스트 ──────────────────────────────────────────────
 export function fetchChecklistTemplates() {
   return request<{ templates: ChecklistTemplate[]; items: ChecklistTemplateItem[] }>('/api/checklists/templates');
+}
+
+// 템플릿·항목 관리(관리자 또는 위임받은 보안관리자)
+export function createChecklistTemplate(payload: {
+  name: string; category: string; description?: string;
+}) {
+  return request<{ template: ChecklistTemplate; items: ChecklistTemplateItem[] }>('/api/checklists/templates', {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+}
+
+export function updateChecklistTemplate(id: string, payload: { enabled?: boolean; name?: string }) {
+  return request<{ template: ChecklistTemplate }>(`/api/checklists/templates/${encodeURIComponent(id)}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  });
+}
+
+export function deleteChecklistTemplate(id: string) {
+  return request<{ ok: boolean }>(`/api/checklists/templates/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function createChecklistTemplateItem(templateId: string, payload: {
+  title: string; description?: string; required?: boolean; defaultAssigneeRole?: string; dueDays?: number;
+}) {
+  return request<{ item: ChecklistTemplateItem }>(`/api/checklists/templates/${encodeURIComponent(templateId)}/items`, {
+    method: 'POST', body: JSON.stringify(payload),
+  });
+}
+
+export function updateChecklistTemplateItem(id: string, payload: {
+  title?: string; description?: string; required?: boolean; defaultAssigneeRole?: string; dueDays?: number;
+}) {
+  return request<{ item: ChecklistTemplateItem }>(`/api/checklists/template-items/${encodeURIComponent(id)}`, {
+    method: 'PATCH', body: JSON.stringify(payload),
+  });
+}
+
+export function deleteChecklistTemplateItem(id: string) {
+  return request<{ ok: boolean }>(`/api/checklists/template-items/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export function createChecklistInstance(payload: { templateId: string; memberId: string; assignees?: Record<string, string> }) {
