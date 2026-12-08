@@ -88,13 +88,14 @@
 flowchart LR
   B[브라우저 React SPA] -->|정적 자산| V[Vercel Edge / dist]
   B -->|/api/* JSON| F["Vercel Function api/[...path].ts"]
-  F --> E[Express createApiApp server.ts]
-  E --> S[server/store.ts 인메모리 db + 해시체인]
+  F --> E["Express createApiApp (server.ts + server/routes)"]
+  E --> S[server/store.ts 인메모리 db]
+  S --> H[server/audit.ts SHA-256 해시체인]
   S -->|DATABASE_URL| P[(Neon Postgres secuflow_state JSONB 1행)]
   E -->|AI API| A[server/ai.ts Gemini]
 ```
 
-**요청 흐름**: SPA가 `POST /api/auth/session`으로 멤버 ID를 제출 → HMAC-SHA256 서명 토큰(12h) 발급
+**요청 흐름**: SPA가 `POST /api/auth/session`으로 이메일+비밀번호를 제출 → jose JWT(HS256, 12h) 발급(레거시 HMAC 토큰은 전환 기간 호환)
 → 이후 모든 `/api/*` 요청은 `Authorization: Bearer <token>`으로 Vercel Function 전달
 → `createApiApp()`(Express)이 `requireAuth` + `canPerform(role, action)`으로 인가
 → 핸들러가 `db`(단일 메모리 객체) 변경 후 `appendAuditRow()` + `saveDatabase()`
@@ -104,13 +105,13 @@ flowchart LR
 |------|------|------|
 | 진입점(로컬) | `server.ts` (`startServer`) | Express + Vite 개발 미들웨어를 단일 포트로 구동 |
 | 진입점(Vercel) | `api/[...path].ts` | Express 앱을 서버리스 핸들러로 변환, 응답 후 DB flush |
-| API | `server.ts` (`createApiApp`) | 전 엔드포인트, 입력 검증, RBAC 가드, 감사 로그 기록 |
-| 도메인/상태 | `server/store.ts` | 시드 데이터, RBAC 매트릭스, SHA-256 해시체인, 영속화 |
+| API | `server.ts` + `server/routes/*` | 부트스트랩·공통 미들웨어·라우터 마운트, 도메인별 16개 라우터에 엔드포인트 분리 |
+| 도메인/상태 | `server/store.ts` | 영속화·테넌트 레지스트리·워크스페이스 스냅샷·RBAC 매트릭스 (시드: `server/seed.ts`, 해시체인: `server/audit.ts`) |
 | 계산 | `src/shared/risk.ts` | 리스크 스코어(CIA×위협×취약성), 자가진단 집계, D-Day 계산 |
 | 타입 | `src/shared/types.ts` | 전 도메인 타입 단일 소스 |
 | AI | `server/ai.ts` | 트리아지·코파일럿·경영 보고서·법규 진단 (Gemini) |
 | 알림 | `server/telegram.ts` | 비밀번호·계정 찾기 요청을 관리자 텔레그램으로 발송(미설정 시 노오프) |
-| 화면 | `src/App.tsx`, `src/components/*` | 7개 메뉴 라우팅, 역할 기반 렌더링, 사이드바 아코디언 |
+| 화면 | `src/App.tsx`, `src/components/*`, `src/hooks/*` | 7개 메뉴 라우팅, 역할 기반 렌더링, 사이드바 아코디언 (지연 로딩 화면 청크) |
 
 ---
 
@@ -120,18 +121,19 @@ flowchart LR
 |------|------|------|
 | 프론트 | React 19 · Vite 8 · TypeScript 7 | SPA, `@tailwindcss/vite`, Lucide 아이콘, Motion |
 | 백엔드 | Express 4.21 | REST API, JSON 1MB 제한 |
-| 인증 | HMAC-SHA256 세션 | 자체 서명 토큰(12h TTL), `timingSafeEqual` |
+| 인증 | jose JWT(HS256) + bcryptjs | 자체 서명 토큰(12h TTL), `timingSafeEqual`; 레거시 scrypt 해시·HMAC 토큰은 전환 기간 호환 |
 | DB | Neon Postgres | `@neondatabase/serverless`(HTTP 쿼리, 커넥션 불필요) |
 | AI | Google Gemini | `@google/genai`, 모델 `gemini-4-hydrogen` |
 | 서버리스 | Vercel Functions | `@vercel/node`, `vercel.json` rewrite |
 
 | 명령 | 동작 |
 |------|------|
-| `npm run dev` | `tsx server.ts` — Express + Vite 개발 서버 통합 구동 |
-| `npm run build` | `vite build` → `dist/` (Vercel 빌드 명령과 동일) |
+| `npm run dev` | `tsx scripts/dev.ts` — Express + Vite 개발 서버 통합 구동 (`.env.local` → `.env`) |
+| `npm run build` | `vite build` → `dist/` (Vercel은 `prisma generate && npm run build`로 빌드) |
 | `npm run lint` | `tsc --noEmit` — 타입 검사 (배포 전 필수) |
-| `npm test` | `tsx --test tests/*.test.ts` — 핵심 보안 통제를 포함한 전체 회귀 테스트(63건) |
+| `npm test` | `tsx --test tests/*.test.ts` — 핵심 보안 통제를 포함한 전체 회귀 테스트(77건, DB 미설정 시 2건 skip) |
 | `npm run preview` | `vite preview` — 빌드 결과 미리보기 |
+| `npm run db:generate` / `db:migrate` / `db:migrate:deploy` | Prisma Client 생성 / 개발 마이그레이션 / 배포 마이그레이션 |
 
 ---
 
@@ -159,7 +161,7 @@ flowchart LR
 
 ### 로컬 개발
 ```bash
-npm install
+npm install            # postinstall이 prisma generate까지 실행
 cp .env.example .env      # 필요한 값만 채움 (DATABASE_URL 등)
 npm run lint              # 타입 검사
 PORT=3001 npm run dev     # http://localhost:3001
@@ -167,8 +169,8 @@ PORT=3001 npm run dev     # http://localhost:3001
 - `npm run dev`는 `.env.local` → `.env` 순서로 환경변수를 읽습니다(이미 설정된 값 우선).
   테스트와 운영(Vercel)은 `.env` 파일을 읽지 않습니다.
 - 로그인은 **이메일 + 비밀번호**로만 가능하며, 로그인 후 `/api/auth/password`로 비밀번호를 변경하세요(12자 이상).
-- **공개 회원가입은 기본 차단**(`SIGNUP_DISABLED`)입니다. 임직원은 Owner가 `조직·임직원 > 임직원 등록`에서
-  초기 비밀번호를 발급하고, 해당 사용자는 첫 로그인 시 내설정에서 비밀번호를 변경해야 합니다.
+- 공개 회원가입은 **기본 허용**이며 가입 권한은 `VIEWER`입니다(`ALLOW_PUBLIC_SIGNUP=false`로 차단 가능). 임직원은 Owner가
+  `조직·임직원 > 임직원 등록`에서 초기 비밀번호를 발급하고, 해당 사용자는 첫 로그인 시 내설정에서 비밀번호를 변경해야 합니다.
 - **빈 워크스페이스의 첫 계정**은 `OWNER_BOOTSTRAP_TOKEN`(32자 이상)을 환경변수로 설정한 뒤,
   회원가입 화면의 `최초 관리자 등록 코드`에 같은 값을 입력해야 OWNER로 생성됩니다.
   생성 후에는 해당 환경변수를 제거하거나 회전하세요.
@@ -183,19 +185,22 @@ PORT=3001 npm run dev     # http://localhost:3001
   `ALLOW_PUBLIC_SIGNUP=false`로 차단하고 관리자에게 계정 발급을 요청하는 흐름을 권장합니다.
 
 ### 배포 (Vercel)
-- GitHub `main` 푸시 시 자동 배포 (`buildCommand: npm run build`, `outputDirectory: dist`).
+- GitHub `main` 푸시 시 자동 배포 (`buildCommand: prisma generate && npm run build`, `outputDirectory: dist`).
 - Vercel 대시보드 → Settings → Environment Variables에 `DATABASE_URL`, `SESSION_SECRET` 등록.
 - **운영에서는 `DATABASE_URL`이 없으면 서버가 기동을 거부**합니다(휘발 저장 `/tmp` 허용 안 함).
+- Prisma 스키마 변경 배포: `npm run db:migrate:deploy` (마이그레이션이 DB에 적용되지 않으면 인증 API가 실패).
 - 최초 플랫폼 관리자는 `PLATFORM_ADMIN_EMAIL`/`PLATFORM_ADMIN_PASSWORD`로 1회 생성한 뒤
   **두 값을 제거**하고 콘솔에서 비밀번호를 변경하세요. 가입 경로로는 관리자가 생성되지 않습니다.
 - `ALLOW_PUBLIC_SIGNUP=false`를 설정하면 공개 가입이 차단됩니다(기본은 허용).
 
 ### 데이터베이스 스키마
-Neon에 단 한 테이블만 생성됩니다(최초 실행 시 자동):
+- 인증·플랫폼 관리자·CRM 데이터: `prisma/schema.prisma`가 단일 소스이며 `prisma/migrations/`로 관리됩니다(`prisma migrate deploy`).
+- 업무 상태(자산·결재·체크리스트 등)는 Neon의 JSONB 한 행으로 저장됩니다(최초 실행 시 자동):
 ```sql
 CREATE TABLE IF NOT EXISTS secuflow_state (
   id         TEXT PRIMARY KEY,          -- 'default'
   data       JSONB NOT NULL,            -- PersistedDatabase 전체 스냅샷
+  version    BIGINT NOT NULL DEFAULT 0, -- 낙관적 잠금용 버전
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
@@ -227,7 +232,7 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 
 ## 🔐 보안 설계 (OWASP 대응)
 
-- **인증**: 이메일+scrypt 비밀번호 검증 후 HMAC-SHA256 서명 토큰(12h) 발급, `timingSafeEqual`,
+- **인증**: 이메일+bcrypt 비밀번호 검증(레거시 scrypt 호환) 후 jose JWT(HS256, 12h) 발급, `timingSafeEqual`,
   15분 내 5회 실패 시 로그인 잠금. 비밀번호 해시는 API 응답에 포함되지 않음.
 - **계정 복구**: 비밀번호·계정 찾기는 요청 사실과 계정 상세만 관리자 텔레그램으로 전달하고,
   미인증 요청자에게는 항상 동일한 접수 메시지를 반환(계정 존재/정보 열거 차단). 토큰 원문은
@@ -240,7 +245,7 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 - **입력**: 바디 필드 타입/공백 검증, JSON 1MB 제한.
 - **감사 무결성**: SHA-256 해시체인(`prevHash` 포함), 인증 사용자용 재계산 API(`GET /api/audit/verify`).
 - **문서**: 발행 시점 스냅샷 + SHA-256 해시로 사후 변조 탐지.
-- **멀티테넌시**: 현재 단일 테넌트 시드, `TenantConfig`로 확장 대비.
+- **멀티테넌시**: 테넌트별 전용 상태 파일·레지스트리, 세션 토큰 `tenantId` 바인딩, Prisma `Organization.tenantId` 격리.
 
 ---
 
@@ -266,14 +271,13 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 
 ## ✅ 테스트 & 완료 기준
 
-- `npm run lint` · `npm test`(63건) · `npm run build` 모두 성공
+- `npm run lint` · `npm test`(77건, DB 미설정 시 2건 skip) · `npm run build` 모두 성공
 - 7개 메뉴 이동·역할별 접근권한·모바일/데스크톱 표시 정상 동작
 - 실제 사용자 관점 시나리오 검증: 최초 관리자 가입 → 회사 설정 → 부서·임직원 등록 →
   정보자산 등록 → 입사자 체크리스트 → 접근권한 신청·승인 → 퇴사자 계정·자산 회수 →
   취약점 등록·조치 → ISMS-P 증적 관리 → 감사 보고서 생성
 
 ## 📌 알려진 제한 (다음 스프린트)
-- **멀티테넌트 분리**: 현재 단일 워크스페이스이며 시드(데모) 데이터가 함께 보입니다. 실고객 투입 전 `tenant_id` 기반 분리와 운영사 콘솔 분리 필요.
 - **진단의 실효성**: 스캔은 활성 규칙 카탈로그에서 미등록 항목을 생성하는 수준입니다. "실제 점검"을 주장하려면 설정 파일 업로드 분석 또는 클라우드 읽기 전용 커넥터가 필요합니다.
 - **웹폰트 CDN**: 폐쇄망에서는 외부 폰트 링크를 제거하거나 로컬 번들로 대체해야 합니다.
 - **상태 저장 구조**: 전체 상태를 JSONB 1행으로 저장하므로 데이터가 커지면 읽기/쓰기 비용과 충돌 가능성이 증가합니다. 도메인별 테이블 분리 필요.
@@ -281,5 +285,5 @@ CREATE TABLE IF NOT EXISTS secuflow_state (
 ---
 
 <div align="center">
-  <sub>원본 명세: `step_1_media_1.md` · 구현 기준: `internal-docs/`(로컬 보관, 공개 제외) · 주요 API 목록은 `server.ts`의 라우트 등록부 기준</sub>
+  <sub>원본 명세: `step_1_media_1.md` · 구현 기준: `internal-docs/`(로컬 보관, 공개 제외) · 주요 API 목록은 `server/routes/`의 라우터 등록부 기준</sub>
 </div>
