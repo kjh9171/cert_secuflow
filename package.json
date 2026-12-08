@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx scripts/dev.ts",
+    "postinstall": "prisma generate",
     "start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",
